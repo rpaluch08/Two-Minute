@@ -109,7 +109,7 @@ details ol{margin:6px 0 4px;padding-left:22px;font-size:14px;color:var(--mut)}
 [data-team].chip{cursor:pointer}
 .sub{max-width:1100px;margin:auto;padding:12px max(4vw,14px) 0}.sub:empty{display:none}
 .seg2{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
-.seg2 a{text-align:center;text-decoration:none;font-weight:600;padding:10px;border-radius:9px;min-height:44px}.seg2 a.on{background:var(--turf);color:#fff}
+.tseg{margin-top:12px}.seg2 a{text-align:center;text-decoration:none;font-weight:600;padding:10px;border-radius:9px;min-height:44px}.seg2 a.on{background:var(--turf);color:#fff}
 .tabs{overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tabs a{padding:10px 11px;flex:none;font-size:15px}
 .bracket{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,78%);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
 @media(min-width:760px){.bracket{grid-auto-columns:1fr}}
@@ -629,7 +629,8 @@ async function espnAll(){
   await Promise.all(Array.from({length:6},work));return out;
 }
 let teamPageRepaint=null;
-async function teamPage(a){
+async function teamPage(a,view){
+  view=view==='roster'?'roster':'overview';const myHash='#team-'+a+(view==='roster'?'-roster':'');
   tabs('teams');a=ALIAS[a]||a;
   if(!DIVS[a]){$('view').innerHTML='<a class="back" href="#standings">‹ Standings</a><p class="empty">Team not found.</p>';return}
   const N=nflStandings(S.games,S.ext),c=N?.T?.[a],conf=DIVS[a].slice(0,3);
@@ -680,10 +681,14 @@ async function teamPage(a){
         if(vals.length>=20){const better=vals.filter(z=>hi?z>v+1e-9:z<v-1e-9).length,tie=vals.filter(z=>Math.abs(z-v)<1e-9).length>1,r=better+1,pc=(vals.length-r)/(vals.length-1);
           rk=`<span class="rk ${r<=10?'good':r>vals.length-10?'bad':''}">${tie?'T-':''}${ord(r)}</span><i class="rb"><i style="width:${Math.max(4,pc*100).toFixed(0)}%"></i></i>`}}
       return `<div class="st2"><span>${esc(l)}</span><b>${esc(FMT[fm](v))}</b>${rk}</div>`}).join('');return body?`<section class="sec"><h2>${sec}</h2>${body}</section>`:''}).join('');
-  const paint=(all,msg)=>{if(location.hash!=='#team-'+a)return;$('view').innerHTML=head+formH+nextH+(msg?`<p class="muted">${esc(msg)}</p>`:'')+statsHTML(all)+rosterHTML(a,S.roster?.[a])+splits+schedF()+`<p class="muted">Season stats from ESPN; record, form and splits from game results. Ranks are out of all 32 teams.</p>`};
+  /* Overview and Roster are two tabs inside each team page */
+  const seg=`<div class="seg2 tseg"><a href="#team-${esc(a)}" class="${view==='overview'?'on':''}">Overview</a><a href="#team-${esc(a)}-roster" class="${view==='roster'?'on':''}">Roster</a></div>`;
+  const paint=(all,msg)=>{if(location.hash!==myHash)return;
+    $('view').innerHTML=head+seg+(view==='roster'?(S.roster?.[a]?rosterHTML(a,S.roster[a]):S.rosterFail?.[a]?'<p class="empty">Couldn’t load the roster from ESPN right now.</p>':'<p class="empty">Loading roster…</p>')+'<p class="muted">Roster from ESPN.</p>'
+      :formH+nextH+(msg?`<p class="muted">${esc(msg)}</p>`:'')+statsHTML(all)+splits+schedF()+`<p class="muted">Season stats from ESPN; record, form and splits from game results. Ranks are out of all 32 teams.</p>`)};
   paint(null,'Loading season stats…');
   let allStats=null,stMsg='Loading season stats…';
-  if(!S.roster?.[a])rosterData(a).then(R=>{S.roster=S.roster||{};S.roster[a]=R;teamPageRepaint&&teamPageRepaint()}).catch(()=>{});
+  if(!S.roster?.[a])rosterData(a).then(R=>{S.roster=S.roster||{};S.roster[a]=R;teamPageRepaint&&teamPageRepaint()}).catch(()=>{S.rosterFail=S.rosterFail||{};S.rosterFail[a]=1;teamPageRepaint&&teamPageRepaint()});
   if(!S.esch?.[a])espnSchedule(a).then(d=>{S.esch=S.esch||{};S.esch[a]=d;teamPageRepaint&&teamPageRepaint()}).catch(()=>{S.eschFail=S.eschFail||{};S.eschFail[a]=1;teamPageRepaint&&teamPageRepaint()});
   teamPageRepaint=()=>paint(allStats,stMsg);
   try{Object.assign(me,await espnTeamStats(a));stMsg='Ranking against the league…';paint(null,stMsg);allStats=await espnAll();stMsg='';paint(allStats,'')}
@@ -732,7 +737,7 @@ async function rosterData(a){return cached('ros.'+a,12*36e5,async()=>{
 function rosterHTML(a,R){
   if(!R?.length)return'';
   const name={offense:'Offense',defense:'Defense',specialTeam:'Special teams',specialteam:'Special teams'};
-  return `<section class="sec"><h2>Roster</h2>${R.map(g=>`<details${g.g==='offense'?' open':''}><summary><strong>${esc(name[g.g]||g.g)}</strong><span class="muted" style="margin-left:auto">${g.items.length} player${g.items.length===1?'':'s'}</span></summary>
+  return `<section class="sec"><h2>Roster</h2>${R.map(g=>`<details open><summary><strong>${esc(name[g.g]||g.g)}</strong><span class="muted" style="margin-left:auto">${g.items.length} player${g.items.length===1?'':'s'}</span></summary>
     ${g.items.sort((x,y)=>String(x.pos).localeCompare(String(y.pos))||(+x.j||99)-(+y.j||99)).map(p=>`<a class="lrow" href="#player-${esc(p.id)}">${pChip(p.j,a)}<span><strong>${esc(p.nm)}</strong><br><span class="muted">${esc(p.pos||'')}${p.age?' · Age '+esc(p.age):''}</span></span>${p.inj?`<span class="tag inj">${esc(p.inj)}</span>`:''}</a>`).join('')}</details>`).join('')}</section>`;
 }
 /* player page: bio, this season's stats by category, career totals and the game log */
@@ -992,7 +997,7 @@ function route(){
   const h=location.hash.slice(1);
   /* Standings and Playoffs share the Standings tab, with a switch at the top */
   $('sub').innerHTML=h==='standings'||h==='playoffs'?`<div class="seg2"><a href="#standings" class="${h==='standings'?'on':''}">Standings</a><a href="#playoffs" class="${h==='playoffs'?'on':''}">Playoffs</a></div>`:'';
-  if(h.startsWith('game-'))game(h.slice(5));else if(h.startsWith('team-'))teamPage(h.slice(5));else if(h.startsWith('player-'))playerPage(h.slice(7));else if(h==='players')players();else if(h==='teams')teamsTab();else if(h==='search')searchPage();else if(h==='playoffs')playoffs();else if(h==='standings')standings();else if(h==='settings')settings();else scores();
+  if(h.startsWith('game-'))game(h.slice(5));else if(h.startsWith('team-')){const [ta,tv]=h.slice(5).split('-');teamPage(ta,tv)}else if(h.startsWith('player-'))playerPage(h.slice(7));else if(h==='players')players();else if(h==='teams')teamsTab();else if(h==='search')searchPage();else if(h==='playoffs')playoffs();else if(h==='standings')standings();else if(h==='settings')settings();else scores();
 }
 /* headers use Title Case: every word capitalized except short joining words in the middle */
 const SMALL=new Set(['a','an','and','as','at','but','by','for','in','of','on','or','the','to','vs','via']);
