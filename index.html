@@ -118,7 +118,7 @@ details ol{margin:6px 0 4px;padding-left:22px;font-size:14px;color:var(--mut)}
 .bm.bye{border-style:dashed}.bl{font-size:11px;color:var(--mut);margin:2px 0}
 .bt{display:grid;grid-template-columns:16px auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:5px 0;font-size:14px}
 .bt .chip{width:26px;height:26px;font-size:9px}.bt.tbd .chip{background:var(--line)}.bt.out{color:var(--mut)}.bt.out .chip{opacity:.5}.bt.won b{font-weight:800}
-.sd{font:800 14px var(--num);color:var(--mut);text-align:right}.br{font:800 16px var(--num)}.bs{font-size:12px;color:var(--mut);border-top:1px solid var(--line);padding-top:4px;margin-top:2px}.bs.live{color:var(--hot)}
+.sd{font:800 14px var(--num);color:var(--mut);text-align:right}.br{font:800 16px var(--num)}.bs{font-size:12px;color:var(--mut);border-top:1px solid var(--line);padding-top:4px;margin-top:2px}.bs.live{color:var(--hot)}.bv{display:block;color:var(--mut);font-size:12px}
 .cl{font:600 10px Inter;color:#fff;background:var(--turf);border-radius:4px;padding:1px 4px;margin-left:5px;vertical-align:2px}
 .ph{font:800 30px/1.05 var(--num);margin:4px 0 10px}
 .pills{display:flex;gap:8px;padding-bottom:6px}.pill{flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:14px}
@@ -767,6 +767,8 @@ async function playerPage(id){
 }
 
 /* ---------- playoffs: projected bracket from the official tiebreakers, then real results once the postseason starts ---------- */
+/* Super Bowl LXI: Feb. 14, 2027, SoFi Stadium, Inglewood, Calif. */
+const SB_SITE='SoFi Stadium, Inglewood',SB_DATE='Sun, Feb 14';
 async function clinchers(){return cached('clinch',30*60e3,async()=>{
   const j=await ej(`https://site.api.espn.com/apis/v2/sports/football/nfl/standings?season=${SEASON}`),m={};
   const walk=n=>{for(const e of n.standings?.entries||[]){const a=ALIAS[e.team?.abbreviation]||e.team?.abbreviation,c=(e.stats||[]).find(x=>x.name==='clincher')?.displayValue;if(a&&c&&c!=='-')m[a]=c}(n.children||[]).forEach(walk)};walk(j);return m})}
@@ -785,6 +787,8 @@ function bracketHTML(N,CL){
   const post=w=>S.games.filter(g=>g._wk===w);
   const find=(w,a,b)=>post(w).find(g=>{const t=[g.homeTeam.abbreviation,g.awayTeam.abbreviation];return t.includes(a)&&(!b||t.includes(b))});
   const winner=g=>{if(!g||!done(g))return null;const s=sc(g);return s.h>s.a?g.homeTeam.abbreviation:g.awayTeam.abbreviation};
+  const vc={};for(const g of S.games){if(!g.venue?.name||g._wk>18)continue;const h=g.homeTeam.abbreviation,k=g.venue.name+'|'+(g.venue.city||'');(vc[h]=vc[h]||{})[k]=(vc[h][k]||0)+1}
+  const homeVenue=a=>{const m=vc[a];if(!m)return'';const k=Object.entries(m).sort((x,y)=>y[1]-x[1])[0][0].split('|');return k[1]?k[0]+', '+k[1]:k[0]};
   const seedOf={},recOf={};
   for(const cf of ['AFC','NFC'])for(const e of N[cf].rows){if(e.seed)seedOf[e.c.a]=e.seed;recOf[e.c.a]=N.fmt(e.c.rec)}
   const cl=a=>CL[a]?`<span class="cl" title="${esc(CLINCH[CL[a]]||'')}">${esc(CL[a])}</span>`:'';
@@ -795,7 +799,10 @@ function bracketHTML(N,CL){
       const home=g?g.homeTeam.abbreviation===t:false,score=g&&s?(home?s.h:s.a):null;
       return `<div class="bt${win&&win!==t?' out':''}${win===t?' won':''}"><span class="sd">${esc(seedOf[t]||'')}</span>${chip({abbreviation:t})}<b>${esc(t)}${cl(t)}</b><span class="br">${score!=null&&g.state.description!=='Scheduled'?esc(score):esc(recOf[t]||'')}</span></div>`};
     const st=g?status(g):null;
-    const inner=`${label?`<div class="bl">${esc(label)}</div>`:''}${row(a)}${row(b)}${g?`<div class="bs${st.live?' live':''}">${st.live?'<span class="dot"></span>':''}${esc(g.state.description==='Scheduled'?new Date(g.date).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})+' · '+st.t:st.t)}</div>`:''}`;
+    /* where: the real venue once the game is set; before that, the home stadium of the higher seed (the Super Bowl is at a set site) */
+    const where=w===22?SB_SITE:g?.venue?.name?[g.venue.name,g.venue.city].filter(Boolean).join(', '):b?homeVenue(b):'';
+    const when=g?(g.state.description==='Scheduled'?new Date(g.date).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})+' · '+st.t:st.t):w===22?SB_DATE+' · TBD':'TBD';
+    const inner=`${label?`<div class="bl">${esc(label)}</div>`:''}${row(a)}${row(b)}<div class="bs${st?.live?' live':''}">${st?.live?'<span class="dot"></span>':''}${esc(when)}<span class="bv">${esc(where||'Home of the higher seed')}</span></div>`;
     return g?`<a class="bm" href="#game-${esc(g.id)}">${inner}</a>`:`<div class="bm">${inner}</div>`;
   };
   const conf=cf=>{
@@ -822,13 +829,13 @@ function bracketHTML(N,CL){
   const sb=post(22)[0],sbH=sb?sb.homeTeam.abbreviation:F.champ,sbA=sb?sb.awayTeam.abbreviation:A.champ;
   /* in the hunt: the four best teams outside the top seven in each conference */
   const hunt=cf=>{const r=N[cf].rows,seven=r.find(e=>e.seed===7)?.c;return r.filter(e=>!e.seed).slice(0,4).map(e=>{const gb=seven?((seven.rec.w-e.c.rec.w)+(e.c.rec.l-seven.rec.l))/2:0;
-    return `<a class="lrow" href="#team-${esc(e.c.a)}"><span class="rk2"></span>${chip(e.c.team)}<span><strong>${esc(e.c.a)}</strong>${cl(e.c.a)}<br><span class="muted">${esc(N.fmt(e.c.rec))}</span></span><span class="muted">${gb>0?esc(gb)+' GB':'Tied'}</span></a>`}).join('')};
+    return `<a class="lrow" href="#team-${esc(e.c.a)}"><span class="rk2"></span>${chip(e.c.team)}<span><strong>${esc(e.c.a)}</strong>${cl(e.c.a)}<br><span class="muted">${esc(N.fmt(e.c.rec))}</span></span><span class="muted nolink">${gb>0?esc(gb)+' GB':'Tied'}</span></a>`}).join('')};
   const legend=Object.entries(CLINCH).filter(([k])=>Object.values(CL).includes(k)).map(([k,v])=>`<b>${esc(k)}</b> ${esc(v)}`).join(' · ');
   return `<h1 class="ph">Playoff Picture</h1>
    <p class="muted" style="margin-top:-4px">${regDone?'Seeds are final.':'Projected: the bracket if the season ended today, seeded with the NFL’s official tiebreakers. Swipe each bracket sideways.'}</p>
    ${A.html}${F.html}
    <section class="sec"><h2>Super Bowl</h2>${match(sbA,sbH,22)}</section>
-   ${regDone?'':`<section class="sec"><h2>In the Hunt</h2><h3 class="h3">AFC</h3>${hunt('AFC')}<h3 class="h3">NFC</h3>${hunt('NFC')}<p class="muted" style="margin:6px 0 0">GB: games behind the No. 7 seed.</p></section>`}
+   ${regDone?'':`<section class="sec"><h2>In the Hunt</h2><h3 class="h3">AFC</h3>${hunt('AFC')}<h3 class="h3">NFC</h3>${hunt('NFC')}<p class="muted nolink" style="margin:6px 0 0">GB: games behind the No. 7 seed.</p></section>`}
    ${legend?`<p class="muted">${legend}</p>`:''}`;
 }
 
@@ -995,7 +1002,7 @@ function capHeaders(root){for(const el of root.querySelectorAll('h1,h2,h3,.h3,.g
 /* every team abbreviation in the app links to that team's page */
 const TEAM_RE=new RegExp('\\b('+Object.keys(DIVS).join('|')+')\\b','g');
 function linkTeams(root){
-  const skip=n=>{for(let p=n.parentElement;p&&p!==root;p=p.parentElement){if(p.matches('[data-team],.tlink,th,script,style,textarea,input,button,option,title,.pill'))return true}return false};
+  const skip=n=>{for(let p=n.parentElement;p&&p!==root;p=p.parentElement){if(p.matches('[data-team],.tlink,.nolink,th,script,style,textarea,input,button,option,title,.pill'))return true}return false};
   const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[];let n;
   while(n=w.nextNode()){TEAM_RE.lastIndex=0;if(TEAM_RE.test(n.textContent)&&!skip(n))nodes.push(n)}
   for(const t of nodes){const f=document.createDocumentFragment();let last=0;const txt=t.textContent;TEAM_RE.lastIndex=0;let m;
