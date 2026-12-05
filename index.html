@@ -34,8 +34,8 @@ a{color:inherit}
 main{max-width:1100px;margin:auto;padding:14px max(4vw,14px) 60px}
 </style>
 <header class="top">
-  <div class="bar"><div class="brand">Two Minute<small>NFL</small></div><button class="icon" id="refresh" aria-label="Refresh">Refresh</button></div>
-  <nav class="tabs"><a href="#scores" id="t-scores">Scores</a><a href="#standings" id="t-standings">Standings</a><a href="#players" id="t-players">Players</a><a href="#settings" id="t-settings">Settings</a></nav>
+  <div class="bar"><div class="brand">Two Minute<small>NFL</small></div><a class="icon gear" id="t-search" href="#search" aria-label="Search"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></a><button class="icon gear" id="refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button><a class="icon gear" id="t-settings" href="#settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a></div>
+  <nav class="tabs"><a href="#scores" id="t-scores">Scores</a><a href="#standings" id="t-standings">Standings</a><a href="#teams" id="t-teams">Teams</a><a href="#players" id="t-players">Players</a></nav>
 </header>
 <div class="note" id="note"></div>
 
@@ -100,6 +100,11 @@ details ol{margin:6px 0 4px;padding-left:22px;font-size:14px;color:var(--mut)}
 .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
 .muted{color:var(--mut);font-size:14px}
 .scroll{overflow-x:auto}
+.gear{display:grid;place-items:center;width:44px;min-height:40px;padding:0;margin-left:8px}.brand{white-space:nowrap;font-size:clamp(24px,7.4vw,30px)}.bar .gear{margin-left:6px}@media(max-width:420px){.brand small{display:none}}.gear.on{background:#fff;color:var(--turf)}
+.trow{grid-template-columns:auto minmax(0,1fr) auto}.srow2{grid-template-columns:auto minmax(0,1fr) auto}
+.ph2{font:800 22px/1.1 var(--num);margin:18px 0 8px}
+.srch input{width:100%;min-height:46px;font-size:16px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .tlink{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent);cursor:pointer}
 [data-team].chip{cursor:pointer}
 .sub{max-width:1100px;margin:auto;padding:12px max(4vw,14px) 0}.sub:empty{display:none}
@@ -288,7 +293,7 @@ function chip(t,big){
   const img=S.mode==='live'&&t?.logo?`<img src="${esc(t.logo)}" alt="" loading="lazy" onerror="this.remove()">`:'';
   return `<span class="chip${big?' big':''}"${DIVS[a]?` data-team="${esc(a)}" role="link" tabindex="0" aria-label="${esc(a)} team page"`:''} style="background:#${c};color:${dark?'#111':'#fff'}">${esc(a)}${img}</span>`;
 }
-function tabs(on){if(on==='playoffs')on='standings';for(const k of ['scores','standings','players','settings'])$('t-'+k).classList.toggle('on',k===on)}
+function tabs(on){if(on==='playoffs')on='standings';for(const k of ['scores','standings','teams','players','settings','search'])$('t-'+k).classList.toggle('on',k===on)}
 
 /* ---------- scores ---------- */
 function weeks(){const w=[...new Set(S.games.map(wk))].sort((a,b)=>a-b);return w}
@@ -625,7 +630,7 @@ async function espnAll(){
 }
 let teamPageRepaint=null;
 async function teamPage(a){
-  tabs('standings');a=ALIAS[a]||a;
+  tabs('teams');a=ALIAS[a]||a;
   if(!DIVS[a]){$('view').innerHTML='<a class="back" href="#standings">‹ Standings</a><p class="empty">Team not found.</p>';return}
   const N=nflStandings(S.games,S.ext),c=N?.T?.[a],conf=DIVS[a].slice(0,3);
   const ctx=t=>({c:N?.T?.[t],cgp:N?.T?.[t]?.g.length||0});
@@ -636,7 +641,7 @@ async function teamPage(a){
   const games=S.games.filter(g=>[g.homeTeam?.abbreviation,g.awayTeam?.abbreviation].map(x=>ALIAS[x]||x).includes(a)).sort((x,y)=>new Date(x.date)-new Date(y.date));
   const form=games.filter(done).slice(-5).reverse();
   const res=g=>{const s=sc(g),home=(ALIAS[g.homeTeam?.abbreviation]||g.homeTeam?.abbreviation)===a,mine=home?s?.h:s?.a,their=home?s?.a:s?.h;return{home,opp:home?g.awayTeam:g.homeTeam,mine,their,r:s?mine>their?'W':mine<their?'L':'T':''}};
-  const head=`<a class="back" href="#standings">‹ Standings</a>
+  const head=`<a class="back" href="javascript:history.back()">‹ Back</a>
   <section class="thero" style="background:linear-gradient(135deg,${col},#0b2216)"><div>${chip(team,1)}</div><div><h1>${esc(team.displayName||a)}</h1>
    <p>${esc(rec)} · ${esc(place)}${seedRow?.seed?` · No. ${seedRow.seed} seed in the ${conf}`:''}</p></div></section>`;
   const formH=form.length?`<section class="sec"><h2>Last ${form.length} games</h2><div class="form">${form.map(g=>{const x=res(g);return `<a href="#game-${esc(g.id)}" class="fg ${x.r}"><b>${x.r}</b><span>${x.home?'vs':'@'} ${esc(x.opp?.abbreviation)}</span><span>${esc(x.mine)}–${esc(x.their)}</span></a>`}).join('')}</div></section>`:'';
@@ -708,9 +713,10 @@ async function players(){
   if(!cats.length){$('view').innerHTML='<p class="empty">No leaders yet this season.</p>';return}
   let cur=store.get('leadCat');if(!cats.some(c=>c.n===cur))cur=cats[0].n;
   const paint=()=>{const c=cats.find(x=>x.n===cur);
-    $('view').innerHTML=`<h1 class="ph">League leaders</h1><div class="pills scroll">${cats.map(x=>`<button class="pill${x.n===cur?' on':''}" data-n="${esc(x.n)}">${esc(x.l)}</button>`).join('')}</div>
+    $('view').innerHTML=`<h1 class="ph">Players</h1>${searchBox()}<h2 class="ph2">League Leaders</h2><div class="pills scroll">${cats.map(x=>`<button class="pill${x.n===cur?' on':''}" data-n="${esc(x.n)}">${esc(x.l)}</button>`).join('')}</div>
     <section class="sec"><h2>${esc(c.l)}</h2>${c.rows.map((r,i)=>`<a class="lrow" href="#player-${esc(r.id)}"><span class="rk2">${i+1}</span>${r.t?chip({abbreviation:r.t}):pChip(r.j||String(r.nm||'').split(' ').map(w=>w[0]).join('').slice(0,2),'')}<span><strong>${esc(r.nm)}</strong><br><span class="muted">${esc([r.pos,r.t].filter(Boolean).join(' · '))}</span></span><b>${esc(r.v)}</b></a>`).join('')}</section>
     <p class="muted">From ESPN. Tap a player for season stats and game log.</p>`;
+    wireSearch();
     for(const b of document.querySelectorAll('.pill'))b.onclick=()=>{cur=b.dataset.n;store.set('leadCat',cur);paint();fill();document.querySelector('.pill.on')?.scrollIntoView({inline:'center',block:'nearest'})}};
   /* any player whose team the leaders feed left out: look it up from the player's own ESPN page (saved for 12 hours) */
   const fill=async()=>{const c=cats.find(x=>x.n===cur),miss=c.rows.filter(r=>!r.t&&r.id);if(!miss.length)return;
@@ -826,6 +832,50 @@ function bracketHTML(N,CL){
    ${legend?`<p class="muted">${legend}</p>`:''}`;
 }
 
+/* ---------- teams tab: all 32 teams by division, with record and place ---------- */
+function searchPage(){
+  tabs('search');
+  $('view').innerHTML=`<h1 class="ph">Search</h1>${searchBox()}<p class="muted">Find any team by name, city or abbreviation, and any player on an NFL roster.</p>`;
+  wireSearch();const q=$('q');if(q){q.focus();q.select()}
+}
+function teamsTab(){
+  tabs('teams');
+  const N=S.mode==='live'?nflStandings(S.games,S.ext):null,names={};
+  for(const g of S.games)for(const t of [g.homeTeam,g.awayTeam])if(t?.abbreviation&&t.displayName)names[t.abbreviation]=t.displayName;
+  const divs={};for(const [a,d] of Object.entries(DIVS))(divs[d]=divs[d]||[]).push(a);
+  const order=a=>N?.dr?.[a]??99;
+  const sec=cf=>`<section class="sec"><h2>${cf==='AFC'?'American Football Conference':'National Football Conference'}</h2>${Object.keys(divs).filter(d=>d.startsWith(cf)).map(d=>`<h3 class="h3">${esc(d)}</h3>${divs[d].sort((x,y)=>order(x)-order(y)||x.localeCompare(y)).map((a,i)=>{const c=N?.T?.[a];
+    return `<a class="lrow trow" href="#team-${esc(a)}">${chip({abbreviation:a})}<span><strong>${esc(names[a]||a)}</strong><br><span class="muted">${c?esc(N.fmt(c.rec))+(N.dr?.[a]!=null?' · '+ord(N.dr[a]+1)+' in division':''):esc(d)}</span></span><span class="muted">›</span></a>`}).join('')}`).join('')}</section>`;
+  $('view').innerHTML=`<h1 class="ph">Teams</h1>${sec('AFC')}${sec('NFC')}`;
+}
+/* ---------- player search across every roster (rosters load once, then are saved for 12 hours) ---------- */
+let PIDX=null,PIDX_P=null;
+async function playerIndex(onProgress){
+  if(PIDX)return PIDX;if(PIDX_P)return PIDX_P;
+  PIDX_P=(async()=>{const teams=Object.keys(DIVS),out=[];let i=0,doneN=0;
+    const work=async()=>{while(i<teams.length){const a=teams[i++];try{const R=await rosterData(a);for(const g of R)for(const p of g.items)out.push({...p,t:a})}catch(e){}onProgress&&onProgress(++doneN,teams.length)}};
+    await Promise.all(Array.from({length:6},work));PIDX=out;return out})();
+  return PIDX_P;
+}
+const norm=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,'');
+function searchBox(){
+  return `<section class="sec"><label class="srch"><span class="sr-only">Search players</span><input id="q" type="search" placeholder="Search teams and players" autocomplete="off" value="${esc(S.q||'')}"></label><div id="qr"></div></section>`;
+}
+function wireSearch(){
+  const q=$('q'),out=$('qr');if(!q)return;
+  const run=async()=>{const v=norm(q.value);S.q=q.value;if(v.length<2){out.innerHTML='';return}
+    if(!PIDX)out.innerHTML='<p class="muted">Loading rosters…</p>';
+    const idx=await playerIndex((n,t)=>{if(!PIDX&&$('qr'))$('qr').innerHTML=`<p class="muted">Loading rosters ${n} of ${t}…</p>`});
+    if(!$('qr')||norm($('q').value)!==v)return;
+    const words=v.split(' ').filter(Boolean);
+    const tnames={};for(const g of S.games)for(const t of [g.homeTeam,g.awayTeam])if(t?.abbreviation&&t.displayName)tnames[t.abbreviation]=t.displayName;
+    const thits=Object.keys(DIVS).filter(a=>{const n=norm((tnames[a]||'')+' '+a+' '+DIVS[a]);return words.every(w=>n.split(' ').some(x=>x.startsWith(w)))}).slice(0,8);
+    const tHTML=thits.length?`<h3 class="h3">Teams</h3>${thits.map(a=>`<a class="lrow srow2" href="#team-${esc(a)}">${chip({abbreviation:a})}<span><strong>${esc(tnames[a]||a)}</strong><br><span class="muted">${esc(DIVS[a])}</span></span><span class="muted">›</span></a>`).join('')}`:'';
+    const hits=idx.filter(p=>{const n=norm(p.nm);return words.every(w=>n.includes(w))}).sort((x,y)=>norm(x.nm).indexOf(words[0])-norm(y.nm).indexOf(words[0])).slice(0,20);
+    $('qr').innerHTML=tHTML+(hits.length?(thits.length?'<h3 class="h3">Players</h3>':'')+hits.map(p=>`<a class="lrow srow2" href="#player-${esc(p.id)}">${pChip(p.j,p.t)}<span><strong>${esc(p.nm)}</strong><br><span class="muted">${esc(p.pos||'')} · ${esc(p.t)}</span></span>${p.inj?`<span class="tag inj">${esc(p.inj)}</span>`:'<span></span>'}</a>`).join(''):thits.length?'':'<p class="muted">No teams or players found.</p>')};
+  let tmr;q.oninput=()=>{clearTimeout(tmr);tmr=setTimeout(run,200)};if(q.value)run();
+}
+
 /* ---------- standings ---------- */
 async function allStandings(){
   const c=store.get('stand2');
@@ -935,7 +985,7 @@ function route(){
   const h=location.hash.slice(1);
   /* Standings and Playoffs share the Standings tab, with a switch at the top */
   $('sub').innerHTML=h==='standings'||h==='playoffs'?`<div class="seg2"><a href="#standings" class="${h==='standings'?'on':''}">Standings</a><a href="#playoffs" class="${h==='playoffs'?'on':''}">Playoffs</a></div>`:'';
-  if(h.startsWith('game-'))game(h.slice(5));else if(h.startsWith('team-'))teamPage(h.slice(5));else if(h.startsWith('player-'))playerPage(h.slice(7));else if(h==='players')players();else if(h==='playoffs')playoffs();else if(h==='standings')standings();else if(h==='settings')settings();else scores();
+  if(h.startsWith('game-'))game(h.slice(5));else if(h.startsWith('team-'))teamPage(h.slice(5));else if(h.startsWith('player-'))playerPage(h.slice(7));else if(h==='players')players();else if(h==='teams')teamsTab();else if(h==='search')searchPage();else if(h==='playoffs')playoffs();else if(h==='standings')standings();else if(h==='settings')settings();else scores();
 }
 /* headers use Title Case: every word capitalized except short joining words in the middle */
 const SMALL=new Set(['a','an','and','as','at','but','by','for','in','of','on','or','the','to','vs','via']);
