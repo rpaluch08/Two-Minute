@@ -315,7 +315,8 @@ function leaders(teams){
    Built from every finished regular-season game, following the NFL's published tie-breaking procedures:
    division ties (two clubs / three or more), wild-card ties (two clubs / three or more), and seeding
    (division champions 1-4, wild cards 5-7). Tie games count as half a win and half a loss. */
-function nflStandings(games){
+function nflStandings(games,ext){
+  ext=ext||{};const openSet=new Set();
   const norm=a=>ALIAS[a]||a,T={};
   for(const a of Object.keys(DIVS))T[a]={a,div:DIVS[a],conf:DIVS[a].slice(0,3),g:[],team:{abbreviation:a}};
   for(const g of games){
@@ -358,15 +359,17 @@ function nflStandings(games){
     ncom:{n:'net points in common games',f:(c,cl)=>{const g=cGames(c,cl);return g.length?net(g):null}},
     nconf:{n:'net points in conference games',f:c=>net(c.cg)},
     nall:{n:'net points in all games',f:c=>net(c.g)},
+    /* the last two steps need data Highlightly doesn't have; they come from ESPN when a tie gets this far */
+    ntd:{n:'net touchdowns in all games (from ESPN)',f:c=>ext.td?.[c.a]??null},
+    coin:{n:'coin toss (result from ESPN standings)',f:c=>ext.seed?.[c.a]!=null?-ext.seed[c.a]:null},
     /* head-to-head sweep: applies only if one club beat every other tied club, or lost to every one */
     sweep:{n:'head-to-head sweep',pick:cl=>{
       const vs=(c,o)=>c.g.filter(y=>y.o===o.a),beatAll=c=>cl.every(o=>o===c||(vs(c,o).length&&vs(c,o).every(y=>y.r===1))),lostAll=c=>cl.every(o=>o===c||(vs(c,o).length&&vs(c,o).every(y=>y.r===0)));
       const sw=cl.find(beatAll);if(sw)return[sw];const rest=cl.filter(c=>!lostAll(c));return rest.length?rest:cl}}
   };
   const best=(cl,st)=>{if(st.pick)return st.pick(cl);const v=cl.map(c=>st.f(c,cl));if(v.some(x=>x==null))return cl;const m=Math.max(...v);return cl.filter((c,i)=>Math.abs(v[i]-m)<1e-9)};
-  const DIV2=[M.h2h,M.div,M.com,M.conf,M.sov,M.sos,M.rc,M.ra,M.ncom,M.nall],DIV3=DIV2;
-  const WC2=[M.h2h,M.conf,M.com4,M.sov,M.sos,M.rc,M.ra,M.nconf,M.nall],WC3=[M.sweep,M.conf,M.com4,M.sov,M.sos,M.rc,M.ra,M.nconf,M.nall];
-  /* net touchdowns would come next; Highlightly's game list has no touchdown counts, so an unresolved tie is flagged */
+  const DIV2=[M.h2h,M.div,M.com,M.conf,M.sov,M.sos,M.rc,M.ra,M.ncom,M.nall,M.ntd,M.coin],DIV3=DIV2;
+  const WC2=[M.h2h,M.conf,M.com4,M.sov,M.sos,M.rc,M.ra,M.nconf,M.nall,M.ntd,M.coin],WC3=[M.sweep,M.conf,M.com4,M.sov,M.sos,M.rc,M.ra,M.nconf,M.nall,M.ntd,M.coin];
   const run=(cl,steps,two,restart3)=>{
     let cur=cl.slice(),i=0;
     while(i<steps.length){
@@ -376,8 +379,9 @@ function nflStandings(games){
       if(restart3&&nx.length>=3&&nx.length<cur.length){cur=nx;i=0;continue}
       cur=nx;i++;
     }
+    if(cur.some(c=>c.g.length))for(const c of cur)openSet.add(c.a);
     const w=cur.slice().sort((a,b)=>a.a.localeCompare(b.a))[0];
-    return{w,why:'still tied after net points (net touchdowns, then a coin toss, would decide it)',over:cur.filter(c=>c!==w),open:true};
+    return{w,why:'still tied: net touchdowns and the coin toss couldn’t be checked with ESPN',over:cur.filter(c=>c!==w),open:true};
   };
   const divBreak=cl=>cl.length===1?{w:cl[0]}:cl.length===2?run(cl,DIV2):run(cl,DIV3,divBreak,false);
   const dr={};
@@ -391,7 +395,7 @@ function nflStandings(games){
     return run(top,WC3,wcBreak,true);
   };
   /* order a pool: best record first; ties broken one club at a time, the rest go back to step 1 */
-  const order=(pool,brk)=>{const out=[],rem=pool.slice();while(rem.length){const m=Math.max(...rem.map(c=>c.pct)),grp=rem.filter(c=>Math.abs(c.pct-m)<1e-9),r=brk(grp);out.push({c:r.w,why:grp.length>1?r.why:null,over:r.over||[],open:r.open});rem.splice(rem.indexOf(r.w),1)}return out};
+  const order=(pool,brk)=>{const out=[],rem=pool.slice();while(rem.length){const m=Math.max(...rem.map(c=>c.pct)),grp=rem.filter(c=>Math.abs(c.pct-m)<1e-9),r=brk(grp);out.push({c:r.w,why:grp.length>1&&grp.some(c=>c.g.length)?r.why:null,over:r.over||[],open:r.open});rem.splice(rem.indexOf(r.w),1)}return out};
   const res={};
   for(const cf of ['AFC','NFC']){
     const divs=[...new Set(all.filter(x=>x.conf===cf).map(x=>x.div))],winners=[],notes=[];
@@ -401,7 +405,7 @@ function nflStandings(games){
     for(const e of rows)if(e.why&&e.over.length)notes.push({...e,ctx:e.seed?'No. '+e.seed+' seed':'Conference rank '+(rows.indexOf(e)+1)});
     res[cf]={rows,notes};
   }
-  res.T=T;res.fmt=r=>`${r.w}-${r.l}${r.t?'-'+r.t:''}`;res.R=R;
+  res.open=[...openSet];res.T=T;res.fmt=r=>`${r.w}-${r.l}${r.t?'-'+r.t:''}`;res.R=R;
   return res;
 }
 function renderComputed(N){
@@ -418,6 +422,34 @@ function renderComputed(N){
     <p class="muted" style="margin:10px 0 0"><b>DIV</b> Division record · <b>CONF</b> Conference record · <b>PF</b> Points for · <b>PA</b> Points against · <b>DIFF</b> Point differential · <b>STRK</b> Streak · <b>SOV</b> Strength of victory · <b>SOS</b> Strength of schedule</p></section>`}).join('');
 }
 
+/* ESPN fallback for the final tiebreakers: net touchdowns (from each game's scoring plays) and coin tosses
+   (ESPN's published playoff seeds). Only called when a tie survives every other step. */
+const ESPN='https://site.api.espn.com/apis/site/v2/sports/football/nfl',ESPN_ABB={};
+async function ej(u){const r=await fetch(u);if(!r.ok)throw new Error('ESPN '+r.status);return r.json()}
+async function espnTD(abbr){
+  const sch=await ej(`${ESPN}/teams/${(ESPN_ABB[abbr]||abbr).toLowerCase()}/schedule?season=${SEASON}&seasontype=2`);
+  let net=0;
+  for(const ev of sch.events||[]){
+    const comp=ev.competitions?.[0],me=(comp?.competitors||[]).find(c=>(ALIAS[c.team?.abbreviation]||c.team?.abbreviation)===abbr);
+    if(!me||!comp?.status?.type?.completed&&!(ev.competitions?.[0]?.status?.type?.state==='post'))continue;
+    let tds=store.get('espn.ev.'+ev.id);
+    if(!tds){
+      const sum=await ej(`${ESPN}/summary?event=${ev.id}`);tds={home:0,away:0};let ph=0,pa=0;
+      for(const p of sum.scoringPlays||[]){const h=+p.homeScore||0,a=+p.awayScore||0,td=/touchdown/i.test(p.scoringType?.name||p.type?.text||'');
+        if(td){if(h-ph>=6)tds.home++;else if(a-pa>=6)tds.away++}ph=h;pa=a}
+      store.set('espn.ev.'+ev.id,tds);
+    }
+    net+=me.homeAway==='home'?tds.home-tds.away:tds.away-tds.home;
+  }
+  return net;
+}
+async function espnResolve(teams){
+  S.ext=S.ext||{td:{},seed:null};
+  for(const a of teams)if(S.ext.td[a]==null)S.ext.td[a]=await espnTD(a);
+  if(!S.ext.seed){const j=await ej(`https://site.api.espn.com/apis/v2/sports/football/nfl/standings?season=${SEASON}`),seed={};
+    const walk=n=>{for(const e of n.standings?.entries||[]){const a=e.team?.abbreviation,v=(e.stats||[]).find(x=>x.name==='playoffSeed')?.value;if(a&&v!=null)seed[ALIAS[a]||a]=+v}(n.children||[]).forEach(walk)};walk(j);
+    S.ext.seed=seed;}
+}
 /* ---------- standings ---------- */
 async function allStandings(){
   const c=store.get('stand2');
@@ -442,7 +474,17 @@ function latest(items){
 async function standings(){
   tabs('standings');
   /* with live data, standings and seeds are computed from game results using the NFL's tiebreakers */
-  if(S.mode==='live'){const N=nflStandings(S.games);if(N){$('view').innerHTML=renderComputed(N);for(const c of document.querySelectorAll('td .chip'))Object.assign(c.style,{width:'26px',height:'26px',fontSize:'10px',display:'inline-grid',verticalAlign:'middle',marginRight:'6px'});return}}
+  if(S.mode==='live'){
+    const paint=(N,msg)=>{if(location.hash!=='#standings')return;$('view').innerHTML=(msg?`<p class="muted" style="margin:0 0 10px">${esc(msg)}</p>`:'')+renderComputed(N);for(const c of document.querySelectorAll('td .chip'))Object.assign(c.style,{width:'26px',height:'26px',fontSize:'10px',display:'inline-grid',verticalAlign:'middle',marginRight:'6px'})};
+    let N=nflStandings(S.games,S.ext);
+    if(N){
+      if(!N.open.length){paint(N);return}
+      paint(N,'Some teams are still tied after every tiebreaker Highlightly can supply. Checking ESPN for net touchdowns and coin-toss results…');
+      try{for(let k=0;k<3&&N.open.length;k++){await espnResolve(N.open);N=nflStandings(S.games,S.ext)}paint(N,N.open.length?'ESPN didn’t have enough to settle every tie yet, so a few positions are marked as still tied.':'')}
+      catch(e){paint(N,'Couldn’t reach ESPN to settle the last tiebreakers, so a few positions are marked as still tied.')}
+      return;
+    }
+  }
   if(!S.stand){
     if(S.mode==='demo')S.stand=DEMO.stand;
     else{$('view').innerHTML='<p class="empty">Loading standings…</p>';try{S.stand=latest(await allStandings())}catch(e){$('view').innerHTML=`<p class="empty">${esc(e.message)}</p>`;return}}
@@ -517,7 +559,7 @@ function route(){
   if(h.startsWith('game-'))game(h.slice(5));else if(h==='standings')standings();else if(h==='settings')settings();else scores();
 }
 window.addEventListener('hashchange',route);
-$('refresh').onclick=()=>{S.stand=null;store.set('stand2',null);S.detail={};boot(true)};
+$('refresh').onclick=()=>{S.stand=null;S.ext=null;store.set('stand2',null);S.detail={};boot(true)};
 boot();
 }
 </script>
