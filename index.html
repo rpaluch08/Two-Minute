@@ -100,12 +100,17 @@ details ol{margin:6px 0 4px;padding-left:22px;font-size:14px;color:var(--mut)}
 .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
 .muted{color:var(--mut);font-size:14px}
 .scroll{overflow-x:auto}
+.grp td{text-align:left;font:800 15px var(--num);letter-spacing:.3px;color:var(--turf);padding-top:14px;border-bottom:2px solid var(--turf)}
+:root[data-theme=dark] .grp td{color:#5fd39a;border-color:#5fd39a}@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .grp td{color:#5fd39a;border-color:#5fd39a}}
+.seed{display:inline-block;width:18px;font:800 14px var(--num);color:var(--mut)}.out td{color:var(--mut)}
 </style>
 
 <script>
 {
 const COL={ARI:'97233f',ATL:'a71930',BAL:'241773',BUF:'00338d',CAR:'0085ca',CHI:'0b162a',CIN:'fb4f14',CLE:'311d00',DAL:'003594',DEN:'fb4f14',DET:'0076b6',GB:'203731',HOU:'03202f',IND:'002c5f',JAX:'006778',KC:'e31837',LV:'000000',LAC:'0080c6',LAR:'003594',MIA:'008e97',MIN:'4f2683',NE:'002244',NO:'d3bc8d',NYG:'0b2265',NYJ:'125740',PHI:'004c54',PIT:'ffb612',SF:'aa0000',SEA:'002244',TB:'d50a0a',TEN:'4b92db',WSH:'5a1414'};
 const SEASON=2026;
+const DIVS={};for(const [d,t] of Object.entries({'AFC East':'BUF MIA NE NYJ','AFC North':'BAL CIN CLE PIT','AFC South':'HOU IND JAX TEN','AFC West':'DEN KC LV LAC','NFC East':'DAL NYG PHI WSH','NFC North':'CHI DET GB MIN','NFC South':'ATL CAR NO TB','NFC West':'ARI LAR SF SEA'}))for(const a of t.split(' '))DIVS[a]=d;
+const ALIAS={WAS:'WSH',LA:'LAR',JAC:'JAX',LVR:'LV',OAK:'LV',SD:'LAC',STL:'LAR'};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
 const store={get(k){try{return JSON.parse(localStorage.getItem('snap.'+k))}catch(e){return null}},set(k,v){try{localStorage.setItem('snap.'+k,JSON.stringify(v))}catch(e){}}};
@@ -363,10 +368,26 @@ async function standings(){
     };
     const rows=(gp.data||[]).map(r=>({r,m:new Map((r.statistics||[]).map(st=>[key(st),st.value]))}));
     const sortBy=list.find(c=>c.a==='PCT')||list.find(c=>c.a==='W');
-    if(sortBy)rows.sort((a,b)=>(parseFloat(val(b.m,sortBy))||0)-(parseFloat(val(a.m,sortBy))||0));
+    const diffC=list.find(c=>c.a==='DIFF'),num=(m,c)=>c?parseFloat(String(val(m,c)).replace('+',''))||0:0;
+    rows.sort((a,b)=>num(b.m,sortBy)-num(a.m,sortBy)||num(b.m,diffC)-num(a.m,diffC));
+    /* Playoff picture: 4 division leaders (seeds 1-4) and 3 wild cards (5-7) per conference.
+       Uses Highlightly's seed when it sends one; otherwise estimates seeds by record. */
+    const seedC=list.find(c=>c.a==='SEED');let estimated=false;
+    rows.forEach(x=>{const a=x.r.team?.abbreviation||'';x.div=DIVS[ALIAS[a]||a]});
+    if(seedC)rows.forEach(x=>{const n=parseInt(val(x.m,seedC));x.seed=n>=1&&n<=7?n:0});
+    else if(rows.filter(x=>x.div).length>=rows.length*0.75){
+      estimated=true;const seen=new Set(),leaders=[];
+      for(const x of rows)if(x.div&&!seen.has(x.div)){seen.add(x.div);leaders.push(x)}
+      leaders.forEach((x,i)=>x.seed=i+1);
+      rows.filter(x=>!x.seed).slice(0,3).forEach((x,i)=>x.seed=leaders.length+i+1);
+    }
+    const hasSeeds=rows.some(x=>x.seed);
+    if(hasSeeds)rows.sort((a,b)=>(a.seed||99)-(b.seed||99)||num(b.m,sortBy)-num(a.m,sortBy));
+    const lead=rows.filter(x=>x.seed&&x.seed<=4).length;
     const legend=list.filter(c=>c.a!==c.full).map(c=>`<b>${esc(c.a)}</b> ${esc(c.full)}`).join(' · ');
     return `<section class="sec"><h2>${esc(gp.leagueName||gp.abbreviation)}</h2>${thru?`<p class="muted" style="margin:-6px 0 8px">Through ${esc(thru)}</p>`:''}<div class="scroll"><table><tr><th>Team</th>${list.map(c=>`<th title="${esc(c.full)}">${esc(c.a)}</th>`).join('')}</tr>
-    ${rows.map(({r,m})=>`<tr><td>${chip(r.team)} ${esc(r.team?.abbreviation||r.team?.name)}</td>${list.map(c=>`<td>${esc(val(m,c))}</td>`).join('')}</tr>`).join('')}</table></div>${legend?`<p class="muted" style="margin:10px 0 0">${legend}</p>`:''}</section>`}).join(''):'<p class="empty">No standings yet.</p>';
+    ${rows.map((x,i)=>{const {r,m}=x,hdr=!hasSeeds?'':i===0?'Division leaders':x.seed>lead&&i>0&&rows[i-1].seed&&rows[i-1].seed<=lead?'Wild card':(!x.seed&&(i===0||rows[i-1].seed))?'Outside the playoffs':'';
+      return `${hdr?`<tr class="grp"><td colspan="${list.length+1}">${esc(hdr)}</td></tr>`:''}<tr${x.seed?'':' class="out"'}><td>${x.seed?`<span class="seed">${esc(x.seed)}</span>`:'<span class="seed"></span>'}${chip(r.team)} ${esc(r.team?.abbreviation||r.team?.name)}</td>${list.map(c=>`<td>${esc(val(m,c))}</td>`).join('')}</tr>`}).join('')}</table></div>${estimated?'<p class="muted" style="margin:8px 0 0">Seeds are estimated from records; official NFL tiebreakers can change the order.</p>':''}${legend?`<p class="muted" style="margin:10px 0 0">${legend}</p>`:''}</section>`}).join(''):'<p class="empty">No standings yet.</p>';
   for(const c of document.querySelectorAll('td .chip'))Object.assign(c.style,{width:'26px',height:'26px',fontSize:'10px',display:'inline-grid',verticalAlign:'middle',marginRight:'6px'});
 }
 
