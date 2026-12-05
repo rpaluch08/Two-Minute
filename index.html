@@ -100,6 +100,9 @@ details ol{margin:6px 0 4px;padding-left:22px;font-size:14px;color:var(--mut)}
 .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
 .muted{color:var(--mut);font-size:14px}
 .scroll{overflow-x:auto}
+.tvs{display:block;font-size:11px;color:var(--mut);font-weight:600;margin-top:3px;white-space:normal}
+.wg{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px;align-items:start;padding:6px 0;border-top:1px solid var(--line)}.wg:first-of-type{border-top:0}
+.wl{display:flex;flex-wrap:wrap;gap:6px}.wb{font-weight:700;font-size:13px;padding:4px 9px;border-radius:7px;background:var(--bg);border:1px solid var(--line)}
 .thero{position:relative}.thero>div:nth-child(2){flex:1;min-width:0}
 .thumb{flex:none;align-self:center;position:relative;display:block;width:132px;border-radius:10px;overflow:hidden;box-shadow:0 0 0 2px rgba(255,255,255,.8)}
 .thumb img{display:block;width:100%;aspect-ratio:36/25;object-fit:cover;background:#cfe6f3}.thumb span{position:absolute;right:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font:600 11px Inter;padding:2px 6px;border-radius:6px}
@@ -245,6 +248,10 @@ function fromESPN(ev){
     venue:c.venue?{name:c.venue.fullName,city:c.venue.address?.city,state:c.venue.address?.state}:null,
     state:{description:desc,period:st.period,clockText:st.displayClock,score,report:ty.shortDetail},
     tbd:c.timeValid===false,flex:!!findKey(ev,'isTBDFlex'),
+    tv:(()=>{const out=[],seen=new Set();
+      for(const b of c.geoBroadcasts||[]){const n=b.media?.shortName||b.media?.name;if(!n)continue;const ty=b.type?.shortName||'TV',mk=b.market?.type||'National',k=n+ty+mk;if(seen.has(k))continue;seen.add(k);out.push({n,ty,mk})}
+      for(const b of c.broadcasts||[])for(const n of b.names||[]){const mk=/home/i.test(b.market)?'Home':/away/i.test(b.market)?'Away':'National',k=n+'TV'+mk;if(!out.some(x=>x.n===n))(seen.add(k),out.push({n,ty:'TV',mk}))}
+      return out})(),
     sit:s?{dd:s.downDistanceText||s.shortDownDistanceText||'',pos:s.possession,rz:!!s.isRedZone}:null};
 }
 async function espnWeek(type,w){
@@ -253,19 +260,19 @@ async function espnWeek(type,w){
 }
 const WEEKS=[...Array.from({length:18},(_,i)=>[2,i+1]),[3,1],[3,2],[3,3],[3,5]];
 async function loadSeason(force){
-  const c=store.get('season3');
+  const c=store.get('season4');
   if(!force&&c&&Date.now()-c.t<10*60e3)return c.games;
   const out=[];let i=0;
   const work=async()=>{while(i<WEEKS.length){const [t,w]=WEEKS[i++];out.push(...await espnWeek(t,w))}};
   await Promise.all(Array.from({length:6},work));
-  store.set('season3',{t:Date.now(),games:out});return out;
+  store.set('season4',{t:Date.now(),games:out});return out;
 }
 /* while games are live, refresh just the weeks that have them */
 async function refreshLive(){
   const wks=[...new Set(S.games.filter(g=>live(g)||(g.state.description==='Scheduled'&&Math.abs(Date.parse(g.date)-Date.now())<36e5)).map(g=>g._wk))];
   for(const w of wks){const sp=WEEKS.find(([t,n])=>(t===2?n:n<=3?18+n:22)===w);if(!sp)continue;
     const fresh=await espnWeek(sp[0],sp[1]),byId=new Map(fresh.map(g=>[g.id,g]));S.games=S.games.map(g=>byId.get(g.id)||g)}
-  store.set('season3',{t:Date.now(),games:S.games});
+  store.set('season4',{t:Date.now(),games:S.games});
 }
 async function boot(force){
   clearInterval(S.timer);S.err='';
@@ -341,12 +348,22 @@ function scores(){
    (gs.length?[...days].map(([d,arr])=>`<div class="day">${esc(d)}</div><div class="grid">${arr.map(card).join('')}</div>`).join(''):'<p class="empty">No games this week.</p>');
   $('pw').onclick=()=>{S.week=w[i-1];scores()};$('nw').onclick=()=>{S.week=w[i+1];scores()};
 }
+/* the national TV and streaming outlets for a game, the way FotMob lists channels */
+const natTV=g=>(g.tv||[]).filter(b=>b.mk==='National'&&b.ty!=='Radio').map(b=>b.n);
+function watchHTML(g){
+  const tv=g.tv||[];if(!tv.length)return'';
+  const grp=(label,list)=>list.length?`<div class="wg"><span class="muted">${label}</span><div class="wl">${list.map(b=>`<span class="wb">${esc(b.n)}</span>`).join('')}</div></div>`:'';
+  const by=(ty,mk)=>tv.filter(b=>(ty?b.ty===ty:true)&&(mk?b.mk===mk:true));
+  const tvNat=tv.filter(b=>b.ty==='TV'&&b.mk==='National'),str=tv.filter(b=>/stream/i.test(b.ty)),loc=tv.filter(b=>b.ty==='TV'&&b.mk!=='National'),rad=tv.filter(b=>/radio/i.test(b.ty));
+  const radio=['Away','Home','National'].map(mk=>{const l=rad.filter(b=>b.mk===mk);return l.length?grp(mk==='National'?'National radio':(mk==='Home'?esc(g.homeTeam?.abbreviation):esc(g.awayTeam?.abbreviation))+' radio',l):''}).join('');
+  return `<section class="sec"><h2>How to Watch</h2>${grp('TV',tvNat)}${grp('Streaming',str)}${grp('Local TV',loc)}${radio}<p class="muted" style="margin:8px 0 0">US broadcasts from ESPN. Local TV depends on your area.</p></section>`;
+}
 function card(g){
   const s=sc(g),st=status(g),fin=done(g)&&s;
   const has=t=>live(g)&&g.sit&&String(g.sit.pos)===String(t?.id);
   const r=(t,v,lose)=>`<div class="row${lose?' lose':''}">${chip(t)}<b>${esc(t?.displayName||t?.name)}${has(t)?'<i class="ball" title="Has the ball"></i>':''}</b><span class="sc">${s?esc(v):''}</span></div>`;
   return `<a class="card" href="#game-${esc(g.id)}"><div>${r(g.awayTeam,s?.a,fin&&s.a<s.h)}${r(g.homeTeam,s?.h,fin&&s.h<s.a)}${live(g)&&g.sit?.dd?`<div class="dd">${esc(g.sit.dd)}${g.sit.rz?' · Red zone':''}</div>`:''}</div>
-   <div class="st${st.live?' live':''}">${st.live?'<span class="dot"></span>':''}${esc(st.t)}</div></a>`;
+   <div class="st${st.live?' live':''}">${st.live?'<span class="dot"></span>':''}${esc(st.t)}${!done(g)&&natTV(g).length?`<small class="tvs">${esc(natTV(g).slice(0,2).join(' · '))}</small>`:''}</div></a>`;
 }
 
 /* ---------- game detail: ESPN for the game itself; Highlightly for win probability, highlights and odds ---------- */
@@ -415,6 +432,7 @@ function head(g,d){
   if(q.length)h+=`<section class="sec scroll"><table><tr><th>Team</th>${q.map(x=>`<th>${x[1]}</th>`).join('')}<th>T</th></tr>
    <tr><td>${esc(tA?.abbreviation)}</td>${q.map(([k])=>`<td>${esc(ls(sco[k])[2])}</td>`).join('')}<td><b>${esc(s?.a)}</b></td></tr>
    <tr><td>${esc(tH?.abbreviation)}</td>${q.map(([k])=>`<td>${esc(ls(sco[k])[1])}</td>`).join('')}<td><b>${esc(s?.h)}</b></td></tr></table></section>`;
+  h+=watchHTML(g);
   if(!d){$('view').innerHTML=h+'<p class="empty">Loading game…</p>';return}
   if(d.err)h+=`<p class="empty">${esc(d.err)}</p>`;
   const E=d.espn||{},HL=d.hl||{};
