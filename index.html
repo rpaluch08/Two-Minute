@@ -1559,9 +1559,13 @@ const goTeam=e=>{const el=e.target.closest?.('[data-team]');if(!el||el.closest('
 document.addEventListener('click',goTeam,true);document.addEventListener('keydown',goTeam,true);
 const capObs=new MutationObserver(()=>{capObs.disconnect();capHeaders(document.body);linkTeams($('view'));capObs.observe(document.body,{childList:true,subtree:true})});
 capObs.observe(document.body,{childList:true,subtree:true});
-let navDepth=0;window.addEventListener('hashchange',()=>{navDepth++});
+let navDepth=0,goingBack=false;const SCR={};
+/* every new page opens at the top; the Back button returns you to where you were on the previous page */
+window.addEventListener('hashchange',e=>{navDepth++;const from=(e.oldURL||'').split('#')[1]||'';SCR[from]=window.scrollY;
+  const to=location.hash.slice(1),y=goingBack?(SCR[to]||0):0;goingBack=false;
+  const go=()=>window.scrollTo(0,y);go();if(y)[150,500,1200].forEach(t=>setTimeout(go,t))});
 document.addEventListener('click',e=>{
-  const b=e.target.closest?.('[data-back]');if(b){e.preventDefault();if(navDepth>0){navDepth-=2;history.back()}else location.hash='#scores';return}
+  const b=e.target.closest?.('[data-back]');if(b){e.preventDefault();if(navDepth>0){navDepth-=2;goingBack=true;history.back()}else location.hash='#scores';return}
   const w=e.target.closest?.('[data-week]');if(w){S.week=+w.dataset.week}
 });
 window.addEventListener('hashchange',route);
