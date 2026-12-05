@@ -782,17 +782,19 @@ async function playerPage(id){
     h+=`<section class="sec"><h2>Game log</h2><div class="scroll"><table><tr><th>Wk</th><th>Opp</th><th>Result</th>${show.map((x,i)=>`<th title="${esc(GL.dn[i]||x)}">${esc(x)}</th>`).join('')}</tr>
     ${GL.ev.sort((x,y)=>(y.wk||0)-(x.wk||0)).map(e=>`<tr><td>${esc(e.wk??'')}</td><td>${esc((e.at||'')+' '+(e.opp||''))}</td><td class="${e.res==='W'?'win':e.res==='L'?'loss':''}">${esc((e.res||'')+' '+(e.sc||''))}</td>${show.map((x,i)=>{const key=colKey(i),r=T5&&key?top5Rank(T5[e.wk],key,parseFloat(String(e.stats?.[i]??'').replace(/,/g,''))):0;
       return r?`<td class="t5" title="${esc(ord(r))} in the NFL in Week ${esc(e.wk)}">${esc(e.stats?.[i])}<sup>${esc(r)}</sup></td>`:`<td>${esc(e.stats?.[i]??'–')}</td>`}).join('')}</tr>`).join('')}</table></div>
-    ${GL.labels.some((x,i)=>colKey(i))?(T5?`<p class="muted t5key" style="margin:6px 0 0"><span class="t5">12<sup>1</sup></span> Gold cells were top 5 in the NFL that week; the small number is the rank.</p>`:`<button class="btn ghost t5btn" id="t5go">Highlight weekly top-5 games</button><p class="muted" style="margin:6px 0 0" id="t5msg">Checks every box score from the weeks this player played. The first time can take a minute; after that each week is saved on this device.</p>`):''}
+    ${GL.labels.some((x,i)=>colKey(i))?(T5?`<p class="muted t5key" style="margin:6px 0 0"><span class="t5">12<sup>1</sup></span> Gold cells were top 5 in the NFL that week; the small number is the rank.</p>`:`<p class="muted" style="margin:6px 0 0" id="t5msg">Checking weekly NFL ranks…</p>`):''}
     ${GL.labels.length>5?`<p class="muted" style="margin:6px 0 0">Swipe the table sideways for all ${GL.labels.length} stats.</p>`:''}</section>`}
   const career=ST.filter(c=>c.tot.some(v=>v&&v!=='-'));
   if(career.length)h+=`<section class="sec"><h2>Career totals</h2>${career.map(c=>`<h3 class="h3">${esc(c.n)}</h3><div class="tiles">${c.labels.map((lb,i)=>c.tot[i]&&c.tot[i]!=='-'?`<div><b>${esc(c.tot[i])}</b><span>${esc(lb)}</span></div>`:'').join('')}</div>`).join('')}</section>`;
   h+=`<p class="muted">Stats from ESPN.</p>`;
   $('view').innerHTML=h;
-  const go=$('t5go');if(go)go.onclick=async()=>{go.disabled=true;const wks=[...new Set(GL.ev.map(e=>e.wk).filter(Boolean))].sort((x,y)=>x-y),out={};
-    try{for(let i=0;i<wks.length;i++){if($('t5msg'))$('t5msg').textContent=`Checking Week ${wks[i]} (${i+1} of ${wks.length})…`;out[wks[i]]=await weekTop5(wks[i])}
-      S.top5=S.top5||{};S.top5[id]=out;if(location.hash==='#player-'+id)playerPage(id)}
-    catch(e){go.disabled=false;if($('t5msg'))$('t5msg').textContent='Couldn’t load box scores from ESPN right now. Try again.'}};
-  if(!S.top5?.[id]&&GL?.ev?.length){const wks=[...new Set(GL.ev.map(e=>e.wk).filter(Boolean))];if(wks.every(w=>store.get('w5.'+SEASON+'.'+w))){S.top5=S.top5||{};S.top5[id]=Object.fromEntries(wks.map(w=>[w,store.get('w5.'+SEASON+'.'+w)]));playerPage(id)}}
+  /* weekly top-5 ranks load on their own: saved weeks are instant, new weeks are checked once in the background */
+  if(!S.top5?.[id]&&GL?.ev?.length&&GL.labels.some((x,i)=>colKey(i))&&!S.t5busy?.[id]){
+    S.t5busy=S.t5busy||{};S.t5busy[id]=1;const wks=[...new Set(GL.ev.map(e=>e.wk).filter(Boolean))].sort((x,y)=>x-y),out={};
+    (async()=>{try{for(let i=0;i<wks.length;i++){const saved=store.get('w5.'+SEASON+'.'+wks[i]);if(!saved&&$('t5msg'))$('t5msg').textContent=`Checking weekly NFL ranks: Week ${wks[i]} (${i+1} of ${wks.length})…`;out[wks[i]]=saved||await weekTop5(wks[i])}
+      S.top5=S.top5||{};S.top5[id]=out}catch(e){if($('t5msg'))$('t5msg').textContent='Couldn’t load weekly ranks from ESPN right now.'}
+      delete S.t5busy[id];if(S.top5?.[id]&&location.hash==='#player-'+id)playerPage(id)})();
+  }
 }
 
 /* ---------- playoffs: projected bracket from the official tiebreakers, then real results once the postseason starts ---------- */
