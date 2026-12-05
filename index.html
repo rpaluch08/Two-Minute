@@ -100,6 +100,11 @@ details ol{margin:6px 0 4px;padding-left:22px;font-size:14px;color:var(--mut)}
 .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
 .muted{color:var(--mut);font-size:14px}
 .scroll{overflow-x:auto}
+.stad{display:grid;grid-template-columns:92px minmax(0,1fr);gap:14px;align-items:start}.stn{font:800 20px/1.1 var(--num);display:inline}
+.stadv{position:relative;height:92px;border-radius:12px;overflow:hidden;background:#cfe7f5}.stadv .sky{position:absolute;inset:0 0 50% 0}
+.sky.open{background:linear-gradient(#7cc4ef,#cfe7f5)}.sky.closed{background:repeating-linear-gradient(90deg,#9aa7b0 0 10px,#b8c3ca 10px 12px)}.sky.retract{background:linear-gradient(90deg,#9aa7b0 0 35%,#7cc4ef 35% 65%,#9aa7b0 65%)}
+.stadv .field{position:absolute;inset:50% 0 0 0;background:repeating-linear-gradient(90deg,transparent 0 14px,rgba(255,255,255,.55) 14px 16px)}.field.grass{background-color:#3f8f3a}.field.turf{background-color:#1f7a4f}
+@media(max-width:380px){.stad{grid-template-columns:1fr}.stadv{height:70px}}
 td.t5,span.t5{background:#ffe08a;color:#3d2a00;font-weight:700;border-radius:4px}td.t5 sup,span.t5 sup{font-size:9px;margin-left:1px}span.t5{padding:1px 4px;margin-right:4px}
 .t5btn{width:100%;margin-top:10px}
 .gnav{display:flex;justify-content:space-between;align-items:center;gap:10px}.wkl{display:inline-flex;align-items:center;min-height:44px;font-weight:600;text-decoration:none;color:var(--turf)}
@@ -640,6 +645,36 @@ async function espnAll(){
   const work=async()=>{while(i<teams.length){const a=teams[i++];try{out[a]=await espnTeamStats(a)}catch(e){}}};
   await Promise.all(Array.from({length:6},work));return out;
 }
+/* home stadiums: capacity, location, surface, roof and year opened (list of current NFL stadiums, 2026 season) */
+const STAD={PIT:['Acrisure Stadium',68984,'Pittsburgh, PA','Bermuda grass','Open-air',2001],LV:['Allegiant Stadium',66000,'Paradise, NV','Bermuda grass','Fixed roof (translucent)',2020],
+ KC:['Arrowhead Stadium',73426,'Kansas City, MO','Bermuda grass','Open-air',1972],DAL:['AT&T Stadium',80000,'Arlington, TX','Artificial turf','Retractable roof',2009],
+ CAR:['Bank of America Stadium',75037,'Charlotte, NC','FieldTurf','Open-air',1996],NO:['Caesars Superdome',73208,'New Orleans, LA','Artificial turf','Dome',1975],
+ DEN:['Empower Field at Mile High',76125,'Denver, CO','Kentucky bluegrass','Open-air',2001],JAX:['EverBank Stadium',69132,'Jacksonville, FL','Bermuda grass','Open-air',1995],
+ DET:['Ford Field',65000,'Detroit, MI','FieldTurf','Dome',2002],NE:['Gillette Stadium',66829,'Foxborough, MA','FieldTurf','Open-air',2002],
+ MIA:['Hard Rock Stadium',65326,'Miami Gardens, FL','Bermuda grass','Open-air',1987],BUF:['Highmark Stadium',60108,'Orchard Park, NY','Kentucky bluegrass','Open-air',2026],
+ CLE:['Huntington Bank Field',67895,'Cleveland, OH','Kentucky bluegrass','Open-air',1999],GB:['Lambeau Field',81441,'Green Bay, WI','Hybrid grass','Open-air',1957],
+ SF:["Levi's Stadium",68500,'Santa Clara, CA','Bermuda grass','Open-air',2014],PHI:['Lincoln Financial Field',69596,'Philadelphia, PA','Hybrid grass','Open-air',2003],
+ IND:['Lucas Oil Stadium',67000,'Indianapolis, IN','Artificial turf','Retractable roof',2008],SEA:['Lumen Field',69000,'Seattle, WA','FieldTurf','Open-air',2002],
+ BAL:['M&T Bank Stadium',71008,'Baltimore, MD','Bermuda grass','Open-air',1998],ATL:['Mercedes-Benz Stadium',71000,'Atlanta, GA','FieldTurf','Retractable roof',2017],
+ NYG:['MetLife Stadium',82500,'East Rutherford, NJ','FieldTurf','Open-air',2010,'NYJ'],NYJ:['MetLife Stadium',82500,'East Rutherford, NJ','FieldTurf','Open-air',2010,'NYG'],
+ TEN:['Nissan Stadium',69143,'Nashville, TN','Artificial turf','Open-air',1999,'','A new enclosed Nissan Stadium is set to open in 2027.'],
+ WSH:['Northwest Stadium',64000,'Landover, MD','Bermuda grass','Open-air',1997],CIN:['Paycor Stadium',65515,'Cincinnati, OH','Artificial turf','Open-air',2000],
+ TB:['Raymond James Stadium',65890,'Tampa, FL','Bermuda grass','Open-air',1998],HOU:['NRG Stadium',72220,'Houston, TX','Artificial turf','Retractable roof',2002],
+ LAR:['SoFi Stadium',70000,'Inglewood, CA','Artificial turf','Fixed roof (translucent)',2020,'LAC'],LAC:['SoFi Stadium',70000,'Inglewood, CA','Artificial turf','Fixed roof (translucent)',2020,'LAR'],
+ CHI:['Soldier Field',62500,'Chicago, IL','Bermuda grass','Open-air',1924],ARI:['State Farm Stadium',63400,'Glendale, AZ','Bermuda grass','Retractable roof',2006],
+ MIN:['U.S. Bank Stadium',66655,'Minneapolis, MN','Artificial turf','Fixed roof (translucent)',2016]};
+function stadiumHTML(a){
+  const d=STAD[a];if(!d)return'';
+  /* ESPN's venue name from this season's home games wins, so sponsor renames show up */
+  const cnt={};for(const g of S.games)if(g.homeTeam?.abbreviation===a&&g.venue?.name&&g._wk<=18)cnt[g.venue.name]=(cnt[g.venue.name]||0)+1;
+  const espn=Object.entries(cnt).sort((x,y)=>y[1]-x[1])[0]?.[0];
+  const [name,cap,loc,surf,roof,opened,shared,note]=d,age=SEASON-opened;
+  const grass=/grass|bluegrass|bermuda/i.test(surf)&&!/artificial|turf/i.test(surf);
+  const facts=[['Location',loc],['Opened',opened+(age>0?` (${age} ${age===1?'season':'seasons'} ago)`:' (new this season)')],['Capacity',cap.toLocaleString()],['Surface',surf],['Roof',roof]];
+  if(shared)facts.push(['Shared with',shared]);
+  return `<section class="sec"><h2>Stadium</h2><div class="stad"><div class="stadv" aria-hidden="true"><span class="sky ${/open/i.test(roof)?'open':/retract/i.test(roof)?'retract':'closed'}"></span><span class="field ${grass?'grass':'turf'}"></span></div>
+   <div><strong class="stn">${esc(espn||name)}</strong>${espn&&espn!==name?`<span class="muted"> (${esc(name)})</span>`:''}<div class="facts">${facts.map(f=>`<div><span class="muted">${esc(f[0])}</span><b>${esc(f[1])}</b></div>`).join('')}</div>${note?`<p class="muted" style="margin:8px 0 0">${esc(note)}</p>`:''}</div></div></section>`;
+}
 let teamPageRepaint=null;
 async function teamPage(a,view){
   view=view==='roster'?'roster':'overview';const myHash='#team-'+a+(view==='roster'?'-roster':'');
@@ -697,7 +732,7 @@ async function teamPage(a,view){
   const seg=`<div class="seg2 tseg"><a href="#team-${esc(a)}" class="${view==='overview'?'on':''}">Overview</a><a href="#team-${esc(a)}-roster" class="${view==='roster'?'on':''}">Roster</a></div>`;
   const paint=(all,msg)=>{if(location.hash!==myHash)return;
     $('view').innerHTML=head+seg+(view==='roster'?(S.roster?.[a]?rosterHTML(a,S.roster[a]):S.rosterFail?.[a]?'<p class="empty">Couldn’t load the roster from ESPN right now.</p>':'<p class="empty">Loading roster…</p>')+'<p class="muted">Roster from ESPN.</p>'
-      :formH+nextH+(msg?`<p class="muted">${esc(msg)}</p>`:'')+statsHTML(all)+splits+schedF()+`<p class="muted">Season stats from ESPN; record, form and splits from game results. Ranks are out of all 32 teams.</p>`)};
+      :formH+nextH+(msg?`<p class="muted">${esc(msg)}</p>`:'')+statsHTML(all)+splits+stadiumHTML(a)+schedF()+`<p class="muted">Season stats from ESPN; record, form and splits from game results. Ranks are out of all 32 teams.</p>`)};
   paint(null,'Loading season stats…');
   let allStats=null,stMsg='Loading season stats…';
   if(!S.roster?.[a])rosterData(a).then(R=>{S.roster=S.roster||{};S.roster[a]=R;teamPageRepaint&&teamPageRepaint()}).catch(()=>{S.rosterFail=S.rosterFail||{};S.rosterFail[a]=1;teamPageRepaint&&teamPageRepaint()});
