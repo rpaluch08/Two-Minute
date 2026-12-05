@@ -184,15 +184,14 @@ function sc(g){const m=String(g.state?.score?.current||'').match(/(\d+)\s*-\s*(\
 /* Weeks are worked out from game dates (Tuesday to Monday, like the NFL calendar), since Highlightly's round field doesn't carry a week number */
 const DAY=864e5,shift=t=>Date.parse(t)-10*36e5;
 function calcStart(){
-  const reg=S.games.filter(g=>!/pre/i.test(g.round||'')).map(g=>shift(g.date)).filter(n=>!isNaN(n));
-  if(!reg.length)return null;
-  const f=new Date(Math.min(...reg)),d=Date.UTC(f.getUTCFullYear(),f.getUTCMonth(),f.getUTCDate());
-  return d-((new Date(d).getUTCDay()-2+7)%7)*DAY;
+  /* NFL week 1 starts the Tuesday after Labor Day (first Monday in September) */
+  const y=SEASON,sep1=new Date(Date.UTC(y,8,1)).getUTCDay(),labor=1+((1-sep1+7)%7);
+  return Date.UTC(y,8,labor+1);
 }
 const wk=g=>{
   if(S.start==null){const m=String(g.round||'').match(/(\d+)\s*$/);return m?+m[1]:0}
   if(/pre/i.test(g.round||''))return 0;
-  return Math.max(1,Math.floor((shift(g.date)-S.start)/(7*DAY))+1);
+  const n=Math.floor((shift(g.date)-S.start)/(7*DAY))+1;return n<1?0:n;
 };
 const wkName=n=>n===0?'Preseason':n<=18?'Week '+n:({19:'Wild Card',20:'Divisional',21:'Conference'}[n]||'Super Bowl');
 const qn=p=>p>4?'OT':'Q'+p;
@@ -312,6 +311,113 @@ function leaders(teams){
   }).filter(t=>t.lead.length);
 }
 
+/* ---------- official NFL standings and tiebreakers ----------
+   Built from every finished regular-season game, following the NFL's published tie-breaking procedures:
+   division ties (two clubs / three or more), wild-card ties (two clubs / three or more), and seeding
+   (division champions 1-4, wild cards 5-7). Tie games count as half a win and half a loss. */
+function nflStandings(games){
+  const norm=a=>ALIAS[a]||a,T={};
+  for(const a of Object.keys(DIVS))T[a]={a,div:DIVS[a],conf:DIVS[a].slice(0,3),g:[],team:{abbreviation:a}};
+  for(const g of games){
+    if(!done(g))continue;const w=wk(g);if(w<1||w>18)continue;
+    const s=sc(g);if(!s)continue;
+    const h=norm(g.homeTeam?.abbreviation||''),a=norm(g.awayTeam?.abbreviation||'');
+    if(!T[h]||!T[a]||h===a)continue;
+    if(g.homeTeam?.logo)T[h].team=g.homeTeam;if(g.awayTeam?.logo)T[a].team=g.awayTeam;
+    const t=Date.parse(g.date)||0;
+    T[h].g.push({o:a,pf:s.h,pa:s.a,r:s.h>s.a?1:s.h<s.a?0:.5,t});
+    T[a].g.push({o:h,pf:s.a,pa:s.h,r:s.a>s.h?1:s.a<s.h?0:.5,t});
+  }
+  const all=Object.values(T);
+  if(!all.some(x=>x.g.length))return null;
+  const P=gs=>gs.length?gs.reduce((n,x)=>n+x.r,0)/gs.length:null;
+  const R=gs=>{let w=0,l=0,t=0;for(const x of gs)x.r===1?w++:x.r===0?l++:t++;return{w,l,t}};
+  const net=gs=>gs.reduce((n,x)=>n+x.pf-x.pa,0);
+  for(const x of all){
+    x.rec=R(x.g);x.pct=P(x.g)??0;x.pf=x.g.reduce((n,y)=>n+y.pf,0);x.pa=x.g.reduce((n,y)=>n+y.pa,0);
+    x.dg=x.g.filter(y=>T[y.o].div===x.div);x.cg=x.g.filter(y=>T[y.o].conf===x.conf);
+  }
+  /* strength of victory / schedule: combined record of the opponents beaten / played, one entry per game */
+  const comb=list=>{let w=0,n=0;for(const o of list){for(const y of T[o].g){w+=y.r;n++}}return n?w/n:null};
+  for(const x of all){x.sov=comb(x.g.filter(y=>y.r===1).map(y=>y.o));x.sos=comb(x.g.map(y=>y.o))}
+  /* combined ranking in points scored and points allowed; tied clubs share the better rank */
+  const rank=(pool,x)=>1+pool.filter(y=>y.pf>x.pf).length+1+pool.filter(y=>y.pa<x.pa).length;
+  for(const x of all){x.rc=rank(all.filter(y=>y.conf===x.conf),x);x.ra=rank(all,x)}
+  const commonOpps=cl=>{const ids=new Set(cl.map(c=>c.a));let s=null;for(const c of cl){const o=new Set(c.g.map(y=>y.o).filter(o=>!ids.has(o)));s=s?new Set([...s].filter(v=>o.has(v))):o}return s||new Set()};
+  const cGames=(c,cl)=>{const s=commonOpps(cl);return c.g.filter(y=>s.has(y.o))};
+  const M={
+    h2h:{n:'head-to-head',f:(c,cl)=>P(c.g.filter(y=>cl.some(o=>o.a===y.o)))},
+    div:{n:'division record',f:c=>P(c.dg)},
+    conf:{n:'conference record',f:c=>P(c.cg)},
+    com:{n:'record in common games',f:(c,cl)=>P(cGames(c,cl))},
+    com4:{n:'record in common games',f:(c,cl)=>{const g=cGames(c,cl);return cl.every(o=>cGames(o,cl).length>=4)?P(g):null}},
+    sov:{n:'strength of victory',f:c=>c.sov},
+    sos:{n:'strength of schedule',f:c=>c.sos},
+    rc:{n:'combined ranking in points scored and allowed (conference)',f:c=>-c.rc},
+    ra:{n:'combined ranking in points scored and allowed (all teams)',f:c=>-c.ra},
+    ncom:{n:'net points in common games',f:(c,cl)=>{const g=cGames(c,cl);return g.length?net(g):null}},
+    nconf:{n:'net points in conference games',f:c=>net(c.cg)},
+    nall:{n:'net points in all games',f:c=>net(c.g)},
+    /* head-to-head sweep: applies only if one club beat every other tied club, or lost to every one */
+    sweep:{n:'head-to-head sweep',pick:cl=>{
+      const vs=(c,o)=>c.g.filter(y=>y.o===o.a),beatAll=c=>cl.every(o=>o===c||(vs(c,o).length&&vs(c,o).every(y=>y.r===1))),lostAll=c=>cl.every(o=>o===c||(vs(c,o).length&&vs(c,o).every(y=>y.r===0)));
+      const sw=cl.find(beatAll);if(sw)return[sw];const rest=cl.filter(c=>!lostAll(c));return rest.length?rest:cl}}
+  };
+  const best=(cl,st)=>{if(st.pick)return st.pick(cl);const v=cl.map(c=>st.f(c,cl));if(v.some(x=>x==null))return cl;const m=Math.max(...v);return cl.filter((c,i)=>Math.abs(v[i]-m)<1e-9)};
+  const DIV2=[M.h2h,M.div,M.com,M.conf,M.sov,M.sos,M.rc,M.ra,M.ncom,M.nall],DIV3=DIV2;
+  const WC2=[M.h2h,M.conf,M.com4,M.sov,M.sos,M.rc,M.ra,M.nconf,M.nall],WC3=[M.sweep,M.conf,M.com4,M.sov,M.sos,M.rc,M.ra,M.nconf,M.nall];
+  /* net touchdowns would come next; Highlightly's game list has no touchdown counts, so an unresolved tie is flagged */
+  const run=(cl,steps,two,restart3)=>{
+    let cur=cl.slice(),i=0;
+    while(i<steps.length){
+      const nx=best(cur,steps[i]);
+      if(nx.length===1)return{w:nx[0],why:steps[i].n,over:cur.filter(c=>c!==nx[0])};
+      if(nx.length===2&&cur.length>2)return two(nx);
+      if(restart3&&nx.length>=3&&nx.length<cur.length){cur=nx;i=0;continue}
+      cur=nx;i++;
+    }
+    const w=cur.slice().sort((a,b)=>a.a.localeCompare(b.a))[0];
+    return{w,why:'still tied after net points (net touchdowns, then a coin toss, would decide it)',over:cur.filter(c=>c!==w),open:true};
+  };
+  const divBreak=cl=>cl.length===1?{w:cl[0]}:cl.length===2?run(cl,DIV2):run(cl,DIV3,divBreak,false);
+  const dr={};
+  const wcBreak=cl=>{
+    if(cl.length===1)return{w:cl[0]};
+    if(new Set(cl.map(c=>c.div)).size===1)return divBreak(cl);
+    if(cl.length===2)return run(cl,WC2);
+    const top=[...new Set(cl.map(c=>c.div))].map(d=>cl.filter(c=>c.div===d).sort((a,b)=>dr[a.a]-dr[b.a])[0]);
+    if(top.length===1)return{w:top[0],why:'division tiebreaker',over:cl.filter(c=>c!==top[0])};
+    if(top.length===2)return wcBreak(top);
+    return run(top,WC3,wcBreak,true);
+  };
+  /* order a pool: best record first; ties broken one club at a time, the rest go back to step 1 */
+  const order=(pool,brk)=>{const out=[],rem=pool.slice();while(rem.length){const m=Math.max(...rem.map(c=>c.pct)),grp=rem.filter(c=>Math.abs(c.pct-m)<1e-9),r=brk(grp);out.push({c:r.w,why:grp.length>1?r.why:null,over:r.over||[],open:r.open});rem.splice(rem.indexOf(r.w),1)}return out};
+  const res={};
+  for(const cf of ['AFC','NFC']){
+    const divs=[...new Set(all.filter(x=>x.conf===cf).map(x=>x.div))],winners=[],notes=[];
+    for(const d of divs){const o=order(all.filter(x=>x.div===d),divBreak);o.forEach((e,i)=>{dr[e.c.a]=i;if(e.why&&i===0)notes.push({...e,ctx:d+' title'})});winners.push(o[0].c)}
+    const seeds=order(winners,wcBreak),rest=order(all.filter(x=>x.conf===cf&&!winners.includes(x)),wcBreak);
+    const rows=[...seeds,...rest].map((e,i)=>({...e,seed:i<4?i+1:i<7?i+1:0}));
+    for(const e of rows)if(e.why&&e.over.length)notes.push({...e,ctx:e.seed?'No. '+e.seed+' seed':'Conference rank '+(rows.indexOf(e)+1)});
+    res[cf]={rows,notes};
+  }
+  res.T=T;res.fmt=r=>`${r.w}-${r.l}${r.t?'-'+r.t:''}`;res.R=R;
+  return res;
+}
+function renderComputed(N){
+  const f3=v=>v==null?'–':v.toFixed(3).replace(/^0/,''),dl=x=>x.pf-x.pa;
+  const strk=x=>{const g=x.g.slice().sort((a,b)=>b.t-a.t);if(!g.length)return'–';let n=0;while(n<g.length&&g[n].r===g[0].r)n++;return(g[0].r===1?'W':g[0].r===0?'L':'T')+n};
+  const COLS=[['W',x=>x.rec.w],['L',x=>x.rec.l],['T',x=>x.rec.t],['PCT',x=>f3(x.pct)],['DIV',x=>N.fmt(N.R(x.dg))],['CONF',x=>N.fmt(N.R(x.cg))],['PF',x=>x.pf],['PA',x=>x.pa],['DIFF',x=>(dl(x)>0?'+':'')+dl(x)],['STRK',strk],['SOV',x=>f3(x.sov)],['SOS',x=>f3(x.sos)]];
+  const fw=S.games.filter(done).map(wk).filter(w=>w>=1&&w<=18),thru=fw.length?wkName(Math.max(...fw)):'';
+  const confName={AFC:'American Football Conference',NFC:'National Football Conference'};
+  return ['AFC','NFC'].map(cf=>{const {rows,notes}=N[cf];
+    const hdr=(e,i)=>i===0?'Division leaders':e.seed===5?'Wild card':(!e.seed&&rows[i-1]?.seed)?'Outside the playoffs':'';
+    return `<section class="sec"><h2>${confName[cf]}</h2>${thru?`<p class="muted" style="margin:-6px 0 8px">Through ${esc(thru)}</p>`:''}<div class="scroll"><table><tr><th>Team</th>${COLS.map(c=>`<th>${c[0]}</th>`).join('')}</tr>
+    ${rows.map((e,i)=>{const x=e.c,h=hdr(e,i);return `${h?`<tr class="grp"><td colspan="${COLS.length+1}">${h}</td></tr>`:''}<tr${e.seed?'':' class="out"'}><td><span class="seed">${e.seed||''}</span>${chip(x.team)} ${esc(x.a)}</td>${COLS.map(c=>`<td>${esc(c[1](x))}</td>`).join('')}</tr>`}).join('')}</table></div>
+    ${notes.length?`<details><summary><strong>Tiebreakers used (${notes.length})</strong></summary><ul class="muted" style="margin:4px 0;padding-left:18px">${notes.map(n=>`<li><b>${esc(n.ctx)}:</b> ${esc(n.c.a)} over ${esc(n.over.map(o=>o.a).join(', '))}, on ${esc(n.why)}</li>`).join('')}</ul></details>`:''}
+    <p class="muted" style="margin:10px 0 0"><b>DIV</b> Division record · <b>CONF</b> Conference record · <b>PF</b> Points for · <b>PA</b> Points against · <b>DIFF</b> Point differential · <b>STRK</b> Streak · <b>SOV</b> Strength of victory · <b>SOS</b> Strength of schedule</p></section>`}).join('');
+}
+
 /* ---------- standings ---------- */
 async function allStandings(){
   const c=store.get('stand2');
@@ -335,6 +441,8 @@ function latest(items){
 }
 async function standings(){
   tabs('standings');
+  /* with live data, standings and seeds are computed from game results using the NFL's tiebreakers */
+  if(S.mode==='live'){const N=nflStandings(S.games);if(N){$('view').innerHTML=renderComputed(N);for(const c of document.querySelectorAll('td .chip'))Object.assign(c.style,{width:'26px',height:'26px',fontSize:'10px',display:'inline-grid',verticalAlign:'middle',marginRight:'6px'});return}}
   if(!S.stand){
     if(S.mode==='demo')S.stand=DEMO.stand;
     else{$('view').innerHTML='<p class="empty">Loading standings…</p>';try{S.stand=latest(await allStandings())}catch(e){$('view').innerHTML=`<p class="empty">${esc(e.message)}</p>`;return}}
