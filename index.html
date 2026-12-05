@@ -775,35 +775,43 @@ function panelTexture(T,base,line,inner){
   if(inner){x.lineWidth=6;x.strokeStyle='rgba(120,130,140,.6)';x.beginPath();x.ellipse(512,512,300,360,0,0,Math.PI*2);x.stroke()}
   const t=new T.CanvasTexture(c);t.anisotropy=4;return t;
 }
-/* ---------- SoFi Stadium: the leaf-shaped canopy of translucent panels that sweeps to the ground at both ends,
-   held up on open columns along the sides, over a sunken bowl ---------- */
+/* ---------- SoFi Stadium, drawn from the aerial photo: the roof is a leaf, not an oval. It tapers to a point at the
+   west end, where it comes down to meet the ground, and swells into a broad rounded east end that curls down to the
+   ground as a tall white shell. A thick white rim runs along the south edge; the long sides stand open on columns.
+   The panel grid has a lighter oval set toward the east end. ---------- */
 function sofiCanopy(T,g,top,ox,oz,M){
-  const A=ox+52,B=oz+44,n=2.6,Y=top+14;
-  const plan=(u,v)=>{/* u,v in [-1,1] -> superellipse plan point */const ang=Math.atan2(v,u),r=Math.hypot(u,v),ca=Math.cos(ang),sa=Math.sin(ang);
-    const k=Math.pow(Math.pow(Math.abs(ca),n)+Math.pow(Math.abs(sa),n),-1/n);return[A*r*k*ca,B*r*k*sa]};
-  /* canopy surface: a gentle dome, a little higher toward the east end, as a polar grid */
-  const RS=28,AS=96,pos=[],uv=[],idx=[];
-  for(let i=0;i<=RS;i++)for(let j=0;j<=AS;j++){const r=i/RS,an=j/AS*Math.PI*2,[x,z]=plan(r*Math.cos(an),r*Math.sin(an));
-    pos.push(x,Y+9*(1-r*r)+4*(x/A),z);uv.push(0.5+x/(2*A),0.5+z/(2*B))}
+  const A=ox+58,B=oz+48,H=top+18;
+  /* leaf outline: t runs around the roof; the shape narrows toward -x into a point that sits a little south of center */
+  const outline=t=>{const c=Math.cos(t),s=Math.sin(t),w=0.38+0.62*Math.pow((1+c)/2,0.55);return[A*c,B*s*w+B*0.18*Math.pow((1-c)/2,2.2)]};
+  const C=[A*0.22,0];
+  /* roof height: zero at the west tip, rising to full height across the middle and east */
+  const lift=x=>{const u=(x/A+1)/2;return H*Math.min(1,Math.pow(Math.max(0,u)/0.55,0.75))};
+  const RS=30,AS=140,pos=[],uv=[],idx=[];
+  for(let i=0;i<=RS;i++)for(let j=0;j<=AS;j++){const r=i/RS,[ex,ez]=outline(j/AS*Math.PI*2),x=C[0]+(ex-C[0])*r,z=C[1]+(ez-C[1])*r;
+    pos.push(x,lift(x)+7*(1-r*r)*Math.min(1,lift(x)/H*1.4),z);uv.push(0.5+x/(2*A),0.5+z/(2*B))}
   for(let i=0;i<RS;i++)for(let j=0;j<AS;j++){const a=i*(AS+1)+j,b=a+AS+1;idx.push(a,b,a+1,a+1,b,b+1)}
   const ge=new T.BufferGeometry();ge.setAttribute('position',new T.Float32BufferAttribute(pos,3));ge.setAttribute('uv',new T.Float32BufferAttribute(uv,2));ge.setIndex(idx);ge.computeVertexNormals();
-  g.add(new T.Mesh(ge,new T.MeshLambertMaterial({map:panelTexture(T,'#e9edf0','#aab3ba','#d4dbe0'),transparent:true,opacity:0.62,side:T.DoubleSide,depthWrite:false})));
-  /* the white rim, and at both ends a white shell that curls down to the ground */
-  const rimPts=[],skirtPos=[],skirtIdx=[];const SK=10;
-  for(let j=0;j<=AS;j++){const an=j/AS*Math.PI*2,[x,z]=plan(Math.cos(an),Math.sin(an)),y=Y+4*(x/A);rimPts.push(new T.Vector3(x,y,z));
-    const nx=Math.cos(an),end=Math.max(0,(Math.abs(nx)-0.42)/0.58),drop=Math.pow(end,0.8);
-    for(let k=0;k<=SK;k++){const t=k/SK,out=Math.sin(t*Math.PI/2)*10*drop,down=(1-Math.cos(t*Math.PI/2))*y*drop;
-      skirtPos.push(x+Math.cos(an)*out,y-down,z+Math.sin(an)*out*0.6)}}
-  for(let j=0;j<AS;j++)for(let k=0;k<SK;k++){const a=j*(SK+1)+k,b=a+SK+1;skirtIdx.push(a,b,a+1,a+1,b,b+1)}
-  const sg=new T.BufferGeometry();sg.setAttribute('position',new T.Float32BufferAttribute(skirtPos,3));sg.setIndex(skirtIdx);sg.computeVertexNormals();
-  g.add(new T.Mesh(sg,M(0xf4f4f2,{side:T.DoubleSide})));
-  g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(rimPts,true),200,1.3,6,true),M(0xffffff)));
-  /* columns along the open sides */
-  for(let j=0;j<AS;j+=3){const an=j/AS*Math.PI*2;if(Math.abs(Math.cos(an))>0.5)continue;const [x,z]=plan(Math.cos(an)*0.93,Math.sin(an)*0.93),y=Y+4*(x/A);
-    const c=new T.Mesh(new T.CylinderGeometry(0.7,0.9,y,6),M(0xd9dcdc));c.position.set(x,y/2,z);g.add(c)}
-
+  /* panel grid with the lighter oval toward the east end, as in the photo */
+  const c=document.createElement('canvas');c.width=c.height=1024;const x2=c.getContext('2d');
+  x2.fillStyle='#e6eaed';x2.fillRect(0,0,1024,1024);x2.beginPath();x2.ellipse(600,512,300,330,0,0,Math.PI*2);x2.fillStyle='#f3f5f7';x2.fill();
+  x2.strokeStyle='#a9b2b9';x2.lineWidth=2.5;for(let k=0;k<=1024;k+=26){x2.beginPath();x2.moveTo(k,0);x2.lineTo(k,1024);x2.stroke();x2.beginPath();x2.moveTo(0,k);x2.lineTo(1024,k);x2.stroke()}
+  x2.lineWidth=6;x2.strokeStyle='#9aa4ac';x2.beginPath();x2.ellipse(600,512,300,330,0,0,Math.PI*2);x2.stroke();
+  const tex=new T.CanvasTexture(c);tex.anisotropy=4;
+  g.add(new T.Mesh(ge,new T.MeshLambertMaterial({map:tex,transparent:true,opacity:0.66,side:T.DoubleSide,depthWrite:false})));
+  /* rim, the east-end shell down to the ground, and the thick white band on the south edge */
+  const rim=[],sk=[],ski=[],SK=12;
+  for(let j=0;j<=AS;j++){const t=j/AS*Math.PI*2,[ex,ez]=outline(t),y=lift(ex);rim.push(new T.Vector3(ex,y,ez));
+    const east=Math.max(0,(ex/A-0.35)/0.65),south=Math.max(0,Math.sin(t))*0.55,drop=Math.min(1,Math.pow(east,0.7)+south*Math.max(0,ex/A+0.2));
+    const nx=Math.cos(t),nz=Math.sin(t);
+    for(let k=0;k<=SK;k++){const q=k/SK,out=Math.sin(q*Math.PI/2)*9*drop,down=(1-Math.cos(q*Math.PI/2))*y*drop;sk.push(ex+nx*out,y-down,ez+nz*out*0.7)}}
+  for(let j=0;j<AS;j++)for(let k=0;k<SK;k++){const a=j*(SK+1)+k,b=a+SK+1;ski.push(a,b,a+1,a+1,b,b+1)}
+  const sg=new T.BufferGeometry();sg.setAttribute('position',new T.Float32BufferAttribute(sk,3));sg.setIndex(ski);sg.computeVertexNormals();
+  g.add(new T.Mesh(sg,M(0xf5f5f3,{side:T.DoubleSide})));
+  g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(rim,true),260,1.6,8,true),M(0xffffff)));
+  /* columns under the open long sides */
+  for(let j=0;j<AS;j+=4){const t=j/AS*Math.PI*2,[ex,ez]=outline(t);if(ex>A*0.4||ex<-A*0.55)continue;const px=C[0]+(ex-C[0])*0.92,pz=C[1]+(ez-C[1])*0.92,y=lift(px);if(y<6)continue;
+    const col=new T.Mesh(new T.CylinderGeometry(0.7,0.9,y,6),M(0xdcdfdf));col.position.set(px,y/2,pz);g.add(col)}
 }
-
 function stadiumGroup(T,a){
   const P=S3D[a]||{shape:'oval',h:[30,30,24,24],roof:'none',f:[]},has=k=>P.f.includes(k);
   const d=STAD[a],surf=d[3],grass=/grass|bluegrass|bermuda/i.test(surf)&&!/artificial|turf/i.test(surf);
@@ -917,7 +925,7 @@ function stadiumGroup(T,a){
 }
 
 async function stadiumThumb(a){
-  const k='thumb6.'+a,c=store.get(k);if(c)return c;
+  const k='thumb7.'+a,c=store.get(k);if(c)return c;
   await loadThree();const T=window.THREE,W=360,H=250;
   const ren=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});ren.setPixelRatio(1);ren.setSize(W,H);ren.setClearColor(0xcfe6f3);
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(38,W/H,1,3000);
@@ -965,7 +973,7 @@ function stadiumPage(a){
   const row=g=>{const s2=sc(g),st=status(g);return `<a class="srow" href="#game-${esc(g.id)}"><span class="muted">${esc(wkName(wk(g)))}</span><span>${chip(g.awayTeam)} ${esc(g.awayTeam?.abbreviation)} @ ${esc(g.homeTeam?.abbreviation)}</span><span>${done(g)&&s2?esc(s2.a+'–'+s2.h):g.state.description==='Scheduled'?esc(new Date(g.date).toLocaleDateString([],{month:'short',day:'numeric'})):esc(st.t)}</span></a>`};
   $('view').innerHTML=`<section class="thero" style="background:linear-gradient(135deg,${col},#0b2216)"><div>${chip({abbreviation:a},1)}</div><div><h1>${esc(nm)}</h1>
     <p>Home of ${tenants.map(t=>`<a href="#team-${esc(t)}" style="color:#fff">${esc(t)}</a>`).join(' and ')}</p><p class="hst"><a href="${esc(mapsUrl(a))}" target="_blank" rel="noopener" class="hloc">${esc(d[2])} · Open in Google Maps</a></p></div></section>
-    <section class="sec"><h2>3D Model</h2><a class="thumbwide" href="#model-${esc(a)}"><img id="thumbw" alt="${esc(nm)} model" ${store.get('thumb6.'+a)?`src="${store.get('thumb6.'+a)}"`:''}><span>Spin it in 3D ›</span></a></section>
+    <section class="sec"><h2>3D Model</h2><a class="thumbwide" href="#model-${esc(a)}"><img id="thumbw" alt="${esc(nm)} model" ${store.get('thumb7.'+a)?`src="${store.get('thumb7.'+a)}"`:''}><span>Spin it in 3D ›</span></a></section>
     ${stadiumHTML(a)}
     ${home.length?`<section class="sec"><h2>Games Here This Season</h2>${home.map(row).join('')}</section>`:''}
     <p class="muted">Stadium details from Wikipedia’s list of current NFL stadiums; name and games from ESPN.</p>`;
@@ -989,7 +997,7 @@ async function teamPage(a,view){
   <section class="thero" style="background:linear-gradient(135deg,${col},#0b2216)"><div>${chip(team,1)}</div><div><h1>${esc(team.displayName||a)}</h1>
    <p>${esc(rec)} · ${esc(place)}${seedRow?.seed?` · No. ${seedRow.seed} seed in the ${conf}`:''}</p>
    ${STAD[a]?`<p class="hst"><a href="#stadium-${esc(a)}">${esc(stadiumName(a))} ›</a><br><a href="${esc(mapsUrl(a))}" target="_blank" rel="noopener" class="hloc">${esc(STAD[a][2])} · Map</a></p>`:''}</div>
-   ${STAD[a]?`<a class="thumb" href="#model-${esc(a)}" aria-label="${esc(stadiumName(a))} in 3D"><img id="thumb-${esc(a)}" alt="" ${store.get('thumb6.'+a)?`src="${store.get('thumb6.'+a)}"`:''}><span>3D ›</span></a>`:''}</section>`;
+   ${STAD[a]?`<a class="thumb" href="#model-${esc(a)}" aria-label="${esc(stadiumName(a))} in 3D"><img id="thumb-${esc(a)}" alt="" ${store.get('thumb7.'+a)?`src="${store.get('thumb7.'+a)}"`:''}><span>3D ›</span></a>`:''}</section>`;
   const formH=form.length?`<section class="sec"><h2>Last ${form.length} games</h2><div class="form">${form.map(g=>{const x=res(g);return `<a href="#game-${esc(g.id)}" class="fg ${x.r}"><b>${x.r}</b><span>${x.home?'vs':'@'} ${esc(x.opp?.abbreviation)}</span><span>${esc(x.mine)}–${esc(x.their)}</span></a>`}).join('')}</div></section>`:'';
   /* next 5: upcoming games in kickoff order, with the official date or Flex/TBD */
   const next5=games.filter(g=>g.state?.description==='Scheduled').slice(0,5);
@@ -1036,7 +1044,7 @@ async function teamPage(a,view){
   if(!S.roster?.[a])rosterData(a).then(R=>{S.roster=S.roster||{};S.roster[a]=R;teamPageRepaint&&teamPageRepaint()}).catch(()=>{S.rosterFail=S.rosterFail||{};S.rosterFail[a]=1;teamPageRepaint&&teamPageRepaint()});
   if(!S.esch?.[a])espnSchedule(a).then(d=>{S.esch=S.esch||{};S.esch[a]=d;teamPageRepaint&&teamPageRepaint()}).catch(()=>{S.eschFail=S.eschFail||{};S.eschFail[a]=1;teamPageRepaint&&teamPageRepaint()});
   teamPageRepaint=()=>paint(allStats,stMsg);
-  if(STAD[a]&&!store.get('thumb6.'+a))stadiumThumb(a).then(()=>teamPageRepaint&&location.hash===myHash&&teamPageRepaint()).catch(()=>{});
+  if(STAD[a]&&!store.get('thumb7.'+a))stadiumThumb(a).then(()=>teamPageRepaint&&location.hash===myHash&&teamPageRepaint()).catch(()=>{});
   try{Object.assign(me,await espnTeamStats(a));stMsg='Ranking against the league…';paint(null,stMsg);allStats=await espnAll();stMsg='';paint(allStats,'')}
   catch(e){stMsg='Couldn’t load season stats from ESPN right now. Record, form and splits below come from game results.';paint(null,stMsg)}
 }
