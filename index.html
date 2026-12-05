@@ -100,6 +100,7 @@ details ol{margin:6px 0 4px;padding-left:22px;font-size:14px;color:var(--mut)}
 .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
 .muted{color:var(--mut);font-size:14px}
 .scroll{overflow-x:auto}
+.hst{margin-top:8px!important;line-height:1.35}.hst a{color:#fff;font-weight:600;text-decoration:none}.hst a.hloc{font-weight:400;opacity:.9;text-decoration:underline;text-underline-offset:2px;font-size:13px}
 .stad{display:grid;grid-template-columns:92px minmax(0,1fr);gap:14px;align-items:start}.stn{font:800 20px/1.1 var(--num);display:inline}
 .stadv{position:relative;height:92px;border-radius:12px;overflow:hidden;background:#cfe7f5}.stadv .sky{position:absolute;inset:0 0 50% 0}
 .sky.open{background:linear-gradient(#7cc4ef,#cfe7f5)}.sky.closed{background:repeating-linear-gradient(90deg,#9aa7b0 0 10px,#b8c3ca 10px 12px)}.sky.retract{background:linear-gradient(90deg,#9aa7b0 0 35%,#7cc4ef 35% 65%,#9aa7b0 65%)}
@@ -663,6 +664,9 @@ const STAD={PIT:['Acrisure Stadium',68984,'Pittsburgh, PA','Bermuda grass','Open
  LAR:['SoFi Stadium',70000,'Inglewood, CA','Artificial turf','Fixed roof (translucent)',2020,'LAC'],LAC:['SoFi Stadium',70000,'Inglewood, CA','Artificial turf','Fixed roof (translucent)',2020,'LAR'],
  CHI:['Soldier Field',62500,'Chicago, IL','Bermuda grass','Open-air',1924],ARI:['State Farm Stadium',63400,'Glendale, AZ','Bermuda grass','Retractable roof',2006],
  MIN:['U.S. Bank Stadium',66655,'Minneapolis, MN','Artificial turf','Fixed roof (translucent)',2016]};
+function stadiumName(a){const d=STAD[a];if(!d)return'';const cnt={};for(const g of S.games)if(g.homeTeam?.abbreviation===a&&g.venue?.name&&g._wk<=18)cnt[g.venue.name]=(cnt[g.venue.name]||0)+1;
+  return Object.entries(cnt).sort((x,y)=>y[1]-x[1])[0]?.[0]||d[0]}
+const mapsUrl=a=>{const d=STAD[a];return d?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(stadiumName(a)+', '+d[2]):''};
 function stadiumHTML(a){
   const d=STAD[a];if(!d)return'';
   /* ESPN's venue name from this season's home games wins, so sponsor renames show up */
@@ -672,8 +676,21 @@ function stadiumHTML(a){
   const grass=/grass|bluegrass|bermuda/i.test(surf)&&!/artificial|turf/i.test(surf);
   const facts=[['Location',loc],['Opened',opened+(age>0?` (${age} ${age===1?'season':'seasons'} ago)`:' (new this season)')],['Capacity',cap.toLocaleString()],['Surface',surf],['Roof',roof]];
   if(shared)facts.push(['Shared with',shared]);
-  return `<section class="sec"><h2>Stadium</h2><div class="stad"><div class="stadv" aria-hidden="true"><span class="sky ${/open/i.test(roof)?'open':/retract/i.test(roof)?'retract':'closed'}"></span><span class="field ${grass?'grass':'turf'}"></span></div>
+  return `<section class="sec"><h2>Stadium Details</h2><div class="stad"><div class="stadv" aria-hidden="true"><span class="sky ${/open/i.test(roof)?'open':/retract/i.test(roof)?'retract':'closed'}"></span><span class="field ${grass?'grass':'turf'}"></span></div>
    <div><strong class="stn">${esc(espn||name)}</strong>${espn&&espn!==name?`<span class="muted"> (${esc(name)})</span>`:''}<div class="facts">${facts.map(f=>`<div><span class="muted">${esc(f[0])}</span><b>${esc(f[1])}</b></div>`).join('')}</div>${note?`<p class="muted" style="margin:8px 0 0">${esc(note)}</p>`:''}</div></div></section>`;
+}
+function stadiumPage(a){
+  tabs('teams');a=ALIAS[a]||a;const d=STAD[a];
+  if(!d){$('view').innerHTML='<p class="empty">Stadium not found.</p>';return}
+  const col='#'+(COL[a]||'3b4a41'),nm=stadiumName(a);
+  const tenants=[a,d[6]].filter(Boolean);
+  const home=S.games.filter(g=>tenants.includes(g.homeTeam?.abbreviation)&&g.venue?.name===nm).sort((x,y)=>new Date(x.date)-new Date(y.date));
+  const row=g=>{const s2=sc(g),st=status(g);return `<a class="srow" href="#game-${esc(g.id)}"><span class="muted">${esc(wkName(wk(g)))}</span><span>${chip(g.awayTeam)} ${esc(g.awayTeam?.abbreviation)} @ ${esc(g.homeTeam?.abbreviation)}</span><span>${done(g)&&s2?esc(s2.a+'–'+s2.h):g.state.description==='Scheduled'?esc(new Date(g.date).toLocaleDateString([],{month:'short',day:'numeric'})):esc(st.t)}</span></a>`};
+  $('view').innerHTML=`<section class="thero" style="background:linear-gradient(135deg,${col},#0b2216)"><div>${chip({abbreviation:a},1)}</div><div><h1>${esc(nm)}</h1>
+    <p>Home of ${tenants.map(t=>`<a href="#team-${esc(t)}" style="color:#fff">${esc(t)}</a>`).join(' and ')}</p><p class="hst"><a href="${esc(mapsUrl(a))}" target="_blank" rel="noopener" class="hloc">${esc(d[2])} · Open in Google Maps</a></p></div></section>
+    ${stadiumHTML(a)}
+    ${home.length?`<section class="sec"><h2>Games Here This Season</h2>${home.map(row).join('')}</section>`:''}
+    <p class="muted">Stadium details from Wikipedia’s list of current NFL stadiums; name and games from ESPN.</p>`;
 }
 let teamPageRepaint=null;
 async function teamPage(a,view){
@@ -691,7 +708,8 @@ async function teamPage(a,view){
   const res=g=>{const s=sc(g),home=(ALIAS[g.homeTeam?.abbreviation]||g.homeTeam?.abbreviation)===a,mine=home?s?.h:s?.a,their=home?s?.a:s?.h;return{home,opp:home?g.awayTeam:g.homeTeam,mine,their,r:s?mine>their?'W':mine<their?'L':'T':''}};
   const head=`
   <section class="thero" style="background:linear-gradient(135deg,${col},#0b2216)"><div>${chip(team,1)}</div><div><h1>${esc(team.displayName||a)}</h1>
-   <p>${esc(rec)} · ${esc(place)}${seedRow?.seed?` · No. ${seedRow.seed} seed in the ${conf}`:''}</p></div></section>`;
+   <p>${esc(rec)} · ${esc(place)}${seedRow?.seed?` · No. ${seedRow.seed} seed in the ${conf}`:''}</p>
+   ${STAD[a]?`<p class="hst"><a href="#stadium-${esc(a)}">${esc(stadiumName(a))} ›</a><br><a href="${esc(mapsUrl(a))}" target="_blank" rel="noopener" class="hloc">${esc(STAD[a][2])} · Map</a></p>`:''}</div></section>`;
   const formH=form.length?`<section class="sec"><h2>Last ${form.length} games</h2><div class="form">${form.map(g=>{const x=res(g);return `<a href="#game-${esc(g.id)}" class="fg ${x.r}"><b>${x.r}</b><span>${x.home?'vs':'@'} ${esc(x.opp?.abbreviation)}</span><span>${esc(x.mine)}–${esc(x.their)}</span></a>`}).join('')}</div></section>`:'';
   /* next 5: upcoming games in kickoff order, with the official date or Flex/TBD */
   const next5=games.filter(g=>g.state?.description==='Scheduled').slice(0,5);
@@ -732,7 +750,7 @@ async function teamPage(a,view){
   const seg=`<div class="seg2 tseg"><a href="#team-${esc(a)}" class="${view==='overview'?'on':''}">Overview</a><a href="#team-${esc(a)}-roster" class="${view==='roster'?'on':''}">Roster</a></div>`;
   const paint=(all,msg)=>{if(location.hash!==myHash)return;
     $('view').innerHTML=head+seg+(view==='roster'?(S.roster?.[a]?rosterHTML(a,S.roster[a]):S.rosterFail?.[a]?'<p class="empty">Couldn’t load the roster from ESPN right now.</p>':'<p class="empty">Loading roster…</p>')+'<p class="muted">Roster from ESPN.</p>'
-      :formH+nextH+(msg?`<p class="muted">${esc(msg)}</p>`:'')+statsHTML(all)+splits+stadiumHTML(a)+schedF()+`<p class="muted">Season stats from ESPN; record, form and splits from game results. Ranks are out of all 32 teams.</p>`)};
+      :formH+nextH+(msg?`<p class="muted">${esc(msg)}</p>`:'')+statsHTML(all)+splits+schedF()+`<p class="muted">Season stats from ESPN; record, form and splits from game results. Ranks are out of all 32 teams.</p>`)};
   paint(null,'Loading season stats…');
   let allStats=null,stMsg='Loading season stats…';
   if(!S.roster?.[a])rosterData(a).then(R=>{S.roster=S.roster||{};S.roster[a]=R;teamPageRepaint&&teamPageRepaint()}).catch(()=>{S.rosterFail=S.rosterFail||{};S.rosterFail[a]=1;teamPageRepaint&&teamPageRepaint()});
@@ -1109,7 +1127,7 @@ function route(){
   $('hback').hidden=main;
   /* Standings and Playoffs share the Standings tab, with a switch at the top */
   $('sub').innerHTML=h==='standings'||h==='playoffs'?`<div class="seg2"><a href="#standings" class="${h==='standings'?'on':''}">Standings</a><a href="#playoffs" class="${h==='playoffs'?'on':''}">Playoffs</a></div>`:'';
-  if(h.startsWith('game-'))game(h.slice(5));else if(h.startsWith('team-')){const [ta,tv]=h.slice(5).split('-');teamPage(ta,tv)}else if(h.startsWith('player-'))playerPage(h.slice(7));else if(h==='players')players();else if(h==='teams')teamsTab();else if(h==='search')searchPage();else if(h==='playoffs')playoffs();else if(h==='standings')standings();else if(h==='settings')settings();else scores();
+  if(h.startsWith('game-'))game(h.slice(5));else if(h.startsWith('stadium-'))stadiumPage(h.slice(8));else if(h.startsWith('team-')){const [ta,tv]=h.slice(5).split('-');teamPage(ta,tv)}else if(h.startsWith('player-'))playerPage(h.slice(7));else if(h==='players')players();else if(h==='teams')teamsTab();else if(h==='search')searchPage();else if(h==='playoffs')playoffs();else if(h==='standings')standings();else if(h==='settings')settings();else scores();
 }
 /* headers use Title Case: every word capitalized except short joining words in the middle */
 const SMALL=new Set(['a','an','and','as','at','but','by','for','in','of','on','or','the','to','vs','via']);
