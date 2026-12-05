@@ -674,7 +674,7 @@ function stadiumHTML(a){
   const espn=Object.entries(cnt).sort((x,y)=>y[1]-x[1])[0]?.[0];
   const [name,cap,loc,surf,roof,opened,shared,note]=d,age=SEASON-opened;
   const grass=/grass|bluegrass|bermuda/i.test(surf)&&!/artificial|turf/i.test(surf);
-  const facts=[['Location',loc],['Opened',opened+(age>0?` (${age} ${age===1?'season':'seasons'} ago)`:' (new this season)')],['Capacity',cap.toLocaleString()],['Surface',surf],['Roof',roof]];
+  const facts=[['Location',loc],['Opened',String(opened)],['Capacity',cap.toLocaleString()],['Surface',titleCase(surf)],['Roof',titleCase(roof)]];
   if(shared)facts.push(['Shared with',shared]);
   return `<section class="sec"><h2>Stadium Details</h2><div class="stad"><div class="stadv" aria-hidden="true"><span class="sky ${/open/i.test(roof)?'open':/retract/i.test(roof)?'retract':'closed'}"></span><span class="field ${grass?'grass':'turf'}"></span></div>
    <div><strong class="stn">${esc(espn||name)}</strong>${espn&&espn!==name?`<span class="muted"> (${esc(name)})</span>`:''}<div class="facts">${facts.map(f=>`<div><span class="muted">${esc(f[0])}</span><b>${esc(f[1])}</b></div>`).join('')}</div>${note?`<p class="muted" style="margin:8px 0 0">${esc(note)}</p>`:''}</div></div></section>`;
