@@ -217,9 +217,12 @@ function pickWeek(){
 function scores(){
   tabs('scores');const w=weeks();S.week=pickWeek();
   const gs=S.games.filter(g=>wk(g)===S.week).sort((a,b)=>new Date(b.date)-new Date(a.date));
-  const i=w.indexOf(S.week),days=new Map(),now=gs.filter(live);
-  if(now.length)days.set('Live now',now);
-  for(const g of gs.filter(g=>!live(g))){const k=new Date(g.date).toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'});if(!days.has(k))days.set(k,[]);days.get(k).push(g)}
+  /* played games first (newest at top), then live, then upcoming in kickoff order */
+  const i=w.indexOf(S.week),days=new Map(),dl=g=>new Date(g.date).toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'});
+  const add=(pre,g)=>{const k=pre+dl(g);if(!days.has(k))days.set(k,[]);days.get(k).push(g)};
+  gs.filter(g=>!live(g)&&g.state?.description!=='Scheduled').forEach(g=>add('Final · ',g));
+  const now=gs.filter(live);if(now.length)days.set('Live now',now);
+  gs.filter(g=>g.state?.description==='Scheduled').reverse().forEach(g=>add('Upcoming · ',g));
   const first=gs.length&&new Date(gs[gs.length-1].date),last=gs.length&&new Date(gs[0].date),f=d=>d.toLocaleDateString([],{month:'short',day:'numeric'});
   $('view').innerHTML=`<div class="week"><button class="nav" id="pw" aria-label="Previous week" ${i<=0?'disabled':''}>‹</button>
    <h1>${esc(wkName(S.week))}<span>${first?esc(f(first)+' – '+f(last)):''}</span></h1>
