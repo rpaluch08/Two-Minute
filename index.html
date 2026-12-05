@@ -101,7 +101,7 @@ details ol{margin:6px 0 4px;padding-left:22px;font-size:14px;color:var(--mut)}
 .muted{color:var(--mut);font-size:14px}
 .scroll{overflow-x:auto}
 .gear{display:grid;place-items:center;width:44px;min-height:40px;padding:0;margin-left:8px}.brand{white-space:nowrap;font-size:clamp(24px,7.4vw,30px)}.bar .gear{margin-left:6px}@media(max-width:420px){.brand small{display:none}}.gear.on{background:#fff;color:var(--turf)}
-.trow{grid-template-columns:auto minmax(0,1fr) auto}.srow2{grid-template-columns:auto minmax(0,1fr) auto}
+.trow{grid-template-columns:auto auto minmax(0,1fr) auto}.srow2{grid-template-columns:auto minmax(0,1fr) auto}
 .ph2{font:800 22px/1.1 var(--num);margin:18px 0 8px}
 .srch input{width:100%;min-height:46px;font-size:16px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -852,7 +852,7 @@ function teamsTab(){
   const divs={};for(const [a,d] of Object.entries(DIVS))(divs[d]=divs[d]||[]).push(a);
   const order=a=>N?.dr?.[a]??99;
   const sec=cf=>`<section class="sec"><h2>${cf==='AFC'?'American Football Conference':'National Football Conference'}</h2>${Object.keys(divs).filter(d=>d.startsWith(cf)).map(d=>`<h3 class="h3">${esc(d)}</h3>${divs[d].sort((x,y)=>order(x)-order(y)||x.localeCompare(y)).map((a,i)=>{const c=N?.T?.[a];
-    return `<a class="lrow trow" href="#team-${esc(a)}">${chip({abbreviation:a})}<span><strong>${esc(names[a]||a)}</strong><br><span class="muted">${c?esc(N.fmt(c.rec))+(N.dr?.[a]!=null?' · '+ord(N.dr[a]+1)+' in division':''):esc(d)}</span></span><span class="muted">›</span></a>`}).join('')}`).join('')}</section>`;
+    return `<a class="lrow trow" href="#team-${esc(a)}"><span class="rk2">${N?.dr?.[a]!=null?N.dr[a]+1:''}</span>${chip({abbreviation:a})}<span><strong>${esc(names[a]||a)}</strong><br><span class="muted">${c?esc(N.fmt(c.rec)):esc(d)}</span></span><span class="muted">›</span></a>`}).join('')}`).join('')}</section>`;
   $('view').innerHTML=`<h1 class="ph">Teams</h1>${sec('AFC')}${sec('NFC')}`;
 }
 /* ---------- player search across every roster (rosters load once, then are saved for 12 hours) ---------- */
