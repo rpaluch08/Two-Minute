@@ -135,7 +135,7 @@ td.t5,span.t5{background:#ffe08a;color:#3d2a00;font-weight:700;border-radius:4px
 details .lrow{grid-template-columns:auto minmax(0,1fr) auto}
 .lrow b{font:800 20px var(--num)}.rk2{width:22px;text-align:right;color:var(--mut);font:800 16px var(--num)}
 .pj{font-size:13px}.chip.pj.big{width:64px;height:64px;font-size:26px}
-.tag.inj{background:#d64545}
+.tag.inj{background:#d64545}.tag.gt{background:var(--mut)}
 .facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));gap:10px}.facts div{display:grid}.facts span{font-size:12px}.facts b{font-size:15px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px}
 .tiles div{display:grid;justify-items:center;padding:8px 4px;border:1px solid var(--line);border-radius:10px}.tiles b{font:800 20px var(--num)}.tiles span{font-size:11px;color:var(--mut)}
@@ -715,14 +715,14 @@ const pChip=(jersey,a)=>{const c=COL[a]||'3b4a41',dark=['NO','PIT'].includes(a);
 /* ESPN team id -> abbreviation, from the season's games (the leaders feed doesn't always spell out the team) */
 function teamIdMap(extra){const m={};for(const g of S.games)for(const t of [g.homeTeam,g.awayTeam])if(t?.id&&t.abbreviation)m[String(t.id)]=t.abbreviation;
   for(const t of extra||[]){const x=t.team||t;if(x?.id&&x.abbreviation)m[String(x.id)]=ALIAS[x.abbreviation]||x.abbreviation}return m}
-async function leadersData(){return cached('lead4',3*36e5,async()=>{
+async function leadersData(){return cached('lead5',3*36e5,async()=>{
   const j=await ej(`https://site.web.api.espn.com/apis/site/v3/sports/football/nfl/leaders?season=${SEASON}`);
   const ids=teamIdMap(Array.isArray(j.teams)?j.teams:Object.values(j.teams||{}));
   const teamOf=(a,x)=>{const t=a?.team||x?.team||a?.teams?.[0]||{};const ab=t.abbreviation||ids[String(t.id??a?.teamId??(String(t.$ref||'').match(/teams\/(\d+)/)||[])[1])];return ALIAS[ab]||ab||''};
-  return (j.leaders?.categories||[]).map(c=>({n:c.name,l:c.displayName,a:c.abbreviation,rows:(c.leaders||[]).slice(0,100).map(x=>({v:x.displayValue,id:x.athlete?.id,nm:x.athlete?.displayName,pos:x.athlete?.position?.abbreviation,t:teamOf(x.athlete,x),j:x.athlete?.jersey}))})).filter(c=>c.rows.length);
+  return (j.leaders?.categories||[]).map(c=>({n:c.name,l:c.displayName,a:c.abbreviation,rows:(c.leaders||[]).slice(0,25).map(x=>({v:x.displayValue,id:x.athlete?.id,nm:x.athlete?.displayName,pos:x.athlete?.position?.abbreviation,t:teamOf(x.athlete,x),j:x.athlete?.jersey}))})).filter(c=>c.rows.length);
 })}
 /* position tabs: each shows the leader categories that matter for that position, ranked within the position */
-const POS_TABS=[['ALL','League Leaders',null],['QB','QB',['QB']],['RB','RB',['RB','FB']],['WR','WR',['WR']],['TE','TE',['TE']],
+const POS_TABS=[['ALL','League Leaders',null],['QB','QB',['QB']],['RB','RB',['RB','FB']],['WR','WR',['WR']],['TE','TE',['TE']],['OL','OL',['OT','T','G','OG','C','OL']],
   ['DL','DL',['DE','DT','NT','DL','EDGE']],['LB','LB',['LB','OLB','ILB','MLB']],['DB','DB',['CB','S','FS','SS','DB']],['K','K',['PK','K']],['P','P',['P']]];
 async function players(){
   tabs('players');
@@ -733,26 +733,39 @@ async function players(){
   if(!cats.length){$('view').innerHTML='<p class="empty">No leaders yet this season.</p>';return}
   let pos=store.get('leadPos')||'ALL';if(!POS_TABS.some(p=>p[0]===pos))pos='ALL';
   let cur=store.get('leadCat');
-  const rowsFor=c=>{const set=POS_TABS.find(p=>p[0]===pos)[2];return set?c.rows.filter(r=>set.includes(r.pos)):c.rows.slice(0,25)};
-  const paint=()=>{
-    const avail=cats.filter(c=>rowsFor(c).length);if(!avail.some(c=>c.n===cur))cur=avail[0]?.n;const c=avail.find(x=>x.n===cur);
+  const rowsFor=c=>c.rows.slice(0,25);
+  const posList=async()=>{
+    const set=POS_TABS.find(p=>p[0]===pos)[2];
+    const head=`<h1 class="ph">Players</h1>${searchBox()}<div class="pills scroll ptabs" role="tablist" aria-label="Position">${POS_TABS.map(p=>`<button class="pill pos${p[0]===pos?' on':''}" data-p="${p[0]}" role="tab" aria-selected="${p[0]===pos}">${p[1]}</button>`).join('')}</div>`;
+    const wire=()=>{wireSearch();for(const b of document.querySelectorAll('.pill.pos'))b.onclick=()=>{pos=b.dataset.p;store.set('leadPos',pos);paint();document.querySelector('.pill.pos.on')?.scrollIntoView({inline:'center',block:'nearest'})}};
+    if(!PIDX){$('view').innerHTML=head+'<p class="empty" id="plw">Loading rosters…</p>';wire()}
+    const idx=await playerIndex((n,t)=>{if($('plw'))$('plw').textContent=`Loading rosters ${n} of ${t}…`});
+    if(location.hash!=='#players'||pos==='ALL')return;
+    const last=n=>String(n||'').split(' ').slice(1).join(' ')||n;
+    const list=idx.filter(p=>set.includes(p.pos)).sort((x,y)=>last(x.nm).localeCompare(last(y.nm))||x.nm.localeCompare(y.nm));
+    const gtag=g=>/practice/i.test(g)?'Practice Squad':/injur/i.test(g)?'Injured Reserve or Out':'';
+    $('view').innerHTML=head+`<section class="sec"><h2>${esc(POS_TABS.find(p=>p[0]===pos)[1])} · ${list.length} Players</h2>${list.map(p=>`<a class="lrow srow2" href="#player-${esc(p.id)}">${pChip(p.j,p.t)}<span><strong>${esc(p.nm)}</strong><br><span class="muted">${esc([p.pos,p.t,p.age?'Age '+p.age:''].filter(Boolean).join(' · '))}</span></span>${p.inj?`<span class="tag inj">${esc(p.inj)}</span>`:gtag(p.grp)?`<span class="tag gt">${esc(gtag(p.grp))}</span>`:'<span></span>'}</a>`).join('')}</section><p class="muted">Every player on an NFL roster at this position, A to Z by last name, from ESPN.</p>`;
+    wire();
+  };
+  const paint=()=>{if(pos!=='ALL'){posList();return}
+    const avail=cats;if(!avail.some(c=>c.n===cur))cur=avail[0]?.n;const c=avail.find(x=>x.n===cur);
     $('view').innerHTML=`<h1 class="ph">Players</h1>${searchBox()}
     <div class="pills scroll ptabs" role="tablist" aria-label="Position">${POS_TABS.map(p=>`<button class="pill pos${p[0]===pos?' on':''}" data-p="${p[0]}" role="tab" aria-selected="${p[0]===pos}">${p[1]}</button>`).join('')}</div>
     ${avail.length?`<div class="pills scroll cats">${avail.map(x=>`<button class="pill cat${x.n===cur?' on':''}" data-n="${esc(x.n)}">${esc(x.l)}</button>`).join('')}</div>
-    <section class="sec"><h2>${esc(c.l)}${pos!=='ALL'?' · '+esc(pos):''}</h2>${rowsFor(c).map((r,i)=>`<a class="lrow" href="#player-${esc(r.id)}"><span class="rk2">${i+1}</span>${r.t?chip({abbreviation:r.t}):pChip(r.j||String(r.nm||'').split(' ').map(w=>w[0]).join('').slice(0,2),'')}<span><strong>${esc(r.nm)}</strong><br><span class="muted">${esc([r.pos,r.t].filter(Boolean).join(' · '))}</span></span><b>${esc(r.v)}</b></a>`).join('')}</section>`
-    :`<p class="empty">No ${esc(pos)} players among ESPN’s league leaders yet.</p>`}
-    <p class="muted">From ESPN’s league leaders${pos!=='ALL'?', ranked within the position':''}. Tap a player for season stats and game log.</p>`;
+    <section class="sec"><h2>${esc(c.l)}</h2>${rowsFor(c).map((r,i)=>`<a class="lrow" href="#player-${esc(r.id)}"><span class="rk2">${i+1}</span>${r.t?chip({abbreviation:r.t}):pChip(r.j||String(r.nm||'').split(' ').map(w=>w[0]).join('').slice(0,2),'')}<span><strong>${esc(r.nm)}</strong><br><span class="muted">${esc([r.pos,r.t].filter(Boolean).join(' · '))}</span></span><b>${esc(r.v)}</b></a>`).join('')}</section>`
+    :''}
+    <p class="muted">From ESPN’s league leaders. Tap a player for season stats and game log.</p>`;
     wireSearch();
     for(const b of document.querySelectorAll('.pill.pos'))b.onclick=()=>{pos=b.dataset.p;store.set('leadPos',pos);paint();fill();document.querySelector('.pill.pos.on')?.scrollIntoView({inline:'center',block:'nearest'})};
     for(const b of document.querySelectorAll('.pill.cat'))b.onclick=()=>{cur=b.dataset.n;store.set('leadCat',cur);paint();fill();document.querySelector('.pill.cat.on')?.scrollIntoView({inline:'center',block:'nearest'})}};
   /* any player whose team the leaders feed left out: look it up from the player's own ESPN page (saved for 12 hours) */
-  const fill=async()=>{const c=cats.find(x=>x.n===cur);if(!c)return;const miss=rowsFor(c).filter(r=>!r.t&&r.id);if(!miss.length)return;
+  const fill=async()=>{if(pos!=='ALL')return;const c=cats.find(x=>x.n===cur);if(!c)return;const miss=rowsFor(c).filter(r=>!r.t&&r.id);if(!miss.length)return;
     await Promise.all(miss.map(async r=>{try{const t=await cached('pt.'+r.id,12*36e5,()=>ej(`${ESPNW}/athletes/${r.id}`).then(j=>{const p=j.athlete||j,a=p.team?.abbreviation;return ALIAS[a]||a||''}));if(t)r.t=t}catch(e){}}));
     if(location.hash==='#players')paint()};
   paint();fill();
 }
 /* team roster, grouped the way ESPN groups it: offense, defense, special teams */
-async function rosterData(a){return cached('ros.'+a,12*36e5,async()=>{
+async function rosterData(a){return cached('ros2.'+a,12*36e5,async()=>{
   const j=await ej(`${ESPN}/teams/${a.toLowerCase()}/roster`);
   return (j.athletes||[]).map(g=>({g:g.position,items:(g.items||[]).map(p=>({id:p.id,nm:p.displayName||p.fullName,j:p.jersey,pos:p.position?.abbreviation,age:p.age,inj:p.injuries?.[0]?.status||'',st:p.status?.name}))}));
 })}
@@ -902,7 +915,7 @@ let PIDX=null,PIDX_P=null;
 async function playerIndex(onProgress){
   if(PIDX)return PIDX;if(PIDX_P)return PIDX_P;
   PIDX_P=(async()=>{const teams=Object.keys(DIVS),out=[];let i=0,doneN=0;
-    const work=async()=>{while(i<teams.length){const a=teams[i++];try{const R=await rosterData(a);for(const g of R)for(const p of g.items)out.push({...p,t:a})}catch(e){}onProgress&&onProgress(++doneN,teams.length)}};
+    const work=async()=>{while(i<teams.length){const a=teams[i++];try{const R=await rosterData(a);for(const g of R)for(const p of g.items)out.push({...p,t:a,grp:g.g})}catch(e){}onProgress&&onProgress(++doneN,teams.length)}};
     await Promise.all(Array.from({length:6},work));PIDX=out;return out})();
   return PIDX_P;
 }
