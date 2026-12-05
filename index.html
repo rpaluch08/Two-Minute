@@ -124,7 +124,7 @@ details .lrow{grid-template-columns:auto minmax(0,1fr) auto}
 .form{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 .fg{display:grid;justify-items:center;gap:2px;text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:8px 2px;font-size:12px}
 .fg b{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--mut);font:800 15px var(--num)}
-.fg.W b{background:#1f9d55}.fg.L b{background:#d64545}
+.fg.W b{background:#1f9d55}.fg.nx .chip{width:28px;height:28px;font-size:10px}.fg span{white-space:nowrap}.fg.L b{background:#d64545}
 .st2{display:grid;grid-template-columns:minmax(0,1fr) auto 64px;align-items:center;gap:4px 10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
 .st2 b{font:800 18px var(--num);text-align:right}.rk{font-size:12px;color:var(--mut);text-align:right}.rk.good{color:#1f9d55;font-weight:600}.rk.bad{color:#d64545;font-weight:600}
 .thero .chip{box-shadow:0 0 0 3px rgba(255,255,255,.9)}
@@ -626,6 +626,10 @@ async function teamPage(a){
   <section class="thero" style="background:linear-gradient(135deg,${col},#0b2216)"><div>${chip(team,1)}</div><div><h1>${esc(team.displayName||a)}</h1>
    <p>${esc(rec)} · ${esc(place)}${seedRow?.seed?` · No. ${seedRow.seed} seed in the ${conf}`:''}</p></div></section>`;
   const formH=form.length?`<section class="sec"><h2>Last ${form.length} games</h2><div class="form">${form.map(g=>{const x=res(g);return `<a href="#game-${esc(g.id)}" class="fg ${x.r}"><b>${x.r}</b><span>${x.home?'vs':'@'} ${esc(x.opp?.abbreviation)}</span><span>${esc(x.mine)}–${esc(x.their)}</span></a>`}).join('')}</div></section>`:'';
+  /* next 5: upcoming games in kickoff order, with the official date or Flex/TBD */
+  const next5=games.filter(g=>g.state?.description==='Scheduled').slice(0,5);
+  const nextWhen=g=>{if(g.flex)return['Flex','TBD'];if(g.tbd??tbdTime(g.date))return[wkName(wk(g)),'TBD'];const d=new Date(g.date);return[d.toLocaleDateString([],{weekday:'short',month:'numeric',day:'numeric'}),d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})]};
+  const nextH=next5.length?`<section class="sec"><h2>Next ${next5.length} Games</h2><div class="form">${next5.map(g=>{const x=res(g),w=nextWhen(g);return `<a href="#game-${esc(g.id)}" class="fg nx">${chip(x.opp)}<span>${x.home?'vs':'@'} ${esc(x.opp?.abbreviation)}</span><span>${esc(w[0])}</span><span class="muted">${esc(w[1])}</span></a>`}).join('')}</div></section>`:'';
   const split=k=>{if(!c)return'–';const g=c.g.filter(y=>k==='home'?y.home:!y.home);return `${N.fmt(N.R(g))}, ${g.length?(g.reduce((n,y)=>n+y.pf,0)/g.length).toFixed(1):'0.0'} pts/g`};
   const splits=c?`<section class="sec"><h2>Splits</h2><table><tr><td>Home</td><td>${esc(split('home'))}</td></tr><tr><td>Away</td><td>${esc(split('away'))}</td></tr><tr><td>Division</td><td>${esc(N.fmt(N.R(c.dg)))}</td></tr><tr><td>Conference</td><td>${esc(N.fmt(N.R(c.cg)))}</td></tr><tr><td>Points for / against</td><td>${esc(c.pf+' / '+c.pa)}</td></tr></table></section>`:'';
   /* week of a game: ESPN's published week (matched by opponent and home/away), else worked out from the date */
@@ -657,7 +661,7 @@ async function teamPage(a){
         if(vals.length>=20){const better=vals.filter(z=>hi?z>v+1e-9:z<v-1e-9).length,tie=vals.filter(z=>Math.abs(z-v)<1e-9).length>1,r=better+1,pc=(vals.length-r)/(vals.length-1);
           rk=`<span class="rk ${r<=10?'good':r>vals.length-10?'bad':''}">${tie?'T-':''}${ord(r)}</span><i class="rb"><i style="width:${Math.max(4,pc*100).toFixed(0)}%"></i></i>`}}
       return `<div class="st2"><span>${esc(l)}</span><b>${esc(FMT[fm](v))}</b>${rk}</div>`}).join('');return body?`<section class="sec"><h2>${sec}</h2>${body}</section>`:''}).join('');
-  const paint=(all,msg)=>{if(location.hash!=='#team-'+a)return;$('view').innerHTML=head+formH+(msg?`<p class="muted">${esc(msg)}</p>`:'')+statsHTML(all)+rosterHTML(a,S.roster?.[a])+splits+schedF()+`<p class="muted">Season stats from ESPN; record, form and splits from game results. Ranks are out of all 32 teams.</p>`};
+  const paint=(all,msg)=>{if(location.hash!=='#team-'+a)return;$('view').innerHTML=head+formH+nextH+(msg?`<p class="muted">${esc(msg)}</p>`:'')+statsHTML(all)+rosterHTML(a,S.roster?.[a])+splits+schedF()+`<p class="muted">Season stats from ESPN; record, form and splits from game results. Ranks are out of all 32 teams.</p>`};
   paint(null,'Loading season stats…');
   let allStats=null,stMsg='Loading season stats…';
   if(!S.roster?.[a])rosterData(a).then(R=>{S.roster=S.roster||{};S.roster[a]=R;teamPageRepaint&&teamPageRepaint()}).catch(()=>{});
