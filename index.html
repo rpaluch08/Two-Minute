@@ -297,11 +297,19 @@ async function standings(){
     else{$('view').innerHTML='<p class="empty">Loading standings…</p>';try{S.stand=list(await api(`/standings?leagueType=NFL&year=${SEASON}`))}catch(e){$('view').innerHTML=`<p class="empty">${esc(e.message)}</p>`;return}}
   }
   if(location.hash!=='#standings')return;
-  const short=n=>({Wins:'W',Losses:'L',Ties:'T','Win Percentage':'PCT','Points For':'PF','Points Against':'PA','Point Differential':'DIFF',Streak:'STRK'}[n]||n);
+  const ABB=[[/^(wins?|w)$/i,'W'],[/^(losses?|l)$/i,'L'],[/^(ties?|t)$/i,'T'],[/win ?(pct|percent(age)?)|^pct$/i,'PCT'],[/games? behind|^gb$/i,'GB'],[/points? for|^pf$/i,'PF'],[/points? against|^pa$/i,'PA'],[/diff/i,'DIFF'],[/^home/i,'HOME'],[/^(road|away)/i,'AWAY'],[/div/i,'DIV'],[/conf/i,'CONF'],[/streak|^strk$/i,'STRK'],[/seed/i,'SEED'],[/last ?(10|ten)|^l10$/i,'L10']];
+  const key=s=>String(s.displayName||s.name||s.type||'').trim();
+  const ab=n=>{for(const [re,a] of ABB)if(re.test(n))return a;return n.length<=5?n.toUpperCase():n.split(/\s+/).map(w=>w[0]).join('').toUpperCase().slice(0,5)};
+  const rank=n=>{const i=ABB.findIndex(([re])=>re.test(n));return i<0?99:i};
   $('view').innerHTML=S.stand.length?S.stand.map(gp=>{
-    const cols=(gp.data?.[0]?.statistics||[]).slice(0,7).map(s=>s.displayName);
-    return `<section class="sec scroll"><h2>${esc(gp.leagueName||gp.abbreviation)}</h2><table><tr><th>Team</th>${cols.map(c=>`<th title="${esc(c)}">${esc(short(c))}</th>`).join('')}</tr>
-    ${(gp.data||[]).map(r=>{const m=new Map((r.statistics||[]).map(s=>[s.displayName,s.value]));return `<tr><td>${chip(r.team)} ${esc(r.team?.abbreviation||r.team?.name)}</td>${cols.map(c=>`<td>${esc(m.get(c))}</td>`).join('')}</tr>`}).join('')}</table></section>`}).join(''):'<p class="empty">No standings yet.</p>';
+    const names=[];for(const r of gp.data||[])for(const st of r.statistics||[]){const k=key(st);if(k&&!names.includes(k))names.push(k)}
+    const cols=names.sort((a,b)=>rank(a)-rank(b));
+    const rows=(gp.data||[]).map(r=>({r,m:new Map((r.statistics||[]).map(st=>[key(st),st.value]))}));
+    const w=cols.find(c=>ab(c)==='W'),pct=cols.find(c=>ab(c)==='PCT');
+    if(pct||w)rows.sort((a,b)=>parseFloat(b.m.get(pct||w))-parseFloat(a.m.get(pct||w)));
+    const legend=cols.filter(c=>ab(c)!==c).map(c=>`<b>${esc(ab(c))}</b> ${esc(c)}`).join(' · ');
+    return `<section class="sec"><h2>${esc(gp.leagueName||gp.abbreviation)}</h2><div class="scroll"><table><tr><th>Team</th>${cols.map(c=>`<th title="${esc(c)}">${esc(ab(c))}</th>`).join('')}</tr>
+    ${rows.map(({r,m})=>`<tr><td>${chip(r.team)} ${esc(r.team?.abbreviation||r.team?.name)}</td>${cols.map(c=>`<td>${esc(m.get(c)??'–')}</td>`).join('')}</tr>`).join('')}</table></div>${legend?`<p class="muted" style="margin:10px 0 0">${legend}</p>`:''}</section>`}).join(''):'<p class="empty">No standings yet.</p>';
   for(const c of document.querySelectorAll('td .chip'))Object.assign(c.style,{width:'26px',height:'26px',fontSize:'10px',display:'inline-grid',verticalAlign:'middle',marginRight:'6px'});
 }
 
