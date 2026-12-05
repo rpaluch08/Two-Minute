@@ -344,6 +344,8 @@ async function standings(){
   const kindOf=n=>{for(const k of SCOPED){const K=KINDS.find(x=>x[0]===k);if(K[2].test(n))return K}return KINDS.find(K=>!SCOPED.includes(K[0])&&K[2].test(n))||null};
   const key=st=>String(st.displayName||st.name||st.type||'').trim();
   const isRec=v=>/^\d+-\d+(-\d+)?$/.test(String(v??'').trim());
+  /* the latest week with a finished game, e.g. Week 13 */
+  const fw=S.games.filter(done).map(wk);const thru=fw.length?wkName(Math.max(...fw)):'';
   $('view').innerHTML=S.stand.length?S.stand.map(gp=>{
     const cols=new Map(),other=new Map();
     for(const r of gp.data||[])for(const st of r.statistics||[]){const n=key(st);if(!n)continue;const K=kindOf(n);
@@ -363,7 +365,7 @@ async function standings(){
     const sortBy=list.find(c=>c.a==='PCT')||list.find(c=>c.a==='W');
     if(sortBy)rows.sort((a,b)=>(parseFloat(val(b.m,sortBy))||0)-(parseFloat(val(a.m,sortBy))||0));
     const legend=list.filter(c=>c.a!==c.full).map(c=>`<b>${esc(c.a)}</b> ${esc(c.full)}`).join(' · ');
-    return `<section class="sec"><h2>${esc(gp.leagueName||gp.abbreviation)}</h2>${(()=>{const g=Math.max(0,...(gp.data||[]).map(r=>played({data:[r]})));return g?`<p class="muted" style="margin:-6px 0 8px">Through ${esc(g)} games</p>`:''})()}<div class="scroll"><table><tr><th>Team</th>${list.map(c=>`<th title="${esc(c.full)}">${esc(c.a)}</th>`).join('')}</tr>
+    return `<section class="sec"><h2>${esc(gp.leagueName||gp.abbreviation)}</h2>${thru?`<p class="muted" style="margin:-6px 0 8px">Through ${esc(thru)}</p>`:''}<div class="scroll"><table><tr><th>Team</th>${list.map(c=>`<th title="${esc(c.full)}">${esc(c.a)}</th>`).join('')}</tr>
     ${rows.map(({r,m})=>`<tr><td>${chip(r.team)} ${esc(r.team?.abbreviation||r.team?.name)}</td>${list.map(c=>`<td>${esc(val(m,c))}</td>`).join('')}</tr>`).join('')}</table></div>${legend?`<p class="muted" style="margin:10px 0 0">${legend}</p>`:''}</section>`}).join(''):'<p class="empty">No standings yet.</p>';
   for(const c of document.querySelectorAll('td .chip'))Object.assign(c.style,{width:'26px',height:'26px',fontSize:'10px',display:'inline-grid',verticalAlign:'middle',marginRight:'6px'});
 }
