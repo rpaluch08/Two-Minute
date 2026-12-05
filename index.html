@@ -100,6 +100,13 @@ details ol{margin:6px 0 4px;padding-left:22px;font-size:14px;color:var(--mut)}
 .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
 .muted{color:var(--mut);font-size:14px}
 .scroll{overflow-x:auto}
+.thero{position:relative}.thero>div:nth-child(2){flex:1;min-width:0}
+.thumb{flex:none;align-self:center;position:relative;display:block;width:132px;border-radius:10px;overflow:hidden;box-shadow:0 0 0 2px rgba(255,255,255,.8)}
+.thumb img{display:block;width:100%;aspect-ratio:36/25;object-fit:cover;background:#cfe6f3}.thumb span{position:absolute;right:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font:600 11px Inter;padding:2px 6px;border-radius:6px}
+@media(max-width:430px){.thumb{width:96px}.thero{gap:10px}}
+.thumbwide{position:relative;display:block;border-radius:12px;overflow:hidden}.thumbwide img{display:block;width:100%;aspect-ratio:36/25;object-fit:cover;background:#cfe6f3}
+.thumbwide span{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.65);color:#fff;font:600 13px Inter;padding:6px 10px;border-radius:8px}
+.s3d.big{height:min(105vw,560px)}
 .s3d{position:relative;height:min(62vw,380px);min-height:240px;border-radius:12px;overflow:hidden;background:linear-gradient(#bfe0f3,#e9f3f8)}.s3d canvas{display:block;width:100%!important;height:100%!important;cursor:grab}
 :root[data-theme=dark] .s3d{background:linear-gradient(#0c2233,#183244)}
 .hst{margin-top:8px!important;line-height:1.35}.hst a{color:#fff;font-weight:600;text-decoration:none}.hst a.hloc{font-weight:400;opacity:.9;text-decoration:underline;text-underline-offset:2px;font-size:13px}
@@ -827,6 +834,17 @@ function stadiumGroup(T,a){
   return{g,top,ox,oz};
 }
 
+async function stadiumThumb(a){
+  const k='thumb3.'+a,c=store.get(k);if(c)return c;
+  await loadThree();const T=window.THREE,W=360,H=250;
+  const ren=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});ren.setPixelRatio(1);ren.setSize(W,H);ren.setClearColor(0xcfe6f3);
+  const scene=new T.Scene(),cam=new T.PerspectiveCamera(38,W/H,1,3000);
+  scene.add(new T.HemisphereLight(0xffffff,0x445544,0.85));const sun=new T.DirectionalLight(0xffffff,0.85);sun.position.set(140,220,90);scene.add(sun);
+  const {g,top,ox,oz}=stadiumGroup(T,a);scene.add(g);const dist=Math.max(ox,oz)*2.35,yaw=0.7,pitch=0.6;
+  cam.position.set(Math.sin(yaw)*Math.cos(pitch)*dist,Math.sin(pitch)*dist,Math.cos(yaw)*Math.cos(pitch)*dist);cam.lookAt(0,top*0.2,0);
+  ren.render(scene,cam);const url=ren.domElement.toDataURL('image/jpeg',0.82);ren.dispose();ren.forceContextLoss&&ren.forceContextLoss();
+  store.set(k,url);return url;
+}
 async function stadium3D(el,a){
   try{await loadThree()}catch(e){el.innerHTML='<p class="muted" style="padding:12px">Couldn’t load the 3D viewer right now.</p>';return}
   if(!document.body.contains(el))return;
@@ -836,8 +854,9 @@ async function stadium3D(el,a){
   scene.add(new T.HemisphereLight(0xffffff,0x445544,0.85));const sun=new T.DirectionalLight(0xffffff,0.85);sun.position.set(140,220,90);scene.add(sun);
   const {g,top,ox,oz}=stadiumGroup(T,a);scene.add(g);
   /* camera orbit: drag to spin a full 360°, drag up and down to tilt; spins slowly on its own when left alone */
-  let yaw=0.7,pitch=0.55,dragging=false,lx=0,ly=0,idle=0;const dist=Math.max(ox,oz)*2.6;
-  const place=()=>{cam.position.set(Math.sin(yaw)*Math.cos(pitch)*dist,Math.sin(pitch)*dist,Math.cos(yaw)*Math.cos(pitch)*dist);cam.lookAt(0,top*0.25,0)};
+  let yaw=0.7,pitch=0.55,dragging=false,lx=0,ly=0,idle=0;const base=Math.max(ox,oz)*2.6;
+  /* step back on tall, narrow screens so the whole stadium fits */
+  const place=()=>{const dist=base*Math.max(1,1.35/cam.aspect);cam.position.set(Math.sin(yaw)*Math.cos(pitch)*dist,Math.sin(pitch)*dist,Math.cos(yaw)*Math.cos(pitch)*dist);cam.lookAt(0,top*0.25,0)};
   const cv=ren.domElement;cv.style.touchAction='pan-y';
   cv.addEventListener('pointerdown',e=>{dragging=true;lx=e.clientX;ly=e.clientY;cv.setPointerCapture(e.pointerId)});
   cv.addEventListener('pointermove',e=>{if(!dragging)return;yaw-=(e.clientX-lx)*0.01;pitch=Math.min(1.4,Math.max(0.08,pitch+(e.clientY-ly)*0.006));lx=e.clientX;ly=e.clientY;idle=performance.now()});
@@ -848,6 +867,13 @@ async function stadium3D(el,a){
     if(motion&&!dragging&&performance.now()-idle>2500)yaw+=0.004;place();ren.render(scene,cam);requestAnimationFrame(loop)};
   loop();
 }
+function modelPage(a){
+  tabs('teams');a=ALIAS[a]||a;if(!STAD[a]){$('view').innerHTML='<p class="empty">Stadium not found.</p>';return}
+  $('view').innerHTML=`<h1 class="ph">${esc(stadiumName(a))}</h1><p class="muted" style="margin-top:-6px">Home of ${[a,STAD[a][6]].filter(Boolean).map(t=>esc(t)).join(' and ')} · <a href="#stadium-${esc(a)}">Stadium details ›</a></p>
+   <div class="s3d big" id="s3d"><p class="muted" style="padding:12px">Loading 3D model…</p></div>
+   <p class="muted">Drag to spin it a full 360° and tilt it up or down. A stylized model built from this stadium’s shape, roof, size, surface and team colors, not an exact architectural replica.</p>`;
+  const box=$('s3d');box.innerHTML='';stadium3D(box,a);
+}
 function stadiumPage(a){
   tabs('teams');a=ALIAS[a]||a;const d=STAD[a];
   if(!d){$('view').innerHTML='<p class="empty">Stadium not found.</p>';return}
@@ -857,11 +883,11 @@ function stadiumPage(a){
   const row=g=>{const s2=sc(g),st=status(g);return `<a class="srow" href="#game-${esc(g.id)}"><span class="muted">${esc(wkName(wk(g)))}</span><span>${chip(g.awayTeam)} ${esc(g.awayTeam?.abbreviation)} @ ${esc(g.homeTeam?.abbreviation)}</span><span>${done(g)&&s2?esc(s2.a+'–'+s2.h):g.state.description==='Scheduled'?esc(new Date(g.date).toLocaleDateString([],{month:'short',day:'numeric'})):esc(st.t)}</span></a>`};
   $('view').innerHTML=`<section class="thero" style="background:linear-gradient(135deg,${col},#0b2216)"><div>${chip({abbreviation:a},1)}</div><div><h1>${esc(nm)}</h1>
     <p>Home of ${tenants.map(t=>`<a href="#team-${esc(t)}" style="color:#fff">${esc(t)}</a>`).join(' and ')}</p><p class="hst"><a href="${esc(mapsUrl(a))}" target="_blank" rel="noopener" class="hloc">${esc(d[2])} · Open in Google Maps</a></p></div></section>
-    <section class="sec"><h2>3D Model</h2><div class="s3d" id="s3d"><p class="muted" style="padding:12px">Loading 3D model…</p></div><p class="muted" style="margin:8px 0 0">Drag to spin it a full 360° and tilt it up or down. A stylized model built from this stadium’s roof, size, surface and team colors, not an exact architectural replica.</p></section>
+    <section class="sec"><h2>3D Model</h2><a class="thumbwide" href="#model-${esc(a)}"><img id="thumbw" alt="${esc(nm)} model" ${store.get('thumb3.'+a)?`src="${store.get('thumb3.'+a)}"`:''}><span>Spin it in 3D ›</span></a></section>
     ${stadiumHTML(a)}
     ${home.length?`<section class="sec"><h2>Games Here This Season</h2>${home.map(row).join('')}</section>`:''}
     <p class="muted">Stadium details from Wikipedia’s list of current NFL stadiums; name and games from ESPN.</p>`;
-  const box=$('s3d');if(box){box.innerHTML='';stadium3D(box,a)}
+  const im=$('thumbw');if(im&&!im.src)stadiumThumb(a).then(u=>{if($('thumbw'))$('thumbw').src=u}).catch(()=>{});
 }
 let teamPageRepaint=null;
 async function teamPage(a,view){
@@ -880,7 +906,8 @@ async function teamPage(a,view){
   const head=`
   <section class="thero" style="background:linear-gradient(135deg,${col},#0b2216)"><div>${chip(team,1)}</div><div><h1>${esc(team.displayName||a)}</h1>
    <p>${esc(rec)} · ${esc(place)}${seedRow?.seed?` · No. ${seedRow.seed} seed in the ${conf}`:''}</p>
-   ${STAD[a]?`<p class="hst"><a href="#stadium-${esc(a)}">${esc(stadiumName(a))} ›</a><br><a href="${esc(mapsUrl(a))}" target="_blank" rel="noopener" class="hloc">${esc(STAD[a][2])} · Map</a></p>`:''}</div></section>`;
+   ${STAD[a]?`<p class="hst"><a href="#stadium-${esc(a)}">${esc(stadiumName(a))} ›</a><br><a href="${esc(mapsUrl(a))}" target="_blank" rel="noopener" class="hloc">${esc(STAD[a][2])} · Map</a></p>`:''}</div>
+   ${STAD[a]?`<a class="thumb" href="#model-${esc(a)}" aria-label="${esc(stadiumName(a))} in 3D"><img id="thumb-${esc(a)}" alt="" ${store.get('thumb3.'+a)?`src="${store.get('thumb3.'+a)}"`:''}><span>3D ›</span></a>`:''}</section>`;
   const formH=form.length?`<section class="sec"><h2>Last ${form.length} games</h2><div class="form">${form.map(g=>{const x=res(g);return `<a href="#game-${esc(g.id)}" class="fg ${x.r}"><b>${x.r}</b><span>${x.home?'vs':'@'} ${esc(x.opp?.abbreviation)}</span><span>${esc(x.mine)}–${esc(x.their)}</span></a>`}).join('')}</div></section>`:'';
   /* next 5: upcoming games in kickoff order, with the official date or Flex/TBD */
   const next5=games.filter(g=>g.state?.description==='Scheduled').slice(0,5);
@@ -927,6 +954,7 @@ async function teamPage(a,view){
   if(!S.roster?.[a])rosterData(a).then(R=>{S.roster=S.roster||{};S.roster[a]=R;teamPageRepaint&&teamPageRepaint()}).catch(()=>{S.rosterFail=S.rosterFail||{};S.rosterFail[a]=1;teamPageRepaint&&teamPageRepaint()});
   if(!S.esch?.[a])espnSchedule(a).then(d=>{S.esch=S.esch||{};S.esch[a]=d;teamPageRepaint&&teamPageRepaint()}).catch(()=>{S.eschFail=S.eschFail||{};S.eschFail[a]=1;teamPageRepaint&&teamPageRepaint()});
   teamPageRepaint=()=>paint(allStats,stMsg);
+  if(STAD[a]&&!store.get('thumb3.'+a))stadiumThumb(a).then(()=>teamPageRepaint&&location.hash===myHash&&teamPageRepaint()).catch(()=>{});
   try{Object.assign(me,await espnTeamStats(a));stMsg='Ranking against the league…';paint(null,stMsg);allStats=await espnAll();stMsg='';paint(allStats,'')}
   catch(e){stMsg='Couldn’t load season stats from ESPN right now. Record, form and splits below come from game results.';paint(null,stMsg)}
 }
@@ -1298,7 +1326,7 @@ function route(){
   $('hback').hidden=main;
   /* Standings and Playoffs share the Standings tab, with a switch at the top */
   $('sub').innerHTML=h==='standings'||h==='playoffs'?`<div class="seg2"><a href="#standings" class="${h==='standings'?'on':''}">Standings</a><a href="#playoffs" class="${h==='playoffs'?'on':''}">Playoffs</a></div>`:'';
-  if(h.startsWith('game-'))game(h.slice(5));else if(h.startsWith('stadium-'))stadiumPage(h.slice(8));else if(h.startsWith('team-')){const [ta,tv]=h.slice(5).split('-');teamPage(ta,tv)}else if(h.startsWith('player-'))playerPage(h.slice(7));else if(h==='players')players();else if(h==='teams')teamsTab();else if(h==='search')searchPage();else if(h==='playoffs')playoffs();else if(h==='standings')standings();else if(h==='settings')settings();else scores();
+  if(h.startsWith('game-'))game(h.slice(5));else if(h.startsWith('stadium-'))stadiumPage(h.slice(8));else if(h.startsWith('model-'))modelPage(h.slice(6));else if(h.startsWith('team-')){const [ta,tv]=h.slice(5).split('-');teamPage(ta,tv)}else if(h.startsWith('player-'))playerPage(h.slice(7));else if(h==='players')players();else if(h==='teams')teamsTab();else if(h==='search')searchPage();else if(h==='playoffs')playoffs();else if(h==='standings')standings();else if(h==='settings')settings();else scores();
 }
 /* headers use Title Case: every word capitalized except short joining words in the middle */
 const SMALL=new Set(['a','an','and','as','at','but','by','for','in','of','on','or','the','to','vs','via']);
