@@ -702,49 +702,144 @@ function fieldTexture(T,a,grass){
   x.beginPath();x.arc(600,266,48,0,Math.PI*2);x.fillStyle=col;x.fill();x.fillStyle='#fff';x.font='bold 40px Impact, sans-serif';x.fillText(a,600,268);
   const t=new T.CanvasTexture(c);t.anisotropy=4;return t;
 }
+/* ---------- 3D stadium models, version 2: each stadium gets its own bowl shape and signature features ----------
+   A stylized interpretation, not an architectural replica. Field runs along x; +x is the "north" end, -z the "west" sideline.
+   Profile keys: shape (rect | oval | round), h heights for sideW/sideE/endN/endS (0 = open end), roof, f (features), seats colors. */
+const S3D={
+ ARI:{shape:'oval',h:[30,30,24,24],roof:'retract-long',f:['curvedShell']},
+ ATL:{shape:'round',h:[36,36,30,30],roof:'oculus',f:['windowWall']},
+ BAL:{shape:'oval',h:[32,32,22,22],roof:'none',f:['openCorners']},
+ BUF:{shape:'rect',h:[30,30,24,24],roof:'canopyRing',f:[]},
+ CAR:{shape:'oval',h:[32,32,24,14],roof:'none',f:['openCorners']},
+ CHI:{shape:'rect',h:[22,38,14,14],roof:'none',f:['colonnades']},
+ CIN:{shape:'oval',h:[32,32,20,20],roof:'sideCanopies',f:[]},
+ CLE:{shape:'oval',h:[30,30,24,22],roof:'none',f:['lake']},
+ DAL:{shape:'oval',h:[40,40,30,30],roof:'retract-arch',f:['arches','glassEnds']},
+ DEN:{shape:'oval',h:[34,34,26,26],roof:'none',f:['wave']},
+ DET:{shape:'rect',h:[30,30,26,26],roof:'dome-flat',f:['warehouse']},
+ GB:{shape:'oval',h:[30,30,26,26],roof:'none',f:['singleBowl','endBuilding']},
+ HOU:{shape:'rect',h:[34,34,28,28],roof:'retract-long',f:[]},
+ IND:{shape:'rect',h:[34,34,28,28],roof:'retract-long',f:['windowNorth','brick']},
+ JAX:{shape:'oval',h:[30,30,22,14],roof:'none',f:['bigBoards']},
+ KC:{shape:'rect',h:[30,30,26,26],roof:'none',f:['openCorners','crown']},
+ LAC:{shape:'rect',h:[30,30,26,26],roof:'sofi',f:['halo','sunken']},
+ LAR:{shape:'rect',h:[30,30,26,26],roof:'sofi',f:['halo','sunken']},
+ LV:{shape:'rect',h:[34,34,28,28],roof:'black-dome',f:['lanai']},
+ MIA:{shape:'oval',h:[30,30,24,24],roof:'canopyRing',f:[]},
+ MIN:{shape:'rect',h:[34,34,28,28],roof:'asym-glass',f:['prow']},
+ NE:{shape:'rect',h:[30,30,22,0],roof:'none',f:['lighthouse','bridge']},
+ NO:{shape:'round',h:[36,36,32,32],roof:'dome-round',f:[]},
+ NYG:{shape:'rect',h:[38,38,32,32],roof:'none',f:['louvers']},
+ NYJ:{shape:'rect',h:[38,38,32,32],roof:'none',f:['louvers']},
+ PHI:{shape:'rect',h:[34,34,16,16],roof:'sideCanopies',f:['wings']},
+ PIT:{shape:'rect',h:[32,32,24,0],roof:'none',f:['openSouth']},
+ SEA:{shape:'rect',h:[32,32,14,24],roof:'arcRoofs',f:[]},
+ SF:{shape:'rect',h:[46,24,22,22],roof:'none',f:['suiteTower']},
+ TB:{shape:'oval',h:[30,30,22,22],roof:'none',f:['ship']},
+ TEN:{shape:'oval',h:[30,30,24,24],roof:'none',f:['openCorners']},
+ WSH:{shape:'oval',h:[36,36,30,30],roof:'none',f:[]}
+};
+function stadiumGroup(T,a){
+  const P=S3D[a]||{shape:'oval',h:[30,30,24,24],roof:'none',f:[]},has=k=>P.f.includes(k);
+  const d=STAD[a],surf=d[3],grass=/grass|bluegrass|bermuda/i.test(surf)&&!/artificial|turf/i.test(surf);
+  const g=new T.Group(),teamCol=new T.Color('#'+(COL[a]||'3b4a41'));
+  const altCol=teamCol.clone().lerp(new T.Color(0x222222),0.45),upCol=new T.Color(0x6b7277),wallCol=new T.Color(has('brick')?0x8a4b38:0xa4a9a6);
+  const M=(c,o={})=>new T.MeshLambertMaterial(Object.assign({color:c},o));
+  const glass=(op,c)=>M(c??0xdfe8ee,{transparent:true,opacity:op,side:T.DoubleSide});
+  /* ground and field */
+  const ground=new T.Mesh(new T.PlaneGeometry(1200,1200),M(has('lake')?0x55707f:0x5d6b5f));ground.rotation.x=-Math.PI/2;ground.position.y=-0.4;g.add(ground);
+  if(has('lake')){const lake=new T.Mesh(new T.PlaneGeometry(1200,500),M(0x2f6e9a));lake.rotation.x=-Math.PI/2;lake.position.set(0,-0.3,-430);g.add(lake)}
+  const fieldY=has('sunken')?-8:0;
+  const field=new T.Mesh(new T.PlaneGeometry(120,53.3),M(0xffffff,{map:fieldTexture(T,a,grass)}));field.rotation.x=-Math.PI/2;field.position.y=fieldY+0.05;g.add(field);
+  const apron=new T.Mesh(new T.PlaneGeometry(136,72),M(grass?0x3a8235:0x1c6e47));apron.rotation.x=-Math.PI/2;apron.position.y=fieldY;g.add(apron);
+  /* the bowl: sampled around the field; each point gets a height from its side, so ends can be lower or open and one sideline can tower */
+  const iw=P.shape==='round'?72:70,ih=P.shape==='round'?58:P.shape==='oval'?42:39,cr=P.shape==='rect'?10:P.shape==='oval'?26:50;
+  const pts=[];const N=220;
+  const per=(t)=>{/* point and outward normal on a rounded rectangle, t in [0,1) */
+    const L=[2*(iw-cr),Math.PI*cr/2,2*(ih-cr),Math.PI*cr/2,2*(iw-cr),Math.PI*cr/2,2*(ih-cr),Math.PI*cr/2],tot=L.reduce((x,y)=>x+y);let s=t*tot,i=0;while(s>L[i]){s-=L[i];i++}
+    const arc=(cx,cz,a0)=>{const an=a0+s/cr;return[cx+cr*Math.cos(an),cz+cr*Math.sin(an),Math.cos(an),Math.sin(an)]};
+    switch(i){case 0:return[-iw+cr+s,-ih,0,-1];case 1:return arc(iw-cr,-ih+cr,-Math.PI/2);case 2:return[iw,-ih+cr+s,1,0];case 3:return arc(iw-cr,ih-cr,0);
+      case 4:return[iw-cr-s,ih,0,1];case 5:return arc(-iw+cr,ih-cr,Math.PI/2);case 6:return[-iw,ih-cr-s,-1,0];default:return arc(-iw+cr,-ih+cr,Math.PI)}};
+  const [hW,hE,hN,hS]=P.h;
+  const heightAt=(x,z,nx,nz)=>{const wz=Math.pow(Math.abs(nz),3),wx=Math.pow(Math.abs(nx),3),side=nz<0?hW:hE,end=nx>0?hN:hS;let h=(side*wz+end*wx)/(wz+wx||1);
+    if(has('openCorners')){const c=Math.min(Math.abs(nx),Math.abs(nz));h*=1-0.55*Math.min(1,c*1.6)}
+    if(has('wave'))h+=Math.sin(Math.atan2(z,x)*4)*3;
+    if(has('crown')&&Math.abs(nz)>0.9)h+=Math.max(0,Math.cos(x/18))*4;
+    return Math.max(h,0)};
+  for(let i=0;i<N;i++){const [x,z,nx,nz]=per(i/N);pts.push({x,z,nx,nz,h:heightAt(x,z,nx,nz)})}
+  /* build seating as vertex-colored strips: lower bowl in team color, then a concourse line, then upper levels */
+  const pos=[],col=[],bands=[[0,0.42,teamCol],[0.42,0.47,new T.Color(0x3a3f42)],[0.47,0.8,altCol],[0.8,0.84,new T.Color(0x3a3f42)],[0.84,1,upCol]];
+  if(has('singleBowl'))bands.splice(0,bands.length,[0,1,new T.Color(0x9aa0a6)]);
+  const push=(p,c)=>{pos.push(p[0],p[1],p[2]);col.push(c.r,c.g,c.b)};
+  const at=(p,f)=>{const D=p.h*1.55+3;return[p.x+p.nx*D*f,fieldY+1+(p.h-fieldY)*f*(p.h>0?1:0),p.z+p.nz*D*f]};
+  for(let i=0;i<N;i++){const p=pts[i],q=pts[(i+1)%N];if(p.h<1&&q.h<1)continue;
+    for(const [f0,f1,c] of bands){const a0=at(p,f0),a1=at(p,f1),b0=at(q,f0),b1=at(q,f1);push(a0,c);push(b0,c);push(a1,c);push(a1,c);push(b0,c);push(b1,c)}
+    /* exterior wall from the top edge down to the ground */
+    const t1=at(p,1),t2=at(q,1),w=wallCol;push(t1,w);push([t1[0],-0.3,t1[2]],w);push(t2,w);push(t2,w);push([t1[0],-0.3,t1[2]],w);push([t2[0],-0.3,t2[2]],w)}
+  const bg=new T.BufferGeometry();bg.setAttribute('position',new T.Float32BufferAttribute(pos,3));bg.setAttribute('color',new T.Float32BufferAttribute(col,3));bg.computeVertexNormals();
+  g.add(new T.Mesh(bg,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})));
+  const top=Math.max(...pts.map(p=>p.h))+1,outer=pts.map(p=>at(p,1)),ox=Math.max(...outer.map(o=>Math.abs(o[0]))),oz=Math.max(...outer.map(o=>Math.abs(o[2])));
+  /* roofs */
+  const shell=(w,h,r)=>{const sh=rr(T,w,h,Math.min(r,w-1,h-1));return sh};
+  const slab=(w,h,r,hole,y,mat,th=1.5)=>{const sh=shell(w,h,r);if(hole)sh.holes.push(rrPath(T,hole[0],hole[1],hole[2]));const ge=new T.ExtrudeGeometry(sh,{depth:th,bevelEnabled:false,curveSegments:16});ge.rotateX(-Math.PI/2);const m=new T.Mesh(ge,mat);m.position.y=y;g.add(m);return m};
+  const R=P.roof;
+  if(R==='dome-round'||R==='dome-flat'){const dm=new T.Mesh(new T.SphereGeometry(1,48,20,0,Math.PI*2,0,Math.PI/2),M(R==='dome-round'?0xe6e8ea:0xd7dbde,{side:T.DoubleSide}));dm.scale.set(ox,R==='dome-round'?top*0.75:top*0.35,oz);dm.position.y=top-1;g.add(dm)}
+  if(R==='black-dome'){const dm=new T.Mesh(new T.SphereGeometry(1,48,20,0,Math.PI*2,0,Math.PI/2),M(0x1a1a1a,{side:T.DoubleSide}));dm.scale.set(ox,top*0.4,oz);dm.position.y=top-1;g.add(dm);
+    const sky=new T.Mesh(new T.SphereGeometry(1,48,12,0,Math.PI*2,0,Math.PI/5),glass(0.75,0xf2f2f2));sky.scale.set(ox*0.98,top*0.41,oz*0.98);sky.position.y=top-0.8;g.add(sky)}
+  if(R==='retract-long'){slab(ox+2,oz+2,24,[ox*0.62,oz*0.42,4],top+6,M(0xe3e6e8));for(const s of [-1,1]){const pn=new T.Mesh(new T.BoxGeometry(ox*0.62,1.2,oz*0.5),M(0xc7cdd1));pn.position.set(0,top+8,s*oz*0.68);g.add(pn)}}
+  if(R==='retract-arch'){slab(ox+2,oz+2,30,[ox*0.5,oz*0.4,4],top+8,M(0xd9dde0));for(const s of [-1,1]){const pn=new T.Mesh(new T.BoxGeometry(ox*0.5,1.2,oz*0.42),M(0xbfc6cb));pn.position.set(s*ox*0.72,top+10,0);g.add(pn)}}
+  if(has('arches'))for(const s of [-1,1]){const arc=new T.Mesh(new T.TorusGeometry(ox+8,1.6,8,48,Math.PI),M(0x9aa3a9));arc.position.set(0,0,s*oz*0.38);g.add(arc)}
+  if(has('glassEnds'))for(const s of [-1,1]){const gl=new T.Mesh(new T.BoxGeometry(1,top*0.9,oz*1.4),glass(0.45,0x9ec8e8));gl.position.set(s*(ox-2),top*0.45,0);g.add(gl)}
+  if(R==='oculus'){const rf=new T.Mesh(new T.CylinderGeometry(ox*0.98,ox*1.02,2,8,1,true),M(0xcfd4d8,{side:T.DoubleSide}));rf.position.y=top+4;rf.scale.z=oz/ox;g.add(rf);
+    for(let k=0;k<8;k++){const pet=new T.Mesh(new T.BoxGeometry(ox*0.55,1,ox*0.22),glass(0.85,0xe6ecf0));const an=k*Math.PI/4;pet.position.set(Math.cos(an)*ox*0.5,top+6,Math.sin(an)*oz*0.5);pet.rotation.y=-an;g.add(pet)}}
+  if(has('windowWall')||has('windowNorth')){const wl=new T.Mesh(new T.BoxGeometry(1,top*0.9,oz*1.3),glass(0.55,0x8fc0e6));wl.position.set(ox-1,top*0.45,0);g.add(wl)}
+  if(R==='canopyRing'){slab(ox+4,oz+4,30,[ox*0.62,oz*0.55,20],top+3,M(0xeef1f3,{side:T.DoubleSide}),1)}
+  if(R==='sideCanopies')for(const s of [-1,1]){const cp=new T.Mesh(new T.BoxGeometry(ox*1.05,0.8,28),M(0xdfe3e6,{side:T.DoubleSide}));cp.position.set(0,top+3,s*(oz-12));cp.rotation.x=s*0.12;g.add(cp)}
+  if(R==='arcRoofs')for(const s of [-1,1]){
+    /* curved shell roofs over the sideline seats, held up by an arch truss; the north end stays open */
+    const ge=new T.PlaneGeometry(ox*1.5,52,24,8);ge.rotateX(-Math.PI/2);const pa=ge.attributes.position;
+    for(let k=0;k<pa.count;k++){const x=pa.getX(k),z=pa.getZ(k);pa.setY(k,top+6+10*Math.cos(x/(ox*1.5)*Math.PI)-z*0.12*s)}ge.computeVertexNormals();
+    const cp=new T.Mesh(ge,M(0xd3d9dd,{side:T.DoubleSide}));cp.position.set(-ox*0.12,0,s*(oz-18));g.add(cp);
+    const tr=new T.Mesh(new T.TorusGeometry(ox*0.75,1.2,6,40,Math.PI),M(0x8f989e));tr.position.set(-ox*0.12,top-ox*0.62,s*(oz-30));g.add(tr)}
+  if(R==='sofi'){const cv=slab(ox+26,oz+30,40,null,top+12,glass(0.42,0xf6f8fa),1);for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const c=new T.Mesh(new T.CylinderGeometry(0.8,0.8,top+12,6),M(0xbac0c4));c.position.set(sx*(ox+18),(top+12)/2,sz*(oz+20));g.add(c)}}
+  if(has('halo')){const ring=new T.Mesh(new T.TorusGeometry(34,2.2,8,48),M(0x111111));ring.rotation.x=Math.PI/2;ring.scale.set(1.5,1,1);ring.position.y=top-4;g.add(ring)}
+  if(R==='asym-glass'){const sh=new T.Shape([new T.Vector2(-ox,0),new T.Vector2(ox,0),new T.Vector2(ox,oz),new T.Vector2(-ox,oz)]);const ge=new T.ShapeGeometry(sh);ge.rotateX(-Math.PI/2);
+    const pa=ge.attributes.position;for(let k=0;k<pa.count;k++){const z=pa.getZ(k);pa.setY(k,top+4+(z+oz)/(2*oz)*30)}ge.computeVertexNormals();
+    g.add(new T.Mesh(ge,M(0x2a2d30,{side:T.DoubleSide})));const gl=new T.Mesh(new T.PlaneGeometry(ox*2,oz*1.05),glass(0.38,0xe9f2f7));gl.rotation.x=-Math.PI/2-0.42;gl.position.set(0,top+10,-oz*0.5);g.add(gl)}
+  if(has('prow')){const pr=new T.Mesh(new T.ConeGeometry(14,top*1.5,4),M(0x2a2d30));pr.position.set(ox+6,top*0.75,0);pr.rotation.z=-0.35;g.add(pr)}
+  /* signature features */
+  if(has('colonnades'))for(const s of [-1,1])for(let k=-6;k<=6;k++){const c=new T.Mesh(new T.CylinderGeometry(1.6,1.9,28,10),M(0xe2ddd0));c.position.set(k*10,14,s*(oz+5));g.add(c);if(k===6){const lin=new T.Mesh(new T.BoxGeometry(130,3,5),M(0xe2ddd0));lin.position.set(0,29.5,s*(oz+5));g.add(lin)}}
+  if(has('lighthouse')){const lh=new T.Mesh(new T.CylinderGeometry(2.4,3.4,46,12),M(0xf2f2f2));lh.position.set(ox-8,23,-oz*0.6);g.add(lh);const cap=new T.Mesh(new T.CylinderGeometry(3.2,3.2,5,12),M(0xc8202f));cap.position.set(ox-8,48,-oz*0.6);g.add(cap)}
+  if(has('bridge')){const br=new T.Mesh(new T.BoxGeometry(6,6,oz*1.7),M(0x9aa3a9));br.position.set(ox-14,24,0);g.add(br)}
+  if(has('ship')){const hull=new T.Mesh(new T.BoxGeometry(34,8,10),M(0x6b4a2a));hull.position.set(ox+4,top*0.55,0);g.add(hull);for(const k of [-8,6]){const m=new T.Mesh(new T.CylinderGeometry(0.6,0.6,22,6),M(0x4a3420));m.position.set(ox+4+k,top*0.55+14,0);g.add(m);const sl=new T.Mesh(new T.PlaneGeometry(10,12),M(0xf3ead8,{side:T.DoubleSide}));sl.position.set(ox+4+k,top*0.55+15,0.5);g.add(sl)}}
+  if(has('warehouse')){const wh=new T.Mesh(new T.BoxGeometry(ox*1.7,top*0.9,14),M(0x8a4b38));wh.position.set(0,top*0.45,oz+6);g.add(wh)}
+  if(has('suiteTower')){const st=new T.Mesh(new T.BoxGeometry(ox*1.5,hW+24,22),M(0xbfc5c8));st.position.set(0,(hW+24)/2,-(oz+6));g.add(st);const gl=new T.Mesh(new T.BoxGeometry(ox*1.48,12,22.4),glass(0.75,0x6f9bbd));gl.position.set(0,hW+10,-(oz+6));g.add(gl)}
+  if(has('endBuilding')){const eb=new T.Mesh(new T.BoxGeometry(18,top+10,oz*1.2),M(0x8f9a8a));eb.position.set(-(ox+6),(top+10)/2,0);g.add(eb)}
+  if(has('louvers'))for(let k=0;k<N;k+=4){const o=outer[k];const lv=new T.Mesh(new T.BoxGeometry(1,top*0.8,1),M(0xd8dde0));lv.position.set(o[0]*1.01,top*0.45,o[2]*1.01);g.add(lv)}
+  if(has('curvedShell')){const sh=new T.Mesh(new T.SphereGeometry(1,40,12,0,Math.PI*2,Math.PI/2-0.25,0.25),M(0xb7aa9a,{side:T.DoubleSide}));sh.scale.set(ox*1.02,top*1.1,oz*1.02);sh.position.y=0;g.add(sh)}
+  if(has('bigBoards'))for(const s of [-1,1]){const b=new T.Mesh(new T.BoxGeometry(2,16,40),M(0x111111));b.position.set(ox+2,top+4,s*24);g.add(b)}
+  if(has('lanai')){const ln=new T.Mesh(new T.BoxGeometry(1,top*0.7,oz),glass(0.5,0x8fc0e6));ln.position.set(ox+1,top*0.4,0);g.add(ln)}
+  if(has('wings'))for(const s of [-1,1]){const w=new T.Mesh(new T.BoxGeometry(ox*1.2,1,10),M(0xc5ccd0));w.position.set(0,top+6,s*(oz-6));w.rotation.x=s*0.35;g.add(w)}
+  if(R==='none'&&!has('colonnades'))for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const pole=new T.Mesh(new T.CylinderGeometry(0.8,1,top+20,8),M(0x9a9f9b));pole.position.set(sx*(ox*0.8),(top+20)/2,sz*(oz+1));g.add(pole)}
+  /* scoreboards */
+  if(!has('halo')&&!has('bigBoards'))for(const s of [-1,1]){if((s>0?hN:hS)<1)continue;const b=new T.Mesh(new T.BoxGeometry(2,10,26),M(0x111111));b.position.set(s*(ox-4),top+5,0);g.add(b)}
+  return{g,top,ox,oz};
+}
+
 async function stadium3D(el,a){
   try{await loadThree()}catch(e){el.innerHTML='<p class="muted" style="padding:12px">Couldn’t load the 3D viewer right now.</p>';return}
   if(!document.body.contains(el))return;
-  const T=window.THREE,d=STAD[a],[,cap,,surf,roof]=d,grass=/grass|bluegrass|bermuda/i.test(surf)&&!/artificial|turf/i.test(surf);
-  const W=el.clientWidth,H=el.clientHeight;
+  const T=window.THREE,W=el.clientWidth,H=el.clientHeight;
   const ren=new T.WebGLRenderer({antialias:true,alpha:true});ren.setPixelRatio(Math.min(2,devicePixelRatio||1));ren.setSize(W,H);el.appendChild(ren.domElement);
-  const scene=new T.Scene(),cam=new T.PerspectiveCamera(40,W/H,1,2000);
-  scene.add(new T.HemisphereLight(0xffffff,0x445544,0.9));const sun=new T.DirectionalLight(0xffffff,0.8);sun.position.set(120,200,80);scene.add(sun);
-  const g=new T.Group();scene.add(g);
-  const teamCol=new T.Color('#'+(COL[a]||'3b4a41')),dark=teamCol.clone().multiplyScalar(0.6),concrete=new T.MeshLambertMaterial({color:0x9a9f9b});
-  /* ground and field */
-  const ground=new T.Mesh(new T.PlaneGeometry(900,900),new T.MeshLambertMaterial({color:0x5d6b5f}));ground.rotation.x=-Math.PI/2;ground.position.y=-0.5;g.add(ground);
-  const field=new T.Mesh(new T.PlaneGeometry(120,53.3),new T.MeshLambertMaterial({map:fieldTexture(T,a,grass)}));field.rotation.x=-Math.PI/2;field.position.y=0.05;g.add(field);
-  const apron=new T.Mesh(new T.PlaneGeometry(136,72),new T.MeshLambertMaterial({color:grass?0x3a8235:0x1c6e47}));apron.rotation.x=-Math.PI/2;g.add(apron);
-  /* seating: one tier per ~25,000 seats, each a sloped stack of rings with a concourse between tiers */
-  const tiers=cap>78000?3:cap>64000?3:2;let iw=70,ih=38,y=0;
-  const seatMats=[new T.MeshLambertMaterial({color:teamCol}),new T.MeshLambertMaterial({color:dark}),new T.MeshLambertMaterial({color:0x5f676d})];
-  for(let t=0;t<tiers;t++){
-    const steps=t===0?5:4;
-    for(let s=0;s<steps;s++){const ow=iw+4.2,oh=ih+4.2;g.add(Object.assign(ring(T,iw,ih,ow,oh,10+t*4,12+t*4,y+2.6-0,seatMats[Math.min(t,2)]),{}));iw=ow;ih=oh;y+=2.6}
-    const cw=iw+3,ch=ih+3;g.add(ring(T,iw,ih,cw,ch,12+t*4,13+t*4,y+1.2,concrete));iw=cw;ih=ch;y+=3.5;
-  }
-  const outerW=iw+2,outerH=ih+2,top=y+2;
-  g.add(ring(T,iw,ih,outerW,outerH,14,15,top,concrete));
-  /* scoreboards at each end */
-  for(const sx of [-1,1]){const b=new T.Mesh(new T.BoxGeometry(2,10,26),new T.MeshLambertMaterial({color:0x111111}));b.position.set(sx*(outerW-6),top+6,0);g.add(b)}
-  /* roof */
-  const glass=(op,c)=>new T.MeshLambertMaterial({color:c??0xdfe8ee,transparent:true,opacity:op,side:T.DoubleSide});
-  if(/dome/i.test(roof)){const dm=new T.Mesh(new T.SphereGeometry(1,40,20,0,Math.PI*2,0,Math.PI/2),glass(0.97,0xd9dee2));dm.scale.set(outerW*1.02,top*0.5,outerH*1.02);dm.position.y=top-0.5;g.add(dm)}
-  else if(/retract/i.test(roof)){const sh=rr(T,outerW,outerH,15);sh.holes.push(rrPath(T,outerW*0.42,outerH*0.55,6));const rg=new T.ExtrudeGeometry(sh,{depth:1.5,bevelEnabled:false});rg.rotateX(-Math.PI/2);
-    const rf=new T.Mesh(rg,glass(0.95,0xcfd6db));rf.position.y=top+8;g.add(rf);
-    for(const sx of [-1,1]){const pn=new T.Mesh(new T.BoxGeometry(outerW*0.42,1.4,outerH*1.1),glass(0.95,0xb3bcc2));pn.position.set(sx*outerW*0.62,top+10,0);g.add(pn)}
-    for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const tr=new T.Mesh(new T.BoxGeometry(2,8,2),concrete);tr.position.set(sx*(outerW-3),top+4,sz*(outerH-3));g.add(tr)}}
-  else if(/translucent|skylight|fixed/i.test(roof)){const sh=rr(T,outerW+4,outerH+4,18),rg=new T.ExtrudeGeometry(sh,{depth:1,bevelEnabled:false});rg.rotateX(-Math.PI/2);const rf=new T.Mesh(rg,glass(0.45,0xf4f7f9));rf.position.y=top+10;g.add(rf);
-    for(let i=-2;i<=2;i++){const bm=new T.Mesh(new T.BoxGeometry(1,1.4,(outerH+4)*2),concrete);bm.position.set(i*(outerW/2.5),top+10.6,0);g.add(bm)}}
-  else{for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const pole=new T.Mesh(new T.CylinderGeometry(0.8,1,top+22,8),concrete);pole.position.set(sx*(outerW+2),(top+22)/2,sz*(outerH+2));g.add(pole);
-      const lamp=new T.Mesh(new T.BoxGeometry(8,4,1),new T.MeshLambertMaterial({color:0xfff6cc,emissive:0x665a22}));lamp.position.set(sx*(outerW+2),top+23,sz*(outerH+2));lamp.lookAt(0,0,0);g.add(lamp)}}
+  const scene=new T.Scene(),cam=new T.PerspectiveCamera(40,W/H,1,3000);
+  scene.add(new T.HemisphereLight(0xffffff,0x445544,0.85));const sun=new T.DirectionalLight(0xffffff,0.85);sun.position.set(140,220,90);scene.add(sun);
+  const {g,top,ox,oz}=stadiumGroup(T,a);scene.add(g);
   /* camera orbit: drag to spin a full 360°, drag up and down to tilt; spins slowly on its own when left alone */
-  let yaw=0.6,pitch=0.62,dragging=false,lx=0,ly=0,idle=0;const dist=Math.max(outerW,outerH)*2.7;
-  const place=()=>{cam.position.set(Math.sin(yaw)*Math.cos(pitch)*dist,Math.sin(pitch)*dist,Math.cos(yaw)*Math.cos(pitch)*dist);cam.lookAt(0,top*0.3,0)};
+  let yaw=0.7,pitch=0.55,dragging=false,lx=0,ly=0,idle=0;const dist=Math.max(ox,oz)*2.6;
+  const place=()=>{cam.position.set(Math.sin(yaw)*Math.cos(pitch)*dist,Math.sin(pitch)*dist,Math.cos(yaw)*Math.cos(pitch)*dist);cam.lookAt(0,top*0.25,0)};
   const cv=ren.domElement;cv.style.touchAction='pan-y';
   cv.addEventListener('pointerdown',e=>{dragging=true;lx=e.clientX;ly=e.clientY;cv.setPointerCapture(e.pointerId)});
-  cv.addEventListener('pointermove',e=>{if(!dragging)return;yaw-=(e.clientX-lx)*0.01;pitch=Math.min(1.35,Math.max(0.12,pitch+(e.clientY-ly)*0.006));lx=e.clientX;ly=e.clientY;idle=performance.now()});
+  cv.addEventListener('pointermove',e=>{if(!dragging)return;yaw-=(e.clientX-lx)*0.01;pitch=Math.min(1.4,Math.max(0.08,pitch+(e.clientY-ly)*0.006));lx=e.clientX;ly=e.clientY;idle=performance.now()});
   const stop=()=>{dragging=false;idle=performance.now()};cv.addEventListener('pointerup',stop);cv.addEventListener('pointercancel',stop);
   const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ro=new ResizeObserver(()=>{const w=el.clientWidth,h=el.clientHeight;if(w&&h){ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}});ro.observe(el);
@@ -752,7 +847,6 @@ async function stadium3D(el,a){
     if(motion&&!dragging&&performance.now()-idle>2500)yaw+=0.004;place();ren.render(scene,cam);requestAnimationFrame(loop)};
   loop();
 }
-
 function stadiumPage(a){
   tabs('teams');a=ALIAS[a]||a;const d=STAD[a];
   if(!d){$('view').innerHTML='<p class="empty">Stadium not found.</p>';return}
