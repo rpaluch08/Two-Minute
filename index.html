@@ -130,6 +130,7 @@ td.t5,span.t5{background:#ffe08a;color:#3d2a00;font-weight:700;border-radius:4px
 .ph{font:800 30px/1.05 var(--num);margin:4px 0 10px}
 .pills{display:flex;gap:8px;padding-bottom:6px}.pill{flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:14px}
 .pill.on{background:var(--turf);color:#fff;border-color:var(--turf)}
+.ptabs .pill{min-width:52px}.cats{margin-top:4px}.cats .pill{min-height:36px;font-size:13px}.cats .pill.on{background:var(--hot);border-color:var(--hot)}
 .lrow{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);text-decoration:none;font-size:14px}
 details .lrow{grid-template-columns:auto minmax(0,1fr) auto}
 .lrow b{font:800 20px var(--num)}.rk2{width:22px;text-align:right;color:var(--mut);font:800 16px var(--num)}
@@ -714,12 +715,15 @@ const pChip=(jersey,a)=>{const c=COL[a]||'3b4a41',dark=['NO','PIT'].includes(a);
 /* ESPN team id -> abbreviation, from the season's games (the leaders feed doesn't always spell out the team) */
 function teamIdMap(extra){const m={};for(const g of S.games)for(const t of [g.homeTeam,g.awayTeam])if(t?.id&&t.abbreviation)m[String(t.id)]=t.abbreviation;
   for(const t of extra||[]){const x=t.team||t;if(x?.id&&x.abbreviation)m[String(x.id)]=ALIAS[x.abbreviation]||x.abbreviation}return m}
-async function leadersData(){return cached('lead3',3*36e5,async()=>{
+async function leadersData(){return cached('lead4',3*36e5,async()=>{
   const j=await ej(`https://site.web.api.espn.com/apis/site/v3/sports/football/nfl/leaders?season=${SEASON}`);
   const ids=teamIdMap(Array.isArray(j.teams)?j.teams:Object.values(j.teams||{}));
   const teamOf=(a,x)=>{const t=a?.team||x?.team||a?.teams?.[0]||{};const ab=t.abbreviation||ids[String(t.id??a?.teamId??(String(t.$ref||'').match(/teams\/(\d+)/)||[])[1])];return ALIAS[ab]||ab||''};
-  return (j.leaders?.categories||[]).map(c=>({n:c.name,l:c.displayName,a:c.abbreviation,rows:(c.leaders||[]).slice(0,25).map(x=>({v:x.displayValue,id:x.athlete?.id,nm:x.athlete?.displayName,pos:x.athlete?.position?.abbreviation,t:teamOf(x.athlete,x),j:x.athlete?.jersey}))})).filter(c=>c.rows.length);
+  return (j.leaders?.categories||[]).map(c=>({n:c.name,l:c.displayName,a:c.abbreviation,rows:(c.leaders||[]).slice(0,100).map(x=>({v:x.displayValue,id:x.athlete?.id,nm:x.athlete?.displayName,pos:x.athlete?.position?.abbreviation,t:teamOf(x.athlete,x),j:x.athlete?.jersey}))})).filter(c=>c.rows.length);
 })}
+/* position tabs: each shows the leader categories that matter for that position, ranked within the position */
+const POS_TABS=[['ALL','League Leaders',null],['QB','QB',['QB']],['RB','RB',['RB','FB']],['WR','WR',['WR']],['TE','TE',['TE']],
+  ['DL','DL',['DE','DT','NT','DL','EDGE']],['LB','LB',['LB','OLB','ILB','MLB']],['DB','DB',['CB','S','FS','SS','DB']],['K','K',['PK','K']],['P','P',['P']]];
 async function players(){
   tabs('players');
   if(S.mode!=='live'){$('view').innerHTML='<p class="empty">Player stats load from ESPN at the app’s own link.</p>';return}
@@ -727,15 +731,22 @@ async function players(){
   let cats;try{cats=await leadersData()}catch(e){$('view').innerHTML='<p class="empty">Couldn’t load league leaders from ESPN right now.</p>';return}
   if(location.hash!=='#players')return;
   if(!cats.length){$('view').innerHTML='<p class="empty">No leaders yet this season.</p>';return}
-  let cur=store.get('leadCat');if(!cats.some(c=>c.n===cur))cur=cats[0].n;
-  const paint=()=>{const c=cats.find(x=>x.n===cur);
-    $('view').innerHTML=`<h1 class="ph">Players</h1>${searchBox()}<h2 class="ph2">League Leaders</h2><div class="pills scroll">${cats.map(x=>`<button class="pill${x.n===cur?' on':''}" data-n="${esc(x.n)}">${esc(x.l)}</button>`).join('')}</div>
-    <section class="sec"><h2>${esc(c.l)}</h2>${c.rows.map((r,i)=>`<a class="lrow" href="#player-${esc(r.id)}"><span class="rk2">${i+1}</span>${r.t?chip({abbreviation:r.t}):pChip(r.j||String(r.nm||'').split(' ').map(w=>w[0]).join('').slice(0,2),'')}<span><strong>${esc(r.nm)}</strong><br><span class="muted">${esc([r.pos,r.t].filter(Boolean).join(' · '))}</span></span><b>${esc(r.v)}</b></a>`).join('')}</section>
-    <p class="muted">From ESPN. Tap a player for season stats and game log.</p>`;
+  let pos=store.get('leadPos')||'ALL';if(!POS_TABS.some(p=>p[0]===pos))pos='ALL';
+  let cur=store.get('leadCat');
+  const rowsFor=c=>{const set=POS_TABS.find(p=>p[0]===pos)[2];return set?c.rows.filter(r=>set.includes(r.pos)):c.rows.slice(0,25)};
+  const paint=()=>{
+    const avail=cats.filter(c=>rowsFor(c).length);if(!avail.some(c=>c.n===cur))cur=avail[0]?.n;const c=avail.find(x=>x.n===cur);
+    $('view').innerHTML=`<h1 class="ph">Players</h1>${searchBox()}
+    <div class="pills scroll ptabs" role="tablist" aria-label="Position">${POS_TABS.map(p=>`<button class="pill pos${p[0]===pos?' on':''}" data-p="${p[0]}" role="tab" aria-selected="${p[0]===pos}">${p[1]}</button>`).join('')}</div>
+    ${avail.length?`<div class="pills scroll cats">${avail.map(x=>`<button class="pill cat${x.n===cur?' on':''}" data-n="${esc(x.n)}">${esc(x.l)}</button>`).join('')}</div>
+    <section class="sec"><h2>${esc(c.l)}${pos!=='ALL'?' · '+esc(pos):''}</h2>${rowsFor(c).map((r,i)=>`<a class="lrow" href="#player-${esc(r.id)}"><span class="rk2">${i+1}</span>${r.t?chip({abbreviation:r.t}):pChip(r.j||String(r.nm||'').split(' ').map(w=>w[0]).join('').slice(0,2),'')}<span><strong>${esc(r.nm)}</strong><br><span class="muted">${esc([r.pos,r.t].filter(Boolean).join(' · '))}</span></span><b>${esc(r.v)}</b></a>`).join('')}</section>`
+    :`<p class="empty">No ${esc(pos)} players among ESPN’s league leaders yet.</p>`}
+    <p class="muted">From ESPN’s league leaders${pos!=='ALL'?', ranked within the position':''}. Tap a player for season stats and game log.</p>`;
     wireSearch();
-    for(const b of document.querySelectorAll('.pill'))b.onclick=()=>{cur=b.dataset.n;store.set('leadCat',cur);paint();fill();document.querySelector('.pill.on')?.scrollIntoView({inline:'center',block:'nearest'})}};
+    for(const b of document.querySelectorAll('.pill.pos'))b.onclick=()=>{pos=b.dataset.p;store.set('leadPos',pos);paint();fill();document.querySelector('.pill.pos.on')?.scrollIntoView({inline:'center',block:'nearest'})};
+    for(const b of document.querySelectorAll('.pill.cat'))b.onclick=()=>{cur=b.dataset.n;store.set('leadCat',cur);paint();fill();document.querySelector('.pill.cat.on')?.scrollIntoView({inline:'center',block:'nearest'})}};
   /* any player whose team the leaders feed left out: look it up from the player's own ESPN page (saved for 12 hours) */
-  const fill=async()=>{const c=cats.find(x=>x.n===cur),miss=c.rows.filter(r=>!r.t&&r.id);if(!miss.length)return;
+  const fill=async()=>{const c=cats.find(x=>x.n===cur);if(!c)return;const miss=rowsFor(c).filter(r=>!r.t&&r.id);if(!miss.length)return;
     await Promise.all(miss.map(async r=>{try{const t=await cached('pt.'+r.id,12*36e5,()=>ej(`${ESPNW}/athletes/${r.id}`).then(j=>{const p=j.athlete||j,a=p.team?.abbreviation;return ALIAS[a]||a||''}));if(t)r.t=t}catch(e){}}));
     if(location.hash==='#players')paint()};
   paint();fill();
