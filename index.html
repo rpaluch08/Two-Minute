@@ -35,7 +35,7 @@ main{max-width:1100px;margin:auto;padding:14px max(4vw,14px) 60px}
 </style>
 <header class="top">
   <div class="bar"><div class="brand">Two Minute<small>NFL</small></div><button class="icon" id="refresh" aria-label="Refresh">Refresh</button></div>
-  <nav class="tabs"><a href="#scores" id="t-scores">Scores</a><a href="#standings" id="t-standings">Standings</a><a href="#players" id="t-players">Players</a><a href="#settings" id="t-settings">Settings</a></nav>
+  <nav class="tabs"><a href="#scores" id="t-scores">Scores</a><a href="#standings" id="t-standings">Standings</a><a href="#playoffs" id="t-playoffs">Playoffs</a><a href="#players" id="t-players">Players</a><a href="#settings" id="t-settings">Settings</a></nav>
 </header>
 <div class="note" id="note"></div>
 
@@ -100,7 +100,16 @@ details ol{margin:6px 0 4px;padding-left:22px;font-size:14px;color:var(--mut)}
 .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
 .muted{color:var(--mut);font-size:14px}
 .scroll{overflow-x:auto}
-.tabs a{padding:10px 11px}
+.tabs{overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tabs a{padding:10px 11px;flex:none;font-size:15px}
+.bracket{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,78%);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+@media(min-width:760px){.bracket{grid-auto-columns:1fr}}
+.rd{scroll-snap-align:start;display:flex;flex-direction:column;gap:10px;justify-content:space-around}.rd .h3{margin:0}
+.bm{display:block;text-decoration:none;border:1px solid var(--line);border-radius:12px;padding:6px 10px;background:var(--bg)}
+.bm.bye{border-style:dashed}.bl{font-size:11px;color:var(--mut);margin:2px 0}
+.bt{display:grid;grid-template-columns:16px auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:5px 0;font-size:14px}
+.bt .chip{width:26px;height:26px;font-size:9px}.bt.tbd .chip{background:var(--line)}.bt.out{color:var(--mut)}.bt.out .chip{opacity:.5}.bt.won b{font-weight:800}
+.sd{font:800 14px var(--num);color:var(--mut);text-align:right}.br{font:800 16px var(--num)}.bs{font-size:12px;color:var(--mut);border-top:1px solid var(--line);padding-top:4px;margin-top:2px}.bs.live{color:var(--hot)}
+.cl{font:600 10px Inter;color:#fff;background:var(--turf);border-radius:4px;padding:1px 4px;margin-left:5px;vertical-align:2px}
 .ph{font:800 30px/1.05 var(--num);margin:4px 0 10px}
 .pills{display:flex;gap:8px;padding-bottom:6px}.pill{flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:14px}
 .pill.on{background:var(--turf);color:#fff;border-color:var(--turf)}
@@ -274,7 +283,7 @@ function chip(t,big){
   const img=S.mode==='live'&&t?.logo?`<img src="${esc(t.logo)}" alt="" loading="lazy" onerror="this.remove()">`:'';
   return `<span class="chip${big?' big':''}" style="background:#${c};color:${dark?'#111':'#fff'}">${esc(a)}${img}</span>`;
 }
-function tabs(on){for(const k of ['scores','standings','players','settings'])$('t-'+k).classList.toggle('on',k===on)}
+function tabs(on){for(const k of ['scores','standings','playoffs','players','settings'])$('t-'+k).classList.toggle('on',k===on)}
 
 /* ---------- scores ---------- */
 function weeks(){const w=[...new Set(S.games.map(wk))].sort((a,b)=>a-b);return w}
@@ -742,6 +751,72 @@ async function playerPage(id){
   $('view').innerHTML=h;
 }
 
+/* ---------- playoffs: projected bracket from the official tiebreakers, then real results once the postseason starts ---------- */
+async function clinchers(){return cached('clinch',30*60e3,async()=>{
+  const j=await ej(`https://site.api.espn.com/apis/v2/sports/football/nfl/standings?season=${SEASON}`),m={};
+  const walk=n=>{for(const e of n.standings?.entries||[]){const a=ALIAS[e.team?.abbreviation]||e.team?.abbreviation,c=(e.stats||[]).find(x=>x.name==='clincher')?.displayValue;if(a&&c&&c!=='-')m[a]=c}(n.children||[]).forEach(walk)};walk(j);return m})}
+const CLINCH={'*':'Clinched home-field advantage',z:'Clinched first-round bye',y:'Clinched division',x:'Clinched playoff spot',e:'Eliminated'};
+async function playoffs(){
+  tabs('playoffs');
+  if(S.mode!=='live'){$('view').innerHTML='<p class="empty">The playoff picture loads from ESPN at the app’s own link.</p>';return}
+  const N=nflStandings(S.games,S.ext);
+  if(!N){$('view').innerHTML='<p class="empty">The playoff picture appears once games have been played.</p>';return}
+  let CL={};const paint=()=>{if(location.hash!=='#playoffs')return;$('view').innerHTML=bracketHTML(N,CL)};
+  paint();
+  try{CL=await clinchers();paint()}catch(e){}
+}
+function bracketHTML(N,CL){
+  const regDone=!S.games.some(g=>g._wk>=1&&g._wk<=18&&!done(g));
+  const post=w=>S.games.filter(g=>g._wk===w);
+  const find=(w,a,b)=>post(w).find(g=>{const t=[g.homeTeam.abbreviation,g.awayTeam.abbreviation];return t.includes(a)&&(!b||t.includes(b))});
+  const winner=g=>{if(!g||!done(g))return null;const s=sc(g);return s.h>s.a?g.homeTeam.abbreviation:g.awayTeam.abbreviation};
+  const seedOf={},recOf={};
+  for(const cf of ['AFC','NFC'])for(const e of N[cf].rows){if(e.seed)seedOf[e.c.a]=e.seed;recOf[e.c.a]=N.fmt(e.c.rec)}
+  const cl=a=>CL[a]?`<span class="cl" title="${esc(CLINCH[CL[a]]||'')}">${esc(CL[a])}</span>`:'';
+  /* one matchup card: higher seed at home, listed second */
+  const match=(a,b,w,label)=>{
+    const g=a&&b?find(w,a,b):null,s=g?sc(g):null,win=winner(g);
+    const row=t=>{if(!t)return `<div class="bt tbd"><span class="sd"></span><span class="chip"></span><b>TBD</b></div>`;
+      const home=g?g.homeTeam.abbreviation===t:false,score=g&&s?(home?s.h:s.a):null;
+      return `<div class="bt${win&&win!==t?' out':''}${win===t?' won':''}"><span class="sd">${esc(seedOf[t]||'')}</span>${chip({abbreviation:t})}<b>${esc(t)}${cl(t)}</b><span class="br">${score!=null&&g.state.description!=='Scheduled'?esc(score):esc(recOf[t]||'')}</span></div>`};
+    const st=g?status(g):null;
+    const inner=`${label?`<div class="bl">${esc(label)}</div>`:''}${row(a)}${row(b)}${g?`<div class="bs${st.live?' live':''}">${st.live?'<span class="dot"></span>':''}${esc(g.state.description==='Scheduled'?new Date(g.date).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})+' · '+st.t:st.t)}</div>`:''}`;
+    return g?`<a class="bm" href="#game-${esc(g.id)}">${inner}</a>`:`<div class="bm">${inner}</div>`;
+  };
+  const conf=cf=>{
+    const S7=[];for(const e of N[cf].rows)if(e.seed)S7[e.seed]=e.c.a;
+    const wc=[[2,7],[3,6],[4,5]].map(([h,a])=>({h:S7[h],a:S7[a]}));
+    const wcW=wc.map(m=>winner(find(19,m.h,m.a)));
+    /* divisional round: the No. 1 seed hosts the lowest seed left; the other two winners meet, higher seed at home */
+    let div=[{h:S7[1],a:null},{h:null,a:null}];
+    const real20=post(20).filter(g=>DIVS[g.homeTeam.abbreviation]?.startsWith(cf));
+    if(real20.length===2)div=real20.map(g=>({h:g.homeTeam.abbreviation,a:g.awayTeam.abbreviation}));
+    else if(wcW.every(Boolean)){const left=wcW.sort((x,y)=>seedOf[x]-seedOf[y]);div=[{h:S7[1],a:left[2]},{h:left[0],a:left[1]}]}
+    const dW=div.map(m=>m.h&&m.a?winner(find(20,m.h,m.a)):null);
+    let cc={h:null,a:null};const real21=post(21).find(g=>DIVS[g.homeTeam.abbreviation]?.startsWith(cf));
+    if(real21)cc={h:real21.homeTeam.abbreviation,a:real21.awayTeam.abbreviation};
+    else if(dW.every(Boolean)){const x=dW.sort((p,q)=>seedOf[p]-seedOf[q]);cc={h:x[0],a:x[1]}}
+    const champ=cc.h&&cc.a?winner(find(21,cc.h,cc.a)):null;
+    const html=`<section class="sec"><h2>${cf}</h2><div class="bracket">
+      <div class="rd"><h3 class="h3">Wild Card</h3><div class="bm bye"><div class="bl">First-round bye</div><div class="bt won"><span class="sd">1</span>${chip({abbreviation:S7[1]})}<b>${esc(S7[1]||'TBD')}${cl(S7[1])}</b><span class="br">${esc(recOf[S7[1]]||'')}</span></div></div>${wc.map(m=>match(m.a,m.h,19)).join('')}</div>
+      <div class="rd"><h3 class="h3">Divisional</h3>${div.map((m,i)=>match(m.a,m.h,20,i===0&&!m.a?'No. 1 hosts the lowest seed left':'')).join('')}</div>
+      <div class="rd"><h3 class="h3">Conference Championship</h3>${match(cc.a,cc.h,21)}</div></div></section>`;
+    return{html,champ};
+  };
+  const A=conf('AFC'),F=conf('NFC');
+  const sb=post(22)[0],sbH=sb?sb.homeTeam.abbreviation:F.champ,sbA=sb?sb.awayTeam.abbreviation:A.champ;
+  /* in the hunt: the four best teams outside the top seven in each conference */
+  const hunt=cf=>{const r=N[cf].rows,seven=r.find(e=>e.seed===7)?.c;return r.filter(e=>!e.seed).slice(0,4).map(e=>{const gb=seven?((seven.rec.w-e.c.rec.w)+(e.c.rec.l-seven.rec.l))/2:0;
+    return `<a class="lrow" href="#team-${esc(e.c.a)}"><span class="rk2"></span>${chip(e.c.team)}<span><strong>${esc(e.c.a)}</strong>${cl(e.c.a)}<br><span class="muted">${esc(N.fmt(e.c.rec))}</span></span><span class="muted">${gb>0?esc(gb)+' GB':'Tied'}</span></a>`}).join('')};
+  const legend=Object.entries(CLINCH).filter(([k])=>Object.values(CL).includes(k)).map(([k,v])=>`<b>${esc(k)}</b> ${esc(v)}`).join(' · ');
+  return `<h1 class="ph">Playoff Picture</h1>
+   <p class="muted" style="margin-top:-4px">${regDone?'Seeds are final.':'Projected: the bracket if the season ended today, seeded with the NFL’s official tiebreakers. Swipe each bracket sideways.'}</p>
+   ${A.html}${F.html}
+   <section class="sec"><h2>Super Bowl</h2>${match(sbA,sbH,22)}</section>
+   ${regDone?'':`<section class="sec"><h2>In the Hunt</h2><h3 class="h3">AFC</h3>${hunt('AFC')}<h3 class="h3">NFC</h3>${hunt('NFC')}<p class="muted" style="margin:6px 0 0">GB: games behind the No. 7 seed.</p></section>`}
+   ${legend?`<p class="muted">${legend}</p>`:''}`;
+}
+
 /* ---------- standings ---------- */
 async function allStandings(){
   const c=store.get('stand2');
@@ -849,7 +924,7 @@ function settings(){
 
 function route(){
   const h=location.hash.slice(1);
-  if(h.startsWith('game-'))game(h.slice(5));else if(h.startsWith('team-'))teamPage(h.slice(5));else if(h.startsWith('player-'))playerPage(h.slice(7));else if(h==='players')players();else if(h==='standings')standings();else if(h==='settings')settings();else scores();
+  if(h.startsWith('game-'))game(h.slice(5));else if(h.startsWith('team-'))teamPage(h.slice(5));else if(h.startsWith('player-'))playerPage(h.slice(7));else if(h==='players')players();else if(h==='playoffs')playoffs();else if(h==='standings')standings();else if(h==='settings')settings();else scores();
 }
 /* headers use Title Case: every word capitalized except short joining words in the middle */
 const SMALL=new Set(['a','an','and','as','at','but','by','for','in','of','on','or','the','to','vs','via']);
