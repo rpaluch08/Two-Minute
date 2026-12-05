@@ -114,7 +114,7 @@ details ol{margin:6px 0 4px;padding-left:22px;font-size:14px;color:var(--mut)}
 :root[data-theme=dark] .rb i{background:#5fd39a}
 .srow{display:grid;grid-template-columns:96px minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);text-decoration:none;font-size:14px}
 .srow span:nth-child(2){display:flex;align-items:center;gap:6px}.srow .chip{width:24px;height:24px;font-size:9px}
-.srow .W{color:#1f9d55;font-weight:600}.srow .bye{font-weight:600;color:var(--mut)}.srow .L{color:#d64545;font-weight:600}
+.srow .W{color:#1f9d55;font-weight:600}.srow>span:last-child{text-align:right;white-space:nowrap;line-height:1.25}.srow small{display:block;color:var(--mut);font-size:12px}.srow .bye{font-weight:600;color:var(--mut)}.srow .L{color:#d64545;font-weight:600}
 .grp td{text-align:left;font:800 15px var(--num);letter-spacing:.3px;color:var(--turf);padding-top:14px;border-bottom:2px solid var(--turf)}
 :root[data-theme=dark] .grp td{color:#5fd39a;border-color:#5fd39a}@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .grp td{color:#5fd39a;border-color:#5fd39a}}
 .seed{display:inline-block;width:18px;font:800 14px var(--num);color:var(--mut)}.out td{color:var(--mut)}
@@ -216,9 +216,11 @@ function status(g){
   if(d==='Half time')return{live:1,t:'Half'};
   if(d==='End period')return{live:1,t:'End '+qn(s.period)};
   if(d==='Finished')return{t:s.report||'Final'};
-  if(d==='Scheduled')return{t:new Date(g.date).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
+  if(d==='Scheduled')return{t:tbdTime(g.date)?'TBD':new Date(g.date).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
   return{t:d||''};
 }
+/* the NFL publishes flexed / unset kickoffs as TBD; feeds fill them with a midnight-Eastern placeholder */
+function tbdTime(d){try{const p=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(new Date(d));const h=+p.find(x=>x.type==='hour').value,m=+p.find(x=>x.type==='minute').value;return h===0&&m===0}catch(e){return false}}
 function chip(t,big){
   const a=t?.abbreviation||'',c=COL[a]||'3b4a41',dark=['NO','PIT'].includes(a);
   const img=S.mode==='live'&&t?.logo?`<img src="${esc(t.logo)}" alt="" loading="lazy" onerror="this.remove()">`:'';
@@ -505,11 +507,21 @@ async function espnTeamStats(a){
   const j=await ej(`${ESPN}/teams/${a.toLowerCase()}/statistics?season=${SEASON}`),d=compact(j.results);
   store.set(k,{t:Date.now(),d});return d;
 }
+/* the team's schedule as ESPN publishes it: real kickoff times, plus TBD and flex flags for unset games */
+async function espnSchedule(a){
+  const k='espn.sch.'+a,c=store.get(k);if(c&&Date.now()-c.t<3*36e5)return c.d;
+  const j=await ej(`${ESPN}/teams/${a.toLowerCase()}/schedule?season=${SEASON}&seasontype=2`),d={};
+  const find=(o,key)=>{if(!o||typeof o!=='object')return undefined;if(key in o)return o[key];for(const v of Object.values(o)){const r=find(v,key);if(r!==undefined)return r}};
+  for(const ev of j.events||[]){const w=ev.week?.number,comp=ev.competitions?.[0];if(!w)continue;
+    d[w]={date:comp?.date||ev.date,valid:(comp?.timeValid??ev.timeValid)!==false,flex:!!find(ev,'isTBDFlex')}}
+  store.set(k,{t:Date.now(),d});return d;
+}
 async function espnAll(){
   const teams=Object.keys(DIVS),out={};let i=0;
   const work=async()=>{while(i<teams.length){const a=teams[i++];try{out[a]=await espnTeamStats(a)}catch(e){}}};
   await Promise.all(Array.from({length:6},work));return out;
 }
+let teamPageRepaint=null;
 async function teamPage(a){
   tabs('standings');a=ALIAS[a]||a;
   if(!DIVS[a]){$('view').innerHTML='<a class="back" href="#standings">‹ Standings</a><p class="empty">Team not found.</p>';return}
@@ -528,24 +540,30 @@ async function teamPage(a){
   const formH=form.length?`<section class="sec"><h2>Last ${form.length} games</h2><div class="form">${form.map(g=>{const x=res(g);return `<a href="#game-${esc(g.id)}" class="fg ${x.r}"><b>${x.r}</b><span>${x.home?'vs':'@'} ${esc(x.opp?.abbreviation)}</span><span>${esc(x.mine)}–${esc(x.their)}</span></a>`}).join('')}</div></section>`:'';
   const split=k=>{if(!c)return'–';const g=c.g.filter(y=>k==='home'?y.home:!y.home);return `${N.fmt(N.R(g))}, ${g.length?(g.reduce((n,y)=>n+y.pf,0)/g.length).toFixed(1):'0.0'} pts/g`};
   const splits=c?`<section class="sec"><h2>Splits</h2><table><tr><td>Home</td><td>${esc(split('home'))}</td></tr><tr><td>Away</td><td>${esc(split('away'))}</td></tr><tr><td>Division</td><td>${esc(N.fmt(N.R(c.dg)))}</td></tr><tr><td>Conference</td><td>${esc(N.fmt(N.R(c.cg)))}</td></tr><tr><td>Points for / against</td><td>${esc(c.pf+' / '+c.pa)}</td></tr></table></section>`:'';
-  const srow=g=>{const x=res(g),st=status(g);return `<a class="srow" href="#game-${esc(g.id)}"><span class="muted">${esc(wkName(wk(g)))}</span><span>${x.home?'vs':'@'} ${chip(x.opp)} ${esc(x.opp?.abbreviation)}</span><span class="${x.r}">${done(g)?esc(x.r+' '+x.mine+'–'+x.their):g.state?.description==='Scheduled'?esc(new Date(g.date).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})):esc(st.t)}</span></a>`};
-  const played=games.filter(g=>g.state?.description!=='Scheduled').reverse(),toPlay=games.filter(g=>g.state?.description==='Scheduled');
+  const when=g=>{const e=S.esch?.[a]?.[wk(g)],dt=e?.date||g.date,valid=e?e.valid:!tbdTime(g.date);
+    if(e?.flex)return'Flex · TBD';if(!valid)return'TBD';
+    const d=new Date(dt);return [d.toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'}),d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})]};
+  const srow=g=>{const x=res(g),st=status(g);return `<a class="srow" href="#game-${esc(g.id)}"><span class="muted">${esc(wkName(wk(g)))}</span><span>${x.home?'vs':'@'} ${chip(x.opp)} ${esc(x.opp?.abbreviation)}</span><span class="${x.r}">${done(g)?esc(x.r+' '+x.mine+'–'+x.their):g.state?.description==='Scheduled'?[].concat(when(g)).map((t,i)=>i?`<small>${esc(t)}</small>`:esc(t)).join(''):esc(st.t)}</span></a>`};
+  const schedF=()=>{const played=games.filter(g=>g.state?.description!=='Scheduled').reverse(),toPlay=games.filter(g=>g.state?.description==='Scheduled');
   /* bye weeks: any regular-season week (1-18) with no game for this team */
   const byeRow=w=>`<div class="srow"><span class="muted">${esc(wkName(w))}</span><span class="bye">Bye</span><span></span></div>`;
   const P=played.map(g=>({w:wk(g),t:Date.parse(g.date),h:srow(g)})),U=toPlay.map(g=>({w:wk(g),t:Date.parse(g.date),h:srow(g)}));
   if(S.start!=null){const has=new Set(games.map(wk));for(let w=1;w<=18;w++)if(!has.has(w)){const end=S.start+w*7*DAY;(Date.now()>=end?P:U).push({w,t:end-DAY,h:byeRow(w)})}}
   P.sort((x,y)=>y.w-x.w||y.t-x.t);U.sort((x,y)=>x.w-y.w||x.t-y.t);
-  const sched=(P.length?`<section class="sec"><h2>Games played</h2>${P.map(x=>x.h).join('')}</section>`:'')+(U.length?`<section class="sec"><h2>Games to play</h2>${U.map(x=>x.h).join('')}</section>`:'');
+  return (P.length?`<section class="sec"><h2>Games played</h2>${P.map(x=>x.h).join('')}</section>`:'')+(U.length?`<section class="sec"><h2>Games to play</h2>${U.map(x=>x.h).join('')}</section>`:'');};
   const statsHTML=(all)=>TSTATS.map(([sec,rows])=>`<section class="sec"><h2>${sec}</h2>${rows.map(([l,f,fm,hi])=>{
       const v=f(me);if(v==null)return'';let rk='';
       if(all){const vals=Object.keys(DIVS).map(t=>{const x=Object.assign(ctx(t),all[t]||{});return f(x)}).filter(z=>z!=null);
         if(vals.length>=20){const better=vals.filter(z=>hi?z>v+1e-9:z<v-1e-9).length,tie=vals.filter(z=>Math.abs(z-v)<1e-9).length>1,r=better+1,pc=(vals.length-r)/(vals.length-1);
           rk=`<span class="rk ${r<=10?'good':r>vals.length-10?'bad':''}">${tie?'T-':''}${ord(r)}</span><i class="rb"><i style="width:${Math.max(4,pc*100).toFixed(0)}%"></i></i>`}}
       return `<div class="st2"><span>${esc(l)}</span><b>${esc(FMT[fm](v))}</b>${rk}</div>`}).join('')}</section>`).join('');
-  const paint=(all,msg)=>{if(location.hash!=='#team-'+a)return;$('view').innerHTML=head+formH+(msg?`<p class="muted">${esc(msg)}</p>`:'')+statsHTML(all)+splits+sched+`<p class="muted">Season stats from ESPN; record, form and splits from game results. Ranks are out of all 32 teams.</p>`};
+  const paint=(all,msg)=>{if(location.hash!=='#team-'+a)return;$('view').innerHTML=head+formH+(msg?`<p class="muted">${esc(msg)}</p>`:'')+statsHTML(all)+splits+schedF()+`<p class="muted">Season stats from ESPN; record, form and splits from game results. Ranks are out of all 32 teams.</p>`};
   paint(null,'Loading season stats…');
-  try{Object.assign(me,await espnTeamStats(a));paint(null,'Ranking against the league…');const all=await espnAll();paint(all,'')}
-  catch(e){paint(null,'Couldn’t load season stats from ESPN right now. Record, form and splits below come from game results.')}
+  let allStats=null,stMsg='Loading season stats…';
+  if(!S.esch?.[a])espnSchedule(a).then(d=>{S.esch=S.esch||{};S.esch[a]=d;teamPageRepaint&&teamPageRepaint()}).catch(()=>{});
+  teamPageRepaint=()=>paint(allStats,stMsg);
+  try{Object.assign(me,await espnTeamStats(a));stMsg='Ranking against the league…';paint(null,stMsg);allStats=await espnAll();stMsg='';paint(allStats,'')}
+  catch(e){stMsg='Couldn’t load season stats from ESPN right now. Record, form and splits below come from game results.';paint(null,stMsg)}
 }
 
 /* ---------- standings ---------- */
