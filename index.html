@@ -35,7 +35,7 @@ main{max-width:1100px;margin:auto;padding:14px max(4vw,14px) 60px}
 </style>
 <header class="top">
   <div class="bar"><div class="brand">Two Minute<small>NFL</small></div><button class="icon" id="refresh" aria-label="Refresh">Refresh</button></div>
-  <nav class="tabs"><a href="#scores" id="t-scores">Scores</a><a href="#standings" id="t-standings">Standings</a><a href="#settings" id="t-settings">Settings</a></nav>
+  <nav class="tabs"><a href="#scores" id="t-scores">Scores</a><a href="#standings" id="t-standings">Standings</a><a href="#players" id="t-players">Players</a><a href="#settings" id="t-settings">Settings</a></nav>
 </header>
 <div class="note" id="note"></div>
 
@@ -100,6 +100,19 @@ details ol{margin:6px 0 4px;padding-left:22px;font-size:14px;color:var(--mut)}
 .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
 .muted{color:var(--mut);font-size:14px}
 .scroll{overflow-x:auto}
+.tabs a{padding:10px 11px}
+.ph{font:800 30px/1.05 var(--num);margin:4px 0 10px}
+.pills{display:flex;gap:8px;padding-bottom:6px}.pill{flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:14px}
+.pill.on{background:var(--turf);color:#fff;border-color:var(--turf)}
+.lrow{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);text-decoration:none;font-size:14px}
+details .lrow{grid-template-columns:auto minmax(0,1fr) auto}
+.lrow b{font:800 20px var(--num)}.rk2{width:22px;text-align:right;color:var(--mut);font:800 16px var(--num)}
+.pj{font-size:13px}.chip.pj.big{width:64px;height:64px;font-size:26px}
+.tag.inj{background:#d64545}
+.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));gap:10px}.facts div{display:grid}.facts span{font-size:12px}.facts b{font-size:15px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px}
+.tiles div{display:grid;justify-items:center;padding:8px 4px;border:1px solid var(--line);border-radius:10px}.tiles b{font:800 20px var(--num)}.tiles span{font-size:11px;color:var(--mut)}
+.h3{font-size:14px;margin:12px 0 6px;color:var(--mut)}td.win{color:#1f9d55;font-weight:600}td.loss{color:#d64545;font-weight:600}
 .ball{display:inline-block;width:9px;height:6px;border-radius:50%;background:#8a4b1f;margin-left:6px;vertical-align:middle}
 .dd{font-size:12px;color:var(--hot);font-weight:600;margin-top:2px}
 .sit{display:flex;align-items:center;gap:10px}.sit .tag{margin-left:auto}
@@ -261,7 +274,7 @@ function chip(t,big){
   const img=S.mode==='live'&&t?.logo?`<img src="${esc(t.logo)}" alt="" loading="lazy" onerror="this.remove()">`:'';
   return `<span class="chip${big?' big':''}" style="background:#${c};color:${dark?'#111':'#fff'}">${esc(a)}${img}</span>`;
 }
-function tabs(on){for(const k of ['scores','standings','settings'])$('t-'+k).classList.toggle('on',k===on)}
+function tabs(on){for(const k of ['scores','standings','players','settings'])$('t-'+k).classList.toggle('on',k===on)}
 
 /* ---------- scores ---------- */
 function weeks(){const w=[...new Set(S.games.map(wk))].sort((a,b)=>a-b);return w}
@@ -626,7 +639,9 @@ async function teamPage(a){
   const byeRow=w=>`<div class="srow"><span class="muted">${esc(wkName(w))}</span><span class="bye">Bye</span><span></span></div>`;
   const P=played.map(g=>({w:ewk(g),t:Date.parse(g.date),h:srow(g)})),U=toPlay.map(g=>({w:ewk(g),t:Date.parse(g.date),h:srow(g)}));
   const E=S.esch?.[a];
-  if(E){
+  /* with ESPN's scoreboard as the game source, every scheduled game is already in the list: a week without one is a bye */
+  if(games.length&&games.every(g=>g._wk!=null)){const has=new Set(games.map(g=>g._wk));for(let w=1;w<=18;w++)if(!has.has(w)){const end=S.start+w*7*DAY;(Date.now()>=end?P:U).push({w,t:end-DAY,h:byeRow(w)})}}
+  else if(E&&Object.keys(E).length){
     /* ESPN lists every game; a week with no game there is a real bye. Games Highlightly is missing are shown from ESPN. */
     const have=new Set([...P,...U].map(x=>x.w));
     for(let w=1;w<=18;w++){const e=E[w],end=S.start!=null?S.start+w*7*DAY:Date.parse(e?.date||0);
@@ -636,19 +651,86 @@ async function teamPage(a){
   }else if(S.start!=null&&S.eschFail?.[a]){const has=new Set(games.map(wk));for(let w=1;w<=18;w++)if(!has.has(w)){const end=S.start+w*7*DAY;(Date.now()>=end?P:U).push({w,t:end-DAY,h:byeRow(w)})}}
   P.sort((x,y)=>y.w-x.w||y.t-x.t);U.sort((x,y)=>x.w-y.w||x.t-y.t);
   return (P.length?`<section class="sec"><h2>Games played</h2>${P.map(x=>x.h).join('')}</section>`:'')+(U.length?`<section class="sec"><h2>Games to play</h2>${U.map(x=>x.h).join('')}</section>`:'');};
-  const statsHTML=(all)=>TSTATS.map(([sec,rows])=>`<section class="sec"><h2>${sec}</h2>${rows.map(([l,f,fm,hi])=>{
+  const statsHTML=(all)=>TSTATS.map(([sec,rows])=>{const body=rows.map(([l,f,fm,hi])=>{
       const v=f(me);if(v==null)return'';let rk='';
       if(all){const vals=Object.keys(DIVS).map(t=>{const x=Object.assign(ctx(t),all[t]||{});return f(x)}).filter(z=>z!=null);
         if(vals.length>=20){const better=vals.filter(z=>hi?z>v+1e-9:z<v-1e-9).length,tie=vals.filter(z=>Math.abs(z-v)<1e-9).length>1,r=better+1,pc=(vals.length-r)/(vals.length-1);
           rk=`<span class="rk ${r<=10?'good':r>vals.length-10?'bad':''}">${tie?'T-':''}${ord(r)}</span><i class="rb"><i style="width:${Math.max(4,pc*100).toFixed(0)}%"></i></i>`}}
-      return `<div class="st2"><span>${esc(l)}</span><b>${esc(FMT[fm](v))}</b>${rk}</div>`}).join('')}</section>`).join('');
-  const paint=(all,msg)=>{if(location.hash!=='#team-'+a)return;$('view').innerHTML=head+formH+(msg?`<p class="muted">${esc(msg)}</p>`:'')+statsHTML(all)+splits+schedF()+`<p class="muted">Season stats from ESPN; record, form and splits from game results. Ranks are out of all 32 teams.</p>`};
+      return `<div class="st2"><span>${esc(l)}</span><b>${esc(FMT[fm](v))}</b>${rk}</div>`}).join('');return body?`<section class="sec"><h2>${sec}</h2>${body}</section>`:''}).join('');
+  const paint=(all,msg)=>{if(location.hash!=='#team-'+a)return;$('view').innerHTML=head+formH+(msg?`<p class="muted">${esc(msg)}</p>`:'')+statsHTML(all)+rosterHTML(a,S.roster?.[a])+splits+schedF()+`<p class="muted">Season stats from ESPN; record, form and splits from game results. Ranks are out of all 32 teams.</p>`};
   paint(null,'Loading season stats…');
   let allStats=null,stMsg='Loading season stats…';
+  if(!S.roster?.[a])rosterData(a).then(R=>{S.roster=S.roster||{};S.roster[a]=R;teamPageRepaint&&teamPageRepaint()}).catch(()=>{});
   if(!S.esch?.[a])espnSchedule(a).then(d=>{S.esch=S.esch||{};S.esch[a]=d;teamPageRepaint&&teamPageRepaint()}).catch(()=>{S.eschFail=S.eschFail||{};S.eschFail[a]=1;teamPageRepaint&&teamPageRepaint()});
   teamPageRepaint=()=>paint(allStats,stMsg);
   try{Object.assign(me,await espnTeamStats(a));stMsg='Ranking against the league…';paint(null,stMsg);allStats=await espnAll();stMsg='';paint(allStats,'')}
   catch(e){stMsg='Couldn’t load season stats from ESPN right now. Record, form and splits below come from game results.';paint(null,stMsg)}
+}
+
+/* ---------- players: league leaders, rosters and player pages, all from ESPN ---------- */
+const ESPNW='https://site.web.api.espn.com/apis/common/v3/sports/football/nfl';
+async function cached(k,ms,fn){const c=store.get(k);if(c&&Date.now()-c.t<ms)return c.d;const d=await fn();store.set(k,{t:Date.now(),d});return d}
+const pChip=(jersey,a)=>{const c=COL[a]||'3b4a41',dark=['NO','PIT'].includes(a);return `<span class="chip pj" style="background:#${c};color:${dark?'#111':'#fff'}">${esc(jersey??'')}</span>`};
+/* league leaders: keep the top 25 per category so the saved copy stays small */
+async function leadersData(){return cached('lead1',3*36e5,async()=>{
+  const j=await ej(`https://site.web.api.espn.com/apis/site/v3/sports/football/nfl/leaders?season=${SEASON}`);
+  return (j.leaders?.categories||[]).map(c=>({n:c.name,l:c.displayName,a:c.abbreviation,rows:(c.leaders||[]).slice(0,25).map(x=>({v:x.displayValue,id:x.athlete?.id,nm:x.athlete?.displayName,pos:x.athlete?.position?.abbreviation,t:ALIAS[x.athlete?.team?.abbreviation]||x.athlete?.team?.abbreviation,j:x.athlete?.jersey}))})).filter(c=>c.rows.length);
+})}
+async function players(){
+  tabs('players');
+  if(S.mode!=='live'){$('view').innerHTML='<p class="empty">Player stats load from ESPN at the app’s own link.</p>';return}
+  $('view').innerHTML='<p class="empty">Loading league leaders…</p>';
+  let cats;try{cats=await leadersData()}catch(e){$('view').innerHTML='<p class="empty">Couldn’t load league leaders from ESPN right now.</p>';return}
+  if(location.hash!=='#players')return;
+  if(!cats.length){$('view').innerHTML='<p class="empty">No leaders yet this season.</p>';return}
+  let cur=store.get('leadCat');if(!cats.some(c=>c.n===cur))cur=cats[0].n;
+  const paint=()=>{const c=cats.find(x=>x.n===cur);
+    $('view').innerHTML=`<h1 class="ph">League leaders</h1><div class="pills scroll">${cats.map(x=>`<button class="pill${x.n===cur?' on':''}" data-n="${esc(x.n)}">${esc(x.l)}</button>`).join('')}</div>
+    <section class="sec"><h2>${esc(c.l)}</h2>${c.rows.map((r,i)=>`<a class="lrow" href="#player-${esc(r.id)}"><span class="rk2">${i+1}</span>${chip({abbreviation:r.t})}<span><strong>${esc(r.nm)}</strong><br><span class="muted">${esc(r.pos||'')} · ${esc(r.t||'')}</span></span><b>${esc(r.v)}</b></a>`).join('')}</section>
+    <p class="muted">From ESPN. Tap a player for season stats and game log.</p>`;
+    for(const b of document.querySelectorAll('.pill'))b.onclick=()=>{cur=b.dataset.n;store.set('leadCat',cur);paint();document.querySelector('.pill.on')?.scrollIntoView({inline:'center',block:'nearest'})}};
+  paint();
+}
+/* team roster, grouped the way ESPN groups it: offense, defense, special teams */
+async function rosterData(a){return cached('ros.'+a,12*36e5,async()=>{
+  const j=await ej(`${ESPN}/teams/${a.toLowerCase()}/roster`);
+  return (j.athletes||[]).map(g=>({g:g.position,items:(g.items||[]).map(p=>({id:p.id,nm:p.displayName||p.fullName,j:p.jersey,pos:p.position?.abbreviation,age:p.age,inj:p.injuries?.[0]?.status||'',st:p.status?.name}))}));
+})}
+function rosterHTML(a,R){
+  if(!R?.length)return'';
+  const name={offense:'Offense',defense:'Defense',specialTeam:'Special teams',specialteam:'Special teams'};
+  return `<section class="sec"><h2>Roster</h2>${R.map(g=>`<details${g.g==='offense'?' open':''}><summary><strong>${esc(name[g.g]||g.g)}</strong><span class="muted" style="margin-left:auto">${g.items.length} player${g.items.length===1?'':'s'}</span></summary>
+    ${g.items.sort((x,y)=>String(x.pos).localeCompare(String(y.pos))||(+x.j||99)-(+y.j||99)).map(p=>`<a class="lrow" href="#player-${esc(p.id)}">${pChip(p.j,a)}<span><strong>${esc(p.nm)}</strong><br><span class="muted">${esc(p.pos||'')}${p.age?' · Age '+esc(p.age):''}</span></span>${p.inj?`<span class="tag inj">${esc(p.inj)}</span>`:''}</a>`).join('')}</details>`).join('')}</section>`;
+}
+/* player page: bio, this season's stats by category, career totals and the game log */
+async function playerPage(id){
+  tabs('players');
+  if(S.mode!=='live'){$('view').innerHTML='<p class="empty">Player stats load from ESPN at the app’s own link.</p>';return}
+  $('view').innerHTML='<a class="back" href="javascript:history.back()">‹ Back</a><p class="empty">Loading player…</p>';
+  const [b,s,l]=await Promise.allSettled([cached('pb.'+id,12*36e5,()=>ej(`${ESPNW}/athletes/${id}`).then(j=>{const p=j.athlete||j;return{nm:p.displayName||p.fullName,pos:p.position?.displayName||p.position?.name,pa:p.position?.abbreviation,j:p.jersey,t:ALIAS[p.team?.abbreviation]||p.team?.abbreviation,tn:p.team?.displayName,age:p.age,ht:p.displayHeight,wt:p.displayWeight,exp:p.displayExperience||(p.experience?.years!=null?p.experience.years+' yrs':''),col:p.college?.name,st:p.status?.name,inj:(p.injuries||[]).map(i=>[i.status,i.details?.type||i.type?.description||''].filter(Boolean).join(' · '))[0]||''}})),
+    cached('ps.'+id,36e5,()=>ej(`${ESPNW}/athletes/${id}/stats`).then(j=>(j.categories||[]).map(c=>{const cur=(c.statistics||[]).find(x=>x.season?.year===SEASON)||(c.statistics||[]).slice(-1)[0];return{n:c.displayName||c.name,labels:c.labels||[],dn:c.displayNames||[],cur:cur?.stats||[],yr:cur?.season?.year,tot:c.totals||[]}}))),
+    cached('pl.'+id,36e5,()=>ej(`${ESPNW}/athletes/${id}/gamelog?season=${SEASON}`).then(j=>{const st=(j.seasonTypes||[]).find(x=>/regular/i.test(x.displayName||''))||j.seasonTypes?.[0];const evs=[];
+      for(const c of st?.categories||[])for(const e of c.events||[])evs.push({id:e.eventId,stats:e.stats});
+      return{labels:j.labels||[],dn:j.displayNames||[],ev:evs.map(e=>{const m=j.events?.[e.id]||{};return{id:e.id,wk:m.week,at:m.atVs,opp:ALIAS[m.opponent?.abbreviation]||m.opponent?.abbreviation,res:m.gameResult,sc:m.score,stats:e.stats}})}}))]);
+  if(location.hash!=='#player-'+id)return;
+  const B=b.status==='fulfilled'?b.value:null,ST=s.status==='fulfilled'?s.value:[],GL=l.status==='fulfilled'?l.value:null;
+  if(!B){$('view').innerHTML='<a class="back" href="javascript:history.back()">‹ Back</a><p class="empty">Couldn’t load this player from ESPN right now.</p>';return}
+  const col='#'+(COL[B.t]||'3b4a41');
+  const facts=[['Position',B.pos],['Age',B.age],['Height',B.ht],['Weight',B.wt],['Experience',B.exp],['College',B.col],['Status',B.inj||B.st]].filter(f=>f[1]!=null&&f[1]!=='');
+  let h=`<a class="back" href="javascript:history.back()">‹ Back</a>
+  <section class="thero" style="background:linear-gradient(135deg,${col},#0b2216)"><div>${pChip(B.j,B.t).replace('class="chip pj"','class="chip pj big"')}</div><div><h1>${esc(B.nm)}</h1><p>${esc(B.pa||'')}${B.t?` · <a href="#team-${esc(B.t)}" style="color:#fff">${esc(B.tn||B.t)}</a>`:''}</p></div></section>
+  <section class="sec"><div class="facts">${facts.map(f=>`<div><span class="muted">${esc(f[0])}</span><b>${esc(f[1])}</b></div>`).join('')}</div></section>`;
+  const now=ST.filter(c=>c.yr===SEASON&&c.cur.length);
+  if(now.length)h+=now.map(c=>`<section class="sec"><h2>${esc(c.n)} · ${SEASON}</h2><div class="tiles">${c.labels.map((lb,i)=>`<div title="${esc(c.dn[i]||lb)}"><b>${esc(c.cur[i]??'–')}</b><span>${esc(lb)}</span></div>`).join('')}</div></section>`).join('');
+  else h+=`<p class="muted">No ${SEASON} stats yet.</p>`;
+  if(GL?.ev?.length){const show=GL.labels;
+    h+=`<section class="sec"><h2>Game log</h2><div class="scroll"><table><tr><th>Wk</th><th>Opp</th><th>Result</th>${show.map((x,i)=>`<th title="${esc(GL.dn[i]||x)}">${esc(x)}</th>`).join('')}</tr>
+    ${GL.ev.sort((x,y)=>(y.wk||0)-(x.wk||0)).map(e=>`<tr><td>${esc(e.wk??'')}</td><td>${esc((e.at||'')+' '+(e.opp||''))}</td><td class="${e.res==='W'?'win':e.res==='L'?'loss':''}">${esc((e.res||'')+' '+(e.sc||''))}</td>${show.map((x,i)=>`<td>${esc(e.stats?.[i]??'–')}</td>`).join('')}</tr>`).join('')}</table></div>
+    ${GL.labels.length>5?`<p class="muted" style="margin:6px 0 0">Swipe the table sideways for all ${GL.labels.length} stats.</p>`:''}</section>`}
+  const career=ST.filter(c=>c.tot.some(v=>v&&v!=='-'));
+  if(career.length)h+=`<section class="sec"><h2>Career totals</h2>${career.map(c=>`<h3 class="h3">${esc(c.n)}</h3><div class="tiles">${c.labels.map((lb,i)=>c.tot[i]&&c.tot[i]!=='-'?`<div><b>${esc(c.tot[i])}</b><span>${esc(lb)}</span></div>`:'').join('')}</div>`).join('')}</section>`;
+  h+=`<p class="muted">Stats from ESPN.</p>`;
+  $('view').innerHTML=h;
 }
 
 /* ---------- standings ---------- */
@@ -758,7 +840,7 @@ function settings(){
 
 function route(){
   const h=location.hash.slice(1);
-  if(h.startsWith('game-'))game(h.slice(5));else if(h.startsWith('team-'))teamPage(h.slice(5));else if(h==='standings')standings();else if(h==='settings')settings();else scores();
+  if(h.startsWith('game-'))game(h.slice(5));else if(h.startsWith('team-'))teamPage(h.slice(5));else if(h.startsWith('player-'))playerPage(h.slice(7));else if(h==='players')players();else if(h==='standings')standings();else if(h==='settings')settings();else scores();
 }
 window.addEventListener('hashchange',route);
 $('refresh').onclick=()=>{S.stand=null;S.ext=null;store.set('stand2',null);S.detail={};boot(true)};
