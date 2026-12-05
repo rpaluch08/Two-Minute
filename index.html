@@ -100,6 +100,8 @@ details ol{margin:6px 0 4px;padding-left:22px;font-size:14px;color:var(--mut)}
 .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
 .muted{color:var(--mut);font-size:14px}
 .scroll{overflow-x:auto}
+.s3d{position:relative;height:min(62vw,380px);min-height:240px;border-radius:12px;overflow:hidden;background:linear-gradient(#bfe0f3,#e9f3f8)}.s3d canvas{display:block;width:100%!important;height:100%!important;cursor:grab}
+:root[data-theme=dark] .s3d{background:linear-gradient(#0c2233,#183244)}
 .hst{margin-top:8px!important;line-height:1.35}.hst a{color:#fff;font-weight:600;text-decoration:none}.hst a.hloc{font-weight:400;opacity:.9;text-decoration:underline;text-underline-offset:2px;font-size:13px}
 .stad{display:grid;grid-template-columns:92px minmax(0,1fr);gap:14px;align-items:start}.stn{font:800 20px/1.1 var(--num);display:inline}
 .stadv{position:relative;height:92px;border-radius:12px;overflow:hidden;background:#cfe7f5}.stadv .sky{position:absolute;inset:0 0 50% 0}
@@ -679,6 +681,78 @@ function stadiumHTML(a){
   return `<section class="sec"><h2>Stadium Details</h2><div class="stad"><div class="stadv" aria-hidden="true"><span class="sky ${/open/i.test(roof)?'open':/retract/i.test(roof)?'retract':'closed'}"></span><span class="field ${grass?'grass':'turf'}"></span></div>
    <div><strong class="stn">${esc(espn||name)}</strong>${espn&&espn!==name?`<span class="muted"> (${esc(name)})</span>`:''}<div class="facts">${facts.map(f=>`<div><span class="muted">${esc(f[0])}</span><b>${esc(f[1])}</b></div>`).join('')}</div>${note?`<p class="muted" style="margin:8px 0 0">${esc(note)}</p>`:''}</div></div></section>`;
 }
+/* ---------- 3D stadium: a stylized model built from each stadium's real traits; drag to spin 360° ----------
+   Seating tiers scale with capacity; roof style, field surface and team colors come from the stadium's details. */
+let THREE_P=null;
+function loadThree(){if(window.THREE)return Promise.resolve();if(THREE_P)return THREE_P;
+  THREE_P=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';sc.onload=res;sc.onerror=()=>{THREE_P=null;rej()};document.head.appendChild(sc)});return THREE_P}
+function rr(T,w,h,r){const s=new T.Shape();s.moveTo(-w+r,-h);s.lineTo(w-r,-h);s.quadraticCurveTo(w,-h,w,-h+r);s.lineTo(w,h-r);s.quadraticCurveTo(w,h,w-r,h);s.lineTo(-w+r,h);s.quadraticCurveTo(-w,h,-w,h-r);s.lineTo(-w,-h+r);s.quadraticCurveTo(-w,-h,-w+r,-h);return s}
+function rrPath(T,w,h,r){const p=new T.Path();p.moveTo(-w+r,-h);p.lineTo(w-r,-h);p.quadraticCurveTo(w,-h,w,-h+r);p.lineTo(w,h-r);p.quadraticCurveTo(w,h,w-r,h);p.lineTo(-w+r,h);p.quadraticCurveTo(-w,h,-w,h-r);p.lineTo(-w,-h+r);p.quadraticCurveTo(-w,-h,-w+r,-h);return p}
+function ring(T,iw,ih,ow,oh,rIn,rOut,height,mat){const sh=rr(T,ow,oh,rOut);sh.holes.push(rrPath(T,iw,ih,rIn));
+  const g=new T.ExtrudeGeometry(sh,{depth:height,bevelEnabled:false,curveSegments:10});g.rotateX(-Math.PI/2);return new T.Mesh(g,mat)}
+function fieldTexture(T,a,grass){
+  const c=document.createElement('canvas');c.width=1200;c.height=533;const x=c.getContext('2d'),col='#'+(COL[a]||'3b4a41');
+  x.fillStyle=grass?'#3f8f3a':'#1f7a4f';x.fillRect(0,0,1200,533);
+  for(let i=0;i<12;i++){x.fillStyle=i%2?'rgba(255,255,255,.05)':'rgba(0,0,0,.05)';x.fillRect(i*100,0,100,533)}
+  x.fillStyle=col;x.fillRect(0,0,100,533);x.fillRect(1100,0,100,533);
+  x.strokeStyle='#fff';x.lineWidth=4;for(let i=1;i<=11;i++){x.beginPath();x.moveTo(i*100,0);x.lineTo(i*100,533);x.stroke()}
+  x.strokeRect(2,2,1196,529);
+  x.fillStyle='#fff';x.font='bold 64px Impact, sans-serif';x.textAlign='center';x.textBaseline='middle';
+  for(const [px,rot] of [[50,-Math.PI/2],[1150,Math.PI/2]]){x.save();x.translate(px,266);x.rotate(rot);x.fillText(a,0,0);x.restore()}
+  x.beginPath();x.arc(600,266,48,0,Math.PI*2);x.fillStyle=col;x.fill();x.fillStyle='#fff';x.font='bold 40px Impact, sans-serif';x.fillText(a,600,268);
+  const t=new T.CanvasTexture(c);t.anisotropy=4;return t;
+}
+async function stadium3D(el,a){
+  try{await loadThree()}catch(e){el.innerHTML='<p class="muted" style="padding:12px">Couldn’t load the 3D viewer right now.</p>';return}
+  if(!document.body.contains(el))return;
+  const T=window.THREE,d=STAD[a],[,cap,,surf,roof]=d,grass=/grass|bluegrass|bermuda/i.test(surf)&&!/artificial|turf/i.test(surf);
+  const W=el.clientWidth,H=el.clientHeight;
+  const ren=new T.WebGLRenderer({antialias:true,alpha:true});ren.setPixelRatio(Math.min(2,devicePixelRatio||1));ren.setSize(W,H);el.appendChild(ren.domElement);
+  const scene=new T.Scene(),cam=new T.PerspectiveCamera(40,W/H,1,2000);
+  scene.add(new T.HemisphereLight(0xffffff,0x445544,0.9));const sun=new T.DirectionalLight(0xffffff,0.8);sun.position.set(120,200,80);scene.add(sun);
+  const g=new T.Group();scene.add(g);
+  const teamCol=new T.Color('#'+(COL[a]||'3b4a41')),dark=teamCol.clone().multiplyScalar(0.6),concrete=new T.MeshLambertMaterial({color:0x9a9f9b});
+  /* ground and field */
+  const ground=new T.Mesh(new T.PlaneGeometry(900,900),new T.MeshLambertMaterial({color:0x5d6b5f}));ground.rotation.x=-Math.PI/2;ground.position.y=-0.5;g.add(ground);
+  const field=new T.Mesh(new T.PlaneGeometry(120,53.3),new T.MeshLambertMaterial({map:fieldTexture(T,a,grass)}));field.rotation.x=-Math.PI/2;field.position.y=0.05;g.add(field);
+  const apron=new T.Mesh(new T.PlaneGeometry(136,72),new T.MeshLambertMaterial({color:grass?0x3a8235:0x1c6e47}));apron.rotation.x=-Math.PI/2;g.add(apron);
+  /* seating: one tier per ~25,000 seats, each a sloped stack of rings with a concourse between tiers */
+  const tiers=cap>78000?3:cap>64000?3:2;let iw=70,ih=38,y=0;
+  const seatMats=[new T.MeshLambertMaterial({color:teamCol}),new T.MeshLambertMaterial({color:dark}),new T.MeshLambertMaterial({color:0x5f676d})];
+  for(let t=0;t<tiers;t++){
+    const steps=t===0?5:4;
+    for(let s=0;s<steps;s++){const ow=iw+4.2,oh=ih+4.2;g.add(Object.assign(ring(T,iw,ih,ow,oh,10+t*4,12+t*4,y+2.6-0,seatMats[Math.min(t,2)]),{}));iw=ow;ih=oh;y+=2.6}
+    const cw=iw+3,ch=ih+3;g.add(ring(T,iw,ih,cw,ch,12+t*4,13+t*4,y+1.2,concrete));iw=cw;ih=ch;y+=3.5;
+  }
+  const outerW=iw+2,outerH=ih+2,top=y+2;
+  g.add(ring(T,iw,ih,outerW,outerH,14,15,top,concrete));
+  /* scoreboards at each end */
+  for(const sx of [-1,1]){const b=new T.Mesh(new T.BoxGeometry(2,10,26),new T.MeshLambertMaterial({color:0x111111}));b.position.set(sx*(outerW-6),top+6,0);g.add(b)}
+  /* roof */
+  const glass=(op,c)=>new T.MeshLambertMaterial({color:c??0xdfe8ee,transparent:true,opacity:op,side:T.DoubleSide});
+  if(/dome/i.test(roof)){const dm=new T.Mesh(new T.SphereGeometry(1,40,20,0,Math.PI*2,0,Math.PI/2),glass(0.97,0xd9dee2));dm.scale.set(outerW*1.02,top*0.5,outerH*1.02);dm.position.y=top-0.5;g.add(dm)}
+  else if(/retract/i.test(roof)){const sh=rr(T,outerW,outerH,15);sh.holes.push(rrPath(T,outerW*0.42,outerH*0.55,6));const rg=new T.ExtrudeGeometry(sh,{depth:1.5,bevelEnabled:false});rg.rotateX(-Math.PI/2);
+    const rf=new T.Mesh(rg,glass(0.95,0xcfd6db));rf.position.y=top+8;g.add(rf);
+    for(const sx of [-1,1]){const pn=new T.Mesh(new T.BoxGeometry(outerW*0.42,1.4,outerH*1.1),glass(0.95,0xb3bcc2));pn.position.set(sx*outerW*0.62,top+10,0);g.add(pn)}
+    for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const tr=new T.Mesh(new T.BoxGeometry(2,8,2),concrete);tr.position.set(sx*(outerW-3),top+4,sz*(outerH-3));g.add(tr)}}
+  else if(/translucent|skylight|fixed/i.test(roof)){const sh=rr(T,outerW+4,outerH+4,18),rg=new T.ExtrudeGeometry(sh,{depth:1,bevelEnabled:false});rg.rotateX(-Math.PI/2);const rf=new T.Mesh(rg,glass(0.45,0xf4f7f9));rf.position.y=top+10;g.add(rf);
+    for(let i=-2;i<=2;i++){const bm=new T.Mesh(new T.BoxGeometry(1,1.4,(outerH+4)*2),concrete);bm.position.set(i*(outerW/2.5),top+10.6,0);g.add(bm)}}
+  else{for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const pole=new T.Mesh(new T.CylinderGeometry(0.8,1,top+22,8),concrete);pole.position.set(sx*(outerW+2),(top+22)/2,sz*(outerH+2));g.add(pole);
+      const lamp=new T.Mesh(new T.BoxGeometry(8,4,1),new T.MeshLambertMaterial({color:0xfff6cc,emissive:0x665a22}));lamp.position.set(sx*(outerW+2),top+23,sz*(outerH+2));lamp.lookAt(0,0,0);g.add(lamp)}}
+  /* camera orbit: drag to spin a full 360°, drag up and down to tilt; spins slowly on its own when left alone */
+  let yaw=0.6,pitch=0.62,dragging=false,lx=0,ly=0,idle=0;const dist=Math.max(outerW,outerH)*2.7;
+  const place=()=>{cam.position.set(Math.sin(yaw)*Math.cos(pitch)*dist,Math.sin(pitch)*dist,Math.cos(yaw)*Math.cos(pitch)*dist);cam.lookAt(0,top*0.3,0)};
+  const cv=ren.domElement;cv.style.touchAction='pan-y';
+  cv.addEventListener('pointerdown',e=>{dragging=true;lx=e.clientX;ly=e.clientY;cv.setPointerCapture(e.pointerId)});
+  cv.addEventListener('pointermove',e=>{if(!dragging)return;yaw-=(e.clientX-lx)*0.01;pitch=Math.min(1.35,Math.max(0.12,pitch+(e.clientY-ly)*0.006));lx=e.clientX;ly=e.clientY;idle=performance.now()});
+  const stop=()=>{dragging=false;idle=performance.now()};cv.addEventListener('pointerup',stop);cv.addEventListener('pointercancel',stop);
+  const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ro=new ResizeObserver(()=>{const w=el.clientWidth,h=el.clientHeight;if(w&&h){ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}});ro.observe(el);
+  const loop=()=>{if(!document.body.contains(cv)){ro.disconnect();ren.dispose();return}
+    if(motion&&!dragging&&performance.now()-idle>2500)yaw+=0.004;place();ren.render(scene,cam);requestAnimationFrame(loop)};
+  loop();
+}
+
 function stadiumPage(a){
   tabs('teams');a=ALIAS[a]||a;const d=STAD[a];
   if(!d){$('view').innerHTML='<p class="empty">Stadium not found.</p>';return}
@@ -688,9 +762,11 @@ function stadiumPage(a){
   const row=g=>{const s2=sc(g),st=status(g);return `<a class="srow" href="#game-${esc(g.id)}"><span class="muted">${esc(wkName(wk(g)))}</span><span>${chip(g.awayTeam)} ${esc(g.awayTeam?.abbreviation)} @ ${esc(g.homeTeam?.abbreviation)}</span><span>${done(g)&&s2?esc(s2.a+'–'+s2.h):g.state.description==='Scheduled'?esc(new Date(g.date).toLocaleDateString([],{month:'short',day:'numeric'})):esc(st.t)}</span></a>`};
   $('view').innerHTML=`<section class="thero" style="background:linear-gradient(135deg,${col},#0b2216)"><div>${chip({abbreviation:a},1)}</div><div><h1>${esc(nm)}</h1>
     <p>Home of ${tenants.map(t=>`<a href="#team-${esc(t)}" style="color:#fff">${esc(t)}</a>`).join(' and ')}</p><p class="hst"><a href="${esc(mapsUrl(a))}" target="_blank" rel="noopener" class="hloc">${esc(d[2])} · Open in Google Maps</a></p></div></section>
+    <section class="sec"><h2>3D Model</h2><div class="s3d" id="s3d"><p class="muted" style="padding:12px">Loading 3D model…</p></div><p class="muted" style="margin:8px 0 0">Drag to spin it a full 360° and tilt it up or down. A stylized model built from this stadium’s roof, size, surface and team colors, not an exact architectural replica.</p></section>
     ${stadiumHTML(a)}
     ${home.length?`<section class="sec"><h2>Games Here This Season</h2>${home.map(row).join('')}</section>`:''}
     <p class="muted">Stadium details from Wikipedia’s list of current NFL stadiums; name and games from ESPN.</p>`;
+  const box=$('s3d');if(box){box.innerHTML='';stadium3D(box,a)}
 }
 let teamPageRepaint=null;
 async function teamPage(a,view){
