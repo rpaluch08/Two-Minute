@@ -806,7 +806,7 @@ async function playerPage(id){
     h+=`<section class="sec"><h2>Game log</h2><div class="scroll"><table><tr><th>Wk</th><th>Opp</th><th>Result</th>${show.map((x,i)=>`<th title="${esc(GL.dn[i]||x)}">${esc(x)}</th>`).join('')}</tr>
     ${GL.ev.sort((x,y)=>(y.wk||0)-(x.wk||0)).map(e=>`<tr><td>${esc(e.wk??'')}</td><td>${esc((e.at||'')+' '+(e.opp||''))}</td><td class="${e.res==='W'?'win':e.res==='L'?'loss':''}">${esc((e.res||'')+' '+(e.sc||''))}</td>${show.map((x,i)=>{const key=colKey(i),r=T5&&key?top5Rank(T5[e.wk],key,parseFloat(String(e.stats?.[i]??'').replace(/,/g,''))):0;
       return r?`<td class="t5" title="${esc(ord(r))} in the NFL in Week ${esc(e.wk)}">${esc(e.stats?.[i])}<sup>${esc(r)}</sup></td>`:`<td>${esc(e.stats?.[i]??'–')}</td>`}).join('')}</tr>`).join('')}</table></div>
-    ${GL.labels.some((x,i)=>colKey(i))?(T5?`<p class="muted t5key" style="margin:6px 0 0"><span class="t5">12<sup>1</sup></span> Gold cells were top 5 in the NFL that week; the small number is the rank.</p>`:`<p class="muted" style="margin:6px 0 0" id="t5msg">Checking weekly NFL ranks…</p>`):''}
+    ${GL.labels.some((x,i)=>colKey(i))?(T5?`<p class="muted t5key" style="margin:6px 0 0"><span class="t5">12<sup>1</sup></span> Gold cells were top 5 in the NFL that week; the small number is the rank.${GL.ev.some(e=>e.wk&&!weekFinal(e.wk))?' This week’s ranks appear after its final game ends.':''}</p>`:`<p class="muted" style="margin:6px 0 0" id="t5msg">Checking weekly NFL ranks…</p>`):''}
     ${GL.labels.length>5?`<p class="muted" style="margin:6px 0 0">Swipe the table sideways for all ${GL.labels.length} stats.</p>`:''}</section>`}
   const career=ST.filter(c=>c.tot.some(v=>v&&v!=='-'));
   if(career.length)h+=`<section class="sec"><h2>Career totals</h2>${career.map(c=>`<h3 class="h3">${esc(c.n)}</h3><div class="tiles">${c.labels.map((lb,i)=>c.tot[i]&&c.tot[i]!=='-'?`<div><b>${esc(c.tot[i])}</b><span>${esc(lb)}</span></div>`:'').join('')}</div>`).join('')}</section>`;
@@ -950,14 +950,17 @@ const GL_DEF={sacks:'defensive.sacks',interceptions:'interceptions.interceptions
 const DEF_POS=new Set(['DE','DT','NT','DL','LB','OLB','ILB','MLB','EDGE','CB','S','FS','SS','DB']);
 async function weekTop5(w){
   const k='w5.'+SEASON+'.'+w,c=store.get(k);if(c)return c;
+  /* ranks only count once the week's final game is over */
+  if(!weekFinal(w))return null;
   const gs=S.games.filter(g=>g._wk===w&&done(g)),vals={};
   for(const g of gs){const j=await ej(`${ESPN}/summary?event=${g.id}`);
     for(const team of j.boxscore?.players||[])for(const cat of team.statistics||[]){const keys=cat.keys||cat.names||[];
       for(const a of cat.athletes||[])keys.forEach((key,i)=>{const nm=cat.name+'.'+String(key).split(/[\/-]/)[0],v=parseFloat(String(a.stats?.[i]??'').split(/[\/-]/)[0].replace(/,/g,''));if(!isNaN(v))(vals[nm]=vals[nm]||[]).push(v)})}}
   const top={};for(const [nm,arr] of Object.entries(vals))top[nm]=arr.sort((x,y)=>y-x).slice(0,5);
-  if(gs.length&&!S.games.some(g=>g._wk===w&&!done(g)))store.set(k,top);
+  store.set(k,top);
   return top;
 }
+function weekFinal(w){const gs=S.games.filter(g=>g._wk===w);return gs.length>0&&gs.every(done)}
 function top5Rank(top,key,v){const t=top?.[key];if(!t||!t.length||isNaN(v)||v<=0)return 0;if(t.length>=5&&v<t[4])return 0;return 1+t.filter(x=>x>v).length}
 
 /* ---------- standings ---------- */
