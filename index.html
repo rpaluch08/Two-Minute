@@ -309,17 +309,23 @@ function leaders(teams){
 
 /* ---------- standings ---------- */
 async function allStandings(){
-  const c=store.get('stand');
+  const c=store.get('stand2');
   if(c&&Date.now()-c.t<30*60e3&&c.key===cfg.key)return c.items;
   let items=[],off=0;
-  while(off<200){const p=list(await api(`/standings?leagueType=NFL&year=${SEASON}&limit=10&offset=${off}`));items=items.concat(p);if(p.length<10)break;off+=10}
-  store.set('stand',{t:Date.now(),key:cfg.key,items});return items;
+  let prev='';
+  while(off<300){const p=list(await api(`/standings?leagueType=NFL&year=${SEASON}&limit=10&offset=${off}`));const sig=JSON.stringify(p[0]||'');if(sig===prev)break;prev=sig;items=items.concat(p);if(p.length<10)break;off+=10}
+  store.set('stand2',{t:Date.now(),key:cfg.key,items});return items;
 }
-/* Highlightly returns one table per conference per week; keep only the newest table for each conference */
+/* Highlightly returns one table per conference per week. Keep the most current one for each conference:
+   the table with the most games played (wins + losses + ties), with the later date or later position breaking ties. */
+function played(x){
+  let n=0;for(const r of x.data||[])for(const st of r.statistics||[]){const k=String(st.displayName||st.name||'');if(/^(wins?|losses?|ties?|w|l|t)$/i.test(k.trim()))n+=parseFloat(st.value)||0}
+  return n;
+}
 function latest(items){
-  const now=Date.now(),when=x=>Date.parse(x.startDate||x.endDate||0)||0,groups=new Map();
-  for(const x of items){const k=x.abbreviation||x.leagueName;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x)}
-  return [...groups.values()].map(arr=>{const past=arr.filter(x=>when(x)<=now);return (past.length?past:arr).reduce((a,b)=>when(b)>when(a)?b:a)})
+  const when=x=>Date.parse(x.endDate||x.startDate||0)||0,groups=new Map();
+  items.forEach((x,i)=>{x._i=i;const k=x.abbreviation||x.leagueName;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x)});
+  return [...groups.values()].map(arr=>arr.reduce((a,b)=>{const d=played(b)-played(a);return d>0||(d===0&&(when(b)>when(a)||(when(b)===when(a)&&b._i>a._i)))?b:a}))
     .sort((a,b)=>String(a.abbreviation||a.leagueName).localeCompare(String(b.abbreviation||b.leagueName)));
 }
 async function standings(){
@@ -340,7 +346,7 @@ async function standings(){
     const w=cols.find(c=>ab(c)==='W'),pct=cols.find(c=>ab(c)==='PCT');
     if(pct||w)rows.sort((a,b)=>parseFloat(b.m.get(pct||w))-parseFloat(a.m.get(pct||w)));
     const legend=cols.filter(c=>ab(c)!==c).map(c=>`<b>${esc(ab(c))}</b> ${esc(c)}`).join(' · ');
-    return `<section class="sec"><h2>${esc(gp.leagueName||gp.abbreviation)}</h2>${gp.endDate||gp.startDate?`<p class="muted" style="margin:-6px 0 8px">Through ${esc(new Date(gp.endDate||gp.startDate).toLocaleDateString([],{month:'short',day:'numeric'}))}</p>`:''}<div class="scroll"><table><tr><th>Team</th>${cols.map(c=>`<th title="${esc(c)}">${esc(ab(c))}</th>`).join('')}</tr>
+    return `<section class="sec"><h2>${esc(gp.leagueName||gp.abbreviation)}</h2>${(()=>{const g=Math.max(0,...(gp.data||[]).map(r=>played({data:[r]})));return g?`<p class="muted" style="margin:-6px 0 8px">Through ${esc(g)} games</p>`:''})()}<div class="scroll"><table><tr><th>Team</th>${cols.map(c=>`<th title="${esc(c)}">${esc(ab(c))}</th>`).join('')}</tr>
     ${rows.map(({r,m})=>`<tr><td>${chip(r.team)} ${esc(r.team?.abbreviation||r.team?.name)}</td>${cols.map(c=>`<td>${esc(m.get(c)??'–')}</td>`).join('')}</tr>`).join('')}</table></div>${legend?`<p class="muted" style="margin:10px 0 0">${legend}</p>`:''}</section>`}).join(''):'<p class="empty">No standings yet.</p>';
   for(const c of document.querySelectorAll('td .chip'))Object.assign(c.style,{width:'26px',height:'26px',fontSize:'10px',display:'inline-grid',verticalAlign:'middle',marginRight:'6px'});
 }
@@ -363,7 +369,7 @@ function route(){
   if(h.startsWith('game-'))game(h.slice(5));else if(h==='standings')standings();else if(h==='settings')settings();else scores();
 }
 window.addEventListener('hashchange',route);
-$('refresh').onclick=()=>{S.stand=null;store.set('stand',null);S.detail={};boot(true)};
+$('refresh').onclick=()=>{S.stand=null;store.set('stand2',null);S.detail={};boot(true)};
 boot();
 }
 </script>
