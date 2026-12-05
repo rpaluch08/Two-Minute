@@ -317,6 +317,8 @@ function status(g){
   return{t:d||''};
 }
 /* the NFL publishes flexed / unset kickoffs as TBD; feeds fill them with a midnight-Eastern placeholder */
+/* the viewer's own time zone label, like EST or PST, for the given date */
+const tzLabel=d=>{try{return new Intl.DateTimeFormat([],{timeZoneName:'short'}).formatToParts(new Date(d)).find(p=>p.type==='timeZoneName')?.value||''}catch(e){return''}};
 function tbdTime(d){try{const p=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(new Date(d));const h=+p.find(x=>x.type==='hour').value,m=+p.find(x=>x.type==='minute').value;return h===0&&m===0}catch(e){return false}}
 function chip(t,big){
   const a=t?.abbreviation||'',c=COL[a]||'3b4a41',dark=['NO','PIT'].includes(a);
@@ -426,7 +428,7 @@ function head(g,d){
   let h=`<div class="gnav"><span></span><a class="wkl" href="#scores" data-week="${esc(wk(g))}">All ${esc(wkName(wk(g)))} Games ›</a></div>
   ${wkGames.length?`<div class="minis scroll nolink" aria-label="Other ${esc(wkName(wk(g)))} games">${wkGames.map(mini).join('')}</div>`:''}
   <section class="hero"><a class="tm" href="#team-${esc(tA?.abbreviation)}">${chip(tA,1)}${esc(tA?.displayName)}${tA?.record?`<small>${esc(tA.record)}</small>`:''}</a>
-   <div><div class="big-sc">${s?esc(s.a+' – '+s.h):'vs'}</div><div class="stx">${st.live?'<span class="dot"></span>':''}${esc(st.t)}${v?'<small>'+esc(v)+'</small>':''}</div></div>
+   <div><div class="big-sc">${s?esc(s.a+' – '+s.h):'vs'}</div><div class="stx">${st.live?'<span class="dot"></span>':''}${esc(st.t)}${g.state?.description==='Scheduled'&&st.t!=='TBD'?' '+esc(tzLabel(g.date)):''}${v?'<small>'+esc(v)+'</small>':''}</div></div>
    <a class="tm" href="#team-${esc(tH?.abbreviation)}">${chip(tH,1)}${esc(tH?.displayName)}${tH?.record?`<small>${esc(tH.record)}</small>`:''}</a></section>`;
   if(live(g)&&g.sit?.dd){const pos=[tA,tH].find(t=>String(t?.id)===String(g.sit.pos));h+=`<section class="sec sit">${pos?chip(pos):''}<span><strong>${esc(g.sit.dd)}</strong>${pos?` · ${esc(pos.abbreviation)} ball`:''}</span>${g.sit.rz?'<span class="tag">Red zone</span>':''}</section>`}
   if(q.length)h+=`<section class="sec scroll"><table><tr><th>Team</th>${q.map(x=>`<th>${x[1]}</th>`).join('')}<th>T</th></tr>
@@ -1332,7 +1334,7 @@ function settings(){
    <label>API key<input id="k" type="password" autocomplete="off" value="${esc(cfg.key)}" placeholder="Paste your key"></label>
    <label>Bought through<select id="v"><option value="direct">Highlightly directly</option><option value="rapid">RapidAPI</option></select></label>
    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn">Save and load</button><button type="button" class="btn ghost" id="clr">Clear key</button></div>
-   <p class="muted">The key is saved only in this browser. Get a free one at highlightly.net. The free plan allows about 100 requests a day; each game page uses 2–4, and finished games are only looked up once. Odds aren’t included in Highlightly’s free plan.</p></form></section>`;
+   <p class="muted">Game times show in your time zone: ${esc(Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g,' '))} (${esc(tzLabel(Date.now()))}). They follow your phone’s setting automatically.</p><p class="muted">The key is saved only in this browser. Get a free one at highlightly.net. The free plan allows about 100 requests a day; each game page uses 2–4, and finished games are only looked up once. Odds aren’t included in Highlightly’s free plan.</p></form></section>`;
   $('v').value=cfg.via;
   $('f').onsubmit=e=>{e.preventDefault();cfg.key=$('k').value.trim();cfg.via=$('v').value;store.set('cfg',cfg);S.detail={};location.hash='#scores';route()};
   $('clr').onclick=()=>{cfg.key='';store.set('cfg',cfg);S.detail={};location.hash='#scores';route()};
