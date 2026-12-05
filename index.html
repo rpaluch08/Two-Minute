@@ -509,11 +509,12 @@ async function espnTeamStats(a){
 }
 /* the team's schedule as ESPN publishes it: real kickoff times, plus TBD and flex flags for unset games */
 async function espnSchedule(a){
-  const k='espn.sch.'+a,c=store.get(k);if(c&&Date.now()-c.t<3*36e5)return c.d;
+  const k='espn.sch2.'+a,c=store.get(k);if(c&&Date.now()-c.t<3*36e5)return c.d;
   const j=await ej(`${ESPN}/teams/${a.toLowerCase()}/schedule?season=${SEASON}&seasontype=2`),d={};
   const find=(o,key)=>{if(!o||typeof o!=='object')return undefined;if(key in o)return o[key];for(const v of Object.values(o)){const r=find(v,key);if(r!==undefined)return r}};
   for(const ev of j.events||[]){const w=ev.week?.number,comp=ev.competitions?.[0];if(!w)continue;
-    d[w]={date:comp?.date||ev.date,valid:(comp?.timeValid??ev.timeValid)!==false,flex:!!find(ev,'isTBDFlex')}}
+    const opp=(comp?.competitors||[]).find(x=>(ALIAS[x.team?.abbreviation]||x.team?.abbreviation)!==a),me=(comp?.competitors||[]).find(x=>x!==opp);
+    d[w]={date:comp?.date||ev.date,valid:(comp?.timeValid??ev.timeValid)!==false,flex:!!find(ev,'isTBDFlex'),opp:ALIAS[opp?.team?.abbreviation]||opp?.team?.abbreviation,home:me?.homeAway==='home'}}
   store.set(k,{t:Date.now(),d});return d;
 }
 async function espnAll(){
@@ -540,15 +541,25 @@ async function teamPage(a){
   const formH=form.length?`<section class="sec"><h2>Last ${form.length} games</h2><div class="form">${form.map(g=>{const x=res(g);return `<a href="#game-${esc(g.id)}" class="fg ${x.r}"><b>${x.r}</b><span>${x.home?'vs':'@'} ${esc(x.opp?.abbreviation)}</span><span>${esc(x.mine)}–${esc(x.their)}</span></a>`}).join('')}</div></section>`:'';
   const split=k=>{if(!c)return'–';const g=c.g.filter(y=>k==='home'?y.home:!y.home);return `${N.fmt(N.R(g))}, ${g.length?(g.reduce((n,y)=>n+y.pf,0)/g.length).toFixed(1):'0.0'} pts/g`};
   const splits=c?`<section class="sec"><h2>Splits</h2><table><tr><td>Home</td><td>${esc(split('home'))}</td></tr><tr><td>Away</td><td>${esc(split('away'))}</td></tr><tr><td>Division</td><td>${esc(N.fmt(N.R(c.dg)))}</td></tr><tr><td>Conference</td><td>${esc(N.fmt(N.R(c.cg)))}</td></tr><tr><td>Points for / against</td><td>${esc(c.pf+' / '+c.pa)}</td></tr></table></section>`:'';
-  const when=g=>{const e=S.esch?.[a]?.[wk(g)],dt=e?.date||g.date,valid=e?e.valid:!tbdTime(g.date);
+  /* week of a game: ESPN's published week (matched by opponent and home/away), else worked out from the date */
+  const ewk=g=>{const E=S.esch?.[a];if(E){const x=res(g),o=ALIAS[x.opp?.abbreviation]||x.opp?.abbreviation;for(const [w,e] of Object.entries(E))if(e.opp===o&&e.home===x.home)return +w}return wk(g)};
+  const when=g=>{const e=S.esch?.[a]?.[ewk(g)],dt=e?.date||g.date,valid=e?e.valid:!tbdTime(g.date);
     if(e?.flex)return'Flex · TBD';if(!valid)return'TBD';
     const d=new Date(dt);return [d.toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'}),d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})]};
-  const srow=g=>{const x=res(g),st=status(g);return `<a class="srow" href="#game-${esc(g.id)}"><span class="muted">${esc(wkName(wk(g)))}</span><span>${x.home?'vs':'@'} ${chip(x.opp)} ${esc(x.opp?.abbreviation)}</span><span class="${x.r}">${done(g)?esc(x.r+' '+x.mine+'–'+x.their):g.state?.description==='Scheduled'?[].concat(when(g)).map((t,i)=>i?`<small>${esc(t)}</small>`:esc(t)).join(''):esc(st.t)}</span></a>`};
+  const srow=g=>{const x=res(g),st=status(g);return `<a class="srow" href="#game-${esc(g.id)}"><span class="muted">${esc(wkName(ewk(g)))}</span><span>${x.home?'vs':'@'} ${chip(x.opp)} ${esc(x.opp?.abbreviation)}</span><span class="${x.r}">${done(g)?esc(x.r+' '+x.mine+'–'+x.their):g.state?.description==='Scheduled'?[].concat(when(g)).map((t,i)=>i?`<small>${esc(t)}</small>`:esc(t)).join(''):esc(st.t)}</span></a>`};
   const schedF=()=>{const played=games.filter(g=>g.state?.description!=='Scheduled').reverse(),toPlay=games.filter(g=>g.state?.description==='Scheduled');
   /* bye weeks: any regular-season week (1-18) with no game for this team */
   const byeRow=w=>`<div class="srow"><span class="muted">${esc(wkName(w))}</span><span class="bye">Bye</span><span></span></div>`;
-  const P=played.map(g=>({w:wk(g),t:Date.parse(g.date),h:srow(g)})),U=toPlay.map(g=>({w:wk(g),t:Date.parse(g.date),h:srow(g)}));
-  if(S.start!=null){const has=new Set(games.map(wk));for(let w=1;w<=18;w++)if(!has.has(w)){const end=S.start+w*7*DAY;(Date.now()>=end?P:U).push({w,t:end-DAY,h:byeRow(w)})}}
+  const P=played.map(g=>({w:ewk(g),t:Date.parse(g.date),h:srow(g)})),U=toPlay.map(g=>({w:ewk(g),t:Date.parse(g.date),h:srow(g)}));
+  const E=S.esch?.[a];
+  if(E){
+    /* ESPN lists every game; a week with no game there is a real bye. Games Highlightly is missing are shown from ESPN. */
+    const have=new Set([...P,...U].map(x=>x.w));
+    for(let w=1;w<=18;w++){const e=E[w],end=S.start!=null?S.start+w*7*DAY:Date.parse(e?.date||0);
+      if(!e){(Date.now()>=end?P:U).push({w,t:end-DAY,h:byeRow(w)});continue}
+      if(!have.has(w)){const v=e.flex?'Flex · TBD':!e.valid?'TBD':new Date(e.date).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});
+        (Date.parse(e.date)<Date.now()-4*36e5?P:U).push({w,t:Date.parse(e.date),h:`<div class="srow"><span class="muted">${esc(wkName(w))}</span><span>${e.home?'vs':'@'} ${chip({abbreviation:e.opp})} ${esc(e.opp)}</span><span>${esc(v)}</span></div>`})}}
+  }else if(S.start!=null&&S.eschFail?.[a]){const has=new Set(games.map(wk));for(let w=1;w<=18;w++)if(!has.has(w)){const end=S.start+w*7*DAY;(Date.now()>=end?P:U).push({w,t:end-DAY,h:byeRow(w)})}}
   P.sort((x,y)=>y.w-x.w||y.t-x.t);U.sort((x,y)=>x.w-y.w||x.t-y.t);
   return (P.length?`<section class="sec"><h2>Games played</h2>${P.map(x=>x.h).join('')}</section>`:'')+(U.length?`<section class="sec"><h2>Games to play</h2>${U.map(x=>x.h).join('')}</section>`:'');};
   const statsHTML=(all)=>TSTATS.map(([sec,rows])=>`<section class="sec"><h2>${sec}</h2>${rows.map(([l,f,fm,hi])=>{
@@ -560,7 +571,7 @@ async function teamPage(a){
   const paint=(all,msg)=>{if(location.hash!=='#team-'+a)return;$('view').innerHTML=head+formH+(msg?`<p class="muted">${esc(msg)}</p>`:'')+statsHTML(all)+splits+schedF()+`<p class="muted">Season stats from ESPN; record, form and splits from game results. Ranks are out of all 32 teams.</p>`};
   paint(null,'Loading season stats…');
   let allStats=null,stMsg='Loading season stats…';
-  if(!S.esch?.[a])espnSchedule(a).then(d=>{S.esch=S.esch||{};S.esch[a]=d;teamPageRepaint&&teamPageRepaint()}).catch(()=>{});
+  if(!S.esch?.[a])espnSchedule(a).then(d=>{S.esch=S.esch||{};S.esch[a]=d;teamPageRepaint&&teamPageRepaint()}).catch(()=>{S.eschFail=S.eschFail||{};S.eschFail[a]=1;teamPageRepaint&&teamPageRepaint()});
   teamPageRepaint=()=>paint(allStats,stMsg);
   try{Object.assign(me,await espnTeamStats(a));stMsg='Ranking against the league…';paint(null,stMsg);allStats=await espnAll();stMsg='';paint(allStats,'')}
   catch(e){stMsg='Couldn’t load season stats from ESPN right now. Record, form and splits below come from game results.';paint(null,stMsg)}
