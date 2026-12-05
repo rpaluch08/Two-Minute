@@ -748,7 +748,7 @@ const S3D={
  HOU:{shape:'rect',h:[34,34,28,28],roof:'retract-long',f:[]},
  IND:{shape:'rect',h:[34,34,28,28],roof:'retract-long',f:['windowNorth','brick']},
  JAX:{shape:'oval',h:[30,30,22,14],roof:'none',f:['bigBoards']},
- KC:{shape:'rect',h:[42,24,32,32],roof:'none',f:['arrowhead']},
+ KC:{shape:'rect',h:[42,30,36,36],roof:'none',f:['arrowhead']},
  LAC:{shape:'rect',h:[30,30,26,26],roof:'sofi',f:['halo','sunken']},
  LAR:{shape:'rect',h:[30,30,26,26],roof:'sofi',f:['halo','sunken']},
  LV:{shape:'rect',h:[34,34,28,28],roof:'black-dome',f:['lanai','blackFacade']},
@@ -837,6 +837,7 @@ function stadiumGroup(T,a){
   const [hW,hE,hN,hS]=P.h;
   const heightAt=(x,z,nx,nz)=>{const wz=Math.pow(Math.abs(nz),3),wx=Math.pow(Math.abs(nx),3),side=nz<0?hW:hE,end=nx>0?hN:hS;let h=(side*wz+end*wx)/(wz+wx||1);
     if(has('openCorners')){const c=Math.min(Math.abs(nx),Math.abs(nz));h*=1-0.55*Math.min(1,c*1.6)}
+    if(has('arrowhead')){const c=Math.min(Math.abs(nx),Math.abs(nz));h*=1-0.24*Math.min(1,c*2.4)}
     if(has('mtbank')){const c=Math.min(Math.abs(nx),Math.abs(nz)),cut=Math.min(1,Math.max(0,(c-0.18)/0.12));h*=1-0.58*cut}
     if(has('wave'))h+=Math.sin(Math.atan2(z,x)*4)*3;
     if(has('crown')&&Math.abs(nz)>0.9)h+=Math.max(0,Math.cos(x/18))*4;
@@ -930,10 +931,13 @@ function stadiumGroup(T,a){
     const CON=M(0xbfc0ba),LT=M(0xe2e2dc),DK=M(0x3f474d),WHT=M(0xf7f7f4);
     /* the long suite building on the lower east sideline: flat roof, dark window band, columns underneath */
     const eP=pts.reduce((m,p)=>p.nz>m.nz?p:m,{nz:-9}),eZ=at(eP,1)[2]-4;
-    const L=ox*1.15,hb=hE+10;const bld=new T.Mesh(new T.BoxGeometry(L,hb*0.55,18),CON);bld.position.set(ox*0.05,hb*0.72,eZ);g.add(bld);
+    const L=ox*0.95,hb=hE+8;const bld=new T.Mesh(new T.BoxGeometry(L,hb*0.55,18),CON);bld.position.set(ox*0.05,hb*0.72,eZ);g.add(bld);
     const win=new T.Mesh(new T.BoxGeometry(L+0.2,3,18.2),DK);win.position.set(ox*0.05,hb*0.62,eZ);g.add(win);
     const rf=new T.Mesh(new T.BoxGeometry(L+2,1,20),LT);rf.position.set(ox*0.05,hb*1.0,eZ);g.add(rf);
     for(let k=0;k<12;k++){const c=new T.Mesh(new T.BoxGeometry(1.6,hb*0.45,1.6),LT);c.position.set(ox*0.05-L/2+4+k*(L-8)/11,hb*0.22,eZ+8);g.add(c)}
+    /* white trim along the top rim where it dips through each corner */
+    let run=[];const flush=()=>{if(run.length>2)g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(run),run.length*2,0.9,6,false),WHT));run=[]};
+    for(let i=0;i<=N;i++){const p=pts[i%N],c=Math.min(Math.abs(p.nx),Math.abs(p.nz));if(c>0.18){const o=outer[i%N];run.push(new T.Vector3(o[0],o[1]+0.6,o[2]))}else flush()}flush();
     /* round spiral ramps at the corners */
     for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const rp=new T.Group(),H=top*0.72;
       for(let k=0;k<5;k++){const band=new T.Mesh(new T.CylinderGeometry(9,9,H/5-0.6,28),k%2?CON:LT);band.position.y=k*H/5+H/10;rp.add(band)}
@@ -1037,7 +1041,7 @@ function stadiumGroup(T,a){
 }
 
 async function stadiumThumb(a){
-  const k='thumb15.'+a,c=store.get(k);if(c)return c;
+  const k='thumb16.'+a,c=store.get(k);if(c)return c;
   await loadThree();const T=window.THREE,W=360,H=250;
   const ren=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});ren.setPixelRatio(1);ren.setSize(W,H);ren.setClearColor(0xcfe6f3);
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(38,W/H,1,3000);
@@ -1085,7 +1089,7 @@ function stadiumPage(a){
   const row=g=>{const s2=sc(g),st=status(g);return `<a class="srow" href="#game-${esc(g.id)}"><span class="muted">${esc(wkName(wk(g)))}</span><span>${chip(g.awayTeam)} ${esc(g.awayTeam?.abbreviation)} @ ${esc(g.homeTeam?.abbreviation)}</span><span>${done(g)&&s2?esc(s2.a+'–'+s2.h):g.state.description==='Scheduled'?esc(new Date(g.date).toLocaleDateString([],{month:'short',day:'numeric'})):esc(st.t)}</span></a>`};
   $('view').innerHTML=`<section class="thero" style="background:linear-gradient(135deg,${col},#0b2216)"><div>${chip({abbreviation:a},1)}</div><div><h1>${esc(nm)}</h1>
     <p>Home of ${tenants.map(t=>`<a href="#team-${esc(t)}" style="color:#fff">${esc(t)}</a>`).join(' and ')}</p><p class="hst"><a href="${esc(mapsUrl(a))}" target="_blank" rel="noopener" class="hloc">${esc(d[2])} · Open in Google Maps</a></p></div></section>
-    <section class="sec"><h2>3D Model</h2><a class="thumbwide" href="#model-${esc(a)}"><img id="thumbw" alt="${esc(nm)} model" ${store.get('thumb15.'+a)?`src="${store.get('thumb15.'+a)}"`:''}><span>Spin it in 3D ›</span></a></section>
+    <section class="sec"><h2>3D Model</h2><a class="thumbwide" href="#model-${esc(a)}"><img id="thumbw" alt="${esc(nm)} model" ${store.get('thumb16.'+a)?`src="${store.get('thumb16.'+a)}"`:''}><span>Spin it in 3D ›</span></a></section>
     ${stadiumHTML(a)}
     ${home.length?`<section class="sec"><h2>Games Here This Season</h2>${home.map(row).join('')}</section>`:''}
     <p class="muted">Stadium details from Wikipedia’s list of current NFL stadiums; name and games from ESPN.</p>`;
@@ -1109,7 +1113,7 @@ async function teamPage(a,view){
   <section class="thero" style="background:linear-gradient(135deg,${col},#0b2216)"><div>${chip(team,1)}</div><div><h1>${esc(team.displayName||a)}</h1>
    <p>${esc(rec)} · ${esc(place)}${seedRow?.seed?` · No. ${seedRow.seed} seed in the ${conf}`:''}</p>
    ${STAD[a]?`<p class="hst"><a href="#stadium-${esc(a)}">${esc(stadiumName(a))} ›</a><br><a href="${esc(mapsUrl(a))}" target="_blank" rel="noopener" class="hloc">${esc(STAD[a][2])} · Map</a></p>`:''}</div>
-   ${STAD[a]?`<a class="thumb" href="#model-${esc(a)}" aria-label="${esc(stadiumName(a))} in 3D"><img id="thumb-${esc(a)}" alt="" ${store.get('thumb15.'+a)?`src="${store.get('thumb15.'+a)}"`:''}><span>3D ›</span></a>`:''}</section>`;
+   ${STAD[a]?`<a class="thumb" href="#model-${esc(a)}" aria-label="${esc(stadiumName(a))} in 3D"><img id="thumb-${esc(a)}" alt="" ${store.get('thumb16.'+a)?`src="${store.get('thumb16.'+a)}"`:''}><span>3D ›</span></a>`:''}</section>`;
   const formH=form.length?`<section class="sec"><h2>Last ${form.length} games</h2><div class="form">${form.map(g=>{const x=res(g);return `<a href="#game-${esc(g.id)}" class="fg ${x.r}"><b>${x.r}</b><span>${x.home?'vs':'@'} ${esc(x.opp?.abbreviation)}</span><span>${esc(x.mine)}–${esc(x.their)}</span></a>`}).join('')}</div></section>`:'';
   /* next 5: upcoming games in kickoff order, with the official date or Flex/TBD */
   const next5=games.filter(g=>g.state?.description==='Scheduled').slice(0,5);
@@ -1156,7 +1160,7 @@ async function teamPage(a,view){
   if(!S.roster?.[a])rosterData(a).then(R=>{S.roster=S.roster||{};S.roster[a]=R;teamPageRepaint&&teamPageRepaint()}).catch(()=>{S.rosterFail=S.rosterFail||{};S.rosterFail[a]=1;teamPageRepaint&&teamPageRepaint()});
   if(!S.esch?.[a])espnSchedule(a).then(d=>{S.esch=S.esch||{};S.esch[a]=d;teamPageRepaint&&teamPageRepaint()}).catch(()=>{S.eschFail=S.eschFail||{};S.eschFail[a]=1;teamPageRepaint&&teamPageRepaint()});
   teamPageRepaint=()=>paint(allStats,stMsg);
-  if(STAD[a]&&!store.get('thumb15.'+a))stadiumThumb(a).then(()=>teamPageRepaint&&location.hash===myHash&&teamPageRepaint()).catch(()=>{});
+  if(STAD[a]&&!store.get('thumb16.'+a))stadiumThumb(a).then(()=>teamPageRepaint&&location.hash===myHash&&teamPageRepaint()).catch(()=>{});
   try{Object.assign(me,await espnTeamStats(a));stMsg='Ranking against the league…';paint(null,stMsg);allStats=await espnAll();stMsg='';paint(allStats,'')}
   catch(e){stMsg='Couldn’t load season stats from ESPN right now. Record, form and splits below come from game results.';paint(null,stMsg)}
 }
