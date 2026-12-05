@@ -34,7 +34,7 @@ a{color:inherit}
 main{max-width:1100px;margin:auto;padding:14px max(4vw,14px) 60px}
 </style>
 <header class="top">
-  <div class="bar"><div class="brand">Two Minute<small>NFL</small></div><a class="icon gear" id="t-search" href="#search" aria-label="Search"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></a><button class="icon gear" id="refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button><a class="icon gear" id="t-settings" href="#settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a></div>
+  <div class="bar"><a class="icon gear hback" id="hback" href="#scores" data-back aria-label="Back" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><div class="brand">Two Minute<small>NFL</small></div><a class="icon gear" id="t-search" href="#search" aria-label="Search"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></a><button class="icon gear" id="refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button><a class="icon gear" id="t-settings" href="#settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a></div>
   <nav class="tabs"><a href="#scores" id="t-scores">Scores</a><a href="#standings" id="t-standings">Standings</a><a href="#teams" id="t-teams">Teams</a><a href="#players" id="t-players">Players</a></nav>
 </header>
 <div class="note" id="note"></div>
@@ -105,7 +105,7 @@ details ol{margin:6px 0 4px;padding-left:22px;font-size:14px;color:var(--mut)}
 .minis{display:flex;gap:8px;padding:2px 0 10px;scroll-snap-type:x proximity}
 .mini{flex:none;scroll-snap-align:start;display:grid;gap:2px;min-width:92px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);text-decoration:none;font-size:13px;font-weight:600}
 .mini span{display:flex;justify-content:space-between;gap:8px}.mini b{font:800 15px var(--num)}.mini small{font-size:11px;color:var(--mut);font-weight:400}.mini small.live{color:var(--hot)}
-.gear{display:grid;place-items:center;width:44px;min-height:40px;padding:0;margin-left:8px}.brand{white-space:nowrap;font-size:clamp(24px,7.4vw,30px)}.bar .gear{margin-left:6px}@media(max-width:420px){.brand small{display:none}}.gear.on{background:#fff;color:var(--turf)}
+.bar{gap:0}.hback{margin:0 8px 0 0!important}.brand{margin-right:8px}.bar:has(#hback:not([hidden])) .brand{font-size:clamp(19px,5.4vw,30px)}.bar .gear{flex:none}.brand{overflow:hidden;text-overflow:ellipsis;min-width:0}.hback[hidden]{display:none}.gear{display:grid;place-items:center;width:44px;min-height:40px;padding:0;margin-left:8px}.brand{white-space:nowrap;font-size:clamp(24px,7.4vw,30px)}.bar .gear{margin-left:6px}@media(max-width:420px){.brand small{display:none}}.gear.on{background:#fff;color:var(--turf)}
 .trow{grid-template-columns:auto auto minmax(0,1fr) auto}.srow2{grid-template-columns:auto minmax(0,1fr) auto}
 .ph2{font:800 22px/1.1 var(--num);margin:18px 0 8px}
 .srch input{width:100%;min-height:46px;font-size:16px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
@@ -388,7 +388,7 @@ function head(g,d){
   /* back to wherever you came from, plus the rest of this game's week in a strip you can swipe */
   const wkGames=S.games.filter(x=>wk(x)===wk(g)&&x.id!==g.id).sort((x,y)=>new Date(x.date)-new Date(y.date));
   const mini=x=>{const s2=sc(x),st2=status(x);return `<a class="mini" href="#game-${esc(x.id)}"><span>${esc(x.awayTeam?.abbreviation)}<b>${s2&&x.state.description!=='Scheduled'?esc(s2.a):''}</b></span><span>${esc(x.homeTeam?.abbreviation)}<b>${s2&&x.state.description!=='Scheduled'?esc(s2.h):''}</b></span><small class="${st2.live?'live':''}">${esc(st2.t)}</small></a>`};
-  let h=`<div class="gnav"><a class="back" href="#scores" data-back>‹ Back</a><a class="wkl" href="#scores" data-week="${esc(wk(g))}">All ${esc(wkName(wk(g)))} Games ›</a></div>
+  let h=`<div class="gnav"><span></span><a class="wkl" href="#scores" data-week="${esc(wk(g))}">All ${esc(wkName(wk(g)))} Games ›</a></div>
   ${wkGames.length?`<div class="minis scroll nolink" aria-label="Other ${esc(wkName(wk(g)))} games">${wkGames.map(mini).join('')}</div>`:''}
   <section class="hero"><a class="tm" href="#team-${esc(tA?.abbreviation)}">${chip(tA,1)}${esc(tA?.displayName)}${tA?.record?`<small>${esc(tA.record)}</small>`:''}</a>
    <div><div class="big-sc">${s?esc(s.a+' – '+s.h):'vs'}</div><div class="stx">${st.live?'<span class="dot"></span>':''}${esc(st.t)}${v?'<small>'+esc(v)+'</small>':''}</div></div>
@@ -651,7 +651,7 @@ async function teamPage(a,view){
   const games=S.games.filter(g=>[g.homeTeam?.abbreviation,g.awayTeam?.abbreviation].map(x=>ALIAS[x]||x).includes(a)).sort((x,y)=>new Date(x.date)-new Date(y.date));
   const form=games.filter(done).slice(-5).reverse();
   const res=g=>{const s=sc(g),home=(ALIAS[g.homeTeam?.abbreviation]||g.homeTeam?.abbreviation)===a,mine=home?s?.h:s?.a,their=home?s?.a:s?.h;return{home,opp:home?g.awayTeam:g.homeTeam,mine,their,r:s?mine>their?'W':mine<their?'L':'T':''}};
-  const head=`<a class="back" href="#scores" data-back>‹ Back</a>
+  const head=`
   <section class="thero" style="background:linear-gradient(135deg,${col},#0b2216)"><div>${chip(team,1)}</div><div><h1>${esc(team.displayName||a)}</h1>
    <p>${esc(rec)} · ${esc(place)}${seedRow?.seed?` · No. ${seedRow.seed} seed in the ${conf}`:''}</p></div></section>`;
   const formH=form.length?`<section class="sec"><h2>Last ${form.length} games</h2><div class="form">${form.map(g=>{const x=res(g);return `<a href="#game-${esc(g.id)}" class="fg ${x.r}"><b>${x.r}</b><span>${x.home?'vs':'@'} ${esc(x.opp?.abbreviation)}</span><span>${esc(x.mine)}–${esc(x.their)}</span></a>`}).join('')}</div></section>`:'';
@@ -756,7 +756,7 @@ function rosterHTML(a,R){
 async function playerPage(id){
   tabs('players');
   if(S.mode!=='live'){$('view').innerHTML='<p class="empty">Player stats load from ESPN at the app’s own link.</p>';return}
-  $('view').innerHTML='<a class="back" href="#scores" data-back>‹ Back</a><p class="empty">Loading player…</p>';
+  $('view').innerHTML='<p class="empty">Loading player…</p>';
   const [b,s,l]=await Promise.allSettled([cached('pb.'+id,12*36e5,()=>ej(`${ESPNW}/athletes/${id}`).then(j=>{const p=j.athlete||j;return{nm:p.displayName||p.fullName,pos:p.position?.displayName||p.position?.name,pa:p.position?.abbreviation,j:p.jersey,t:ALIAS[p.team?.abbreviation]||p.team?.abbreviation,tn:p.team?.displayName,age:p.age,ht:p.displayHeight,wt:p.displayWeight,exp:p.displayExperience||(p.experience?.years!=null?p.experience.years+' yrs':''),col:p.college?.name,st:p.status?.name,inj:(p.injuries||[]).map(i=>[i.status,i.details?.type||i.type?.description||''].filter(Boolean).join(' · '))[0]||''}})),
     cached('ps.'+id,36e5,()=>ej(`${ESPNW}/athletes/${id}/stats`).then(j=>(j.categories||[]).map(c=>{const cur=(c.statistics||[]).find(x=>x.season?.year===SEASON)||(c.statistics||[]).slice(-1)[0];return{n:c.displayName||c.name,labels:c.labels||[],dn:c.displayNames||[],cur:cur?.stats||[],yr:cur?.season?.year,tot:c.totals||[]}}))),
     cached('pl.'+id,36e5,()=>ej(`${ESPNW}/athletes/${id}/gamelog?season=${SEASON}`).then(j=>{const st=(j.seasonTypes||[]).find(x=>/regular/i.test(x.displayName||''))||j.seasonTypes?.[0];const evs=[];
@@ -764,10 +764,10 @@ async function playerPage(id){
       return{labels:j.labels||[],dn:j.displayNames||[],ev:evs.map(e=>{const m=j.events?.[e.id]||{};return{id:e.id,wk:m.week,at:m.atVs,opp:ALIAS[m.opponent?.abbreviation]||m.opponent?.abbreviation,res:m.gameResult,sc:m.score,stats:e.stats}})}}))]);
   if(location.hash!=='#player-'+id)return;
   const B=b.status==='fulfilled'?b.value:null,ST=s.status==='fulfilled'?s.value:[],GL=l.status==='fulfilled'?l.value:null;
-  if(!B){$('view').innerHTML='<a class="back" href="#scores" data-back>‹ Back</a><p class="empty">Couldn’t load this player from ESPN right now.</p>';return}
+  if(!B){$('view').innerHTML='<p class="empty">Couldn’t load this player from ESPN right now.</p>';return}
   const col='#'+(COL[B.t]||'3b4a41');
   const facts=[['Position',B.pos],['Age',B.age],['Height',B.ht],['Weight',B.wt],['Experience',B.exp],['College',B.col],['Status',B.inj||B.st]].filter(f=>f[1]!=null&&f[1]!=='');
-  let h=`<a class="back" href="#scores" data-back>‹ Back</a>
+  let h=`
   <section class="thero" style="background:linear-gradient(135deg,${col},#0b2216)"><div>${pChip(B.j,B.t).replace('class="chip pj"','class="chip pj big"')}</div><div><h1>${esc(B.nm)}</h1><p>${esc(B.pa||'')}${B.t?` · <a href="#team-${esc(B.t)}" style="color:#fff">${esc(B.tn||B.t)}</a>`:''}</p></div></section>
   <section class="sec"><div class="facts">${facts.map(f=>`<div><span class="muted">${esc(f[0])}</span><b>${esc(f[1])}</b></div>`).join('')}</div></section>`;
   const now=ST.filter(c=>c.yr===SEASON&&c.cur.length);
@@ -1007,6 +1007,8 @@ function settings(){
 
 function route(){
   const h=location.hash.slice(1);
+  const main=['','scores','standings','playoffs','teams','players','settings','search'].includes(h);
+  $('hback').hidden=main;
   /* Standings and Playoffs share the Standings tab, with a switch at the top */
   $('sub').innerHTML=h==='standings'||h==='playoffs'?`<div class="seg2"><a href="#standings" class="${h==='standings'?'on':''}">Standings</a><a href="#playoffs" class="${h==='playoffs'?'on':''}">Playoffs</a></div>`:'';
   if(h.startsWith('game-'))game(h.slice(5));else if(h.startsWith('team-')){const [ta,tv]=h.slice(5).split('-');teamPage(ta,tv)}else if(h.startsWith('player-'))playerPage(h.slice(7));else if(h==='players')players();else if(h==='teams')teamsTab();else if(h==='search')searchPage();else if(h==='playoffs')playoffs();else if(h==='standings')standings();else if(h==='settings')settings();else scores();
