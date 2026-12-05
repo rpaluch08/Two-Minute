@@ -100,6 +100,11 @@ details ol{margin:6px 0 4px;padding-left:22px;font-size:14px;color:var(--mut)}
 .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
 .muted{color:var(--mut);font-size:14px}
 .scroll{overflow-x:auto}
+.ball{display:inline-block;width:9px;height:6px;border-radius:50%;background:#8a4b1f;margin-left:6px;vertical-align:middle}
+.dd{font-size:12px;color:var(--hot);font-weight:600;margin-top:2px}
+.sit{display:flex;align-items:center;gap:10px}.sit .tag{margin-left:auto}
+.hero .tm small{display:block;font-size:12px;opacity:.8;font-weight:400}
+.sp{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.sp b{font:800 16px var(--num)}
 .hero a.tm{text-decoration:none;color:#fff}.tl{text-decoration:none;display:inline-flex;align-items:center;gap:4px}
 .thero{display:flex;align-items:center;gap:16px;color:#fff;border-radius:18px;padding:20px 16px}
 .thero h1{font:800 clamp(28px,7vw,40px)/1.05 var(--num);margin:0}.thero p{margin:4px 0 0;opacity:.9;font-size:14px}
@@ -130,6 +135,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const $=id=>document.getElementById(id);
 const store={get(k){try{return JSON.parse(localStorage.getItem('snap.'+k))}catch(e){return null}},set(k,v){try{localStorage.setItem('snap.'+k,JSON.stringify(v))}catch(e){}}};
 const cfg=Object.assign({key:'',via:'direct'},store.get('cfg')||{});
+const ESPN='https://site.api.espn.com/apis/site/v2/sports/football/nfl',ESPN_ABB={};
+async function ej(u){const r=await fetch(u);if(!r.ok)throw new Error('ESPN '+r.status);return r.json()}
 const HOSTS={direct:'https://american-football.highlightly.net',rapid:'https://nfl-ncaa-highlights-api.p.rapidapi.com'};
 const S={mode:'demo',games:[],week:null,err:'',timer:null,stand:null,detail:{}};
 
@@ -156,39 +163,65 @@ detail:{2:{match:{venue:{name:'Mercedes-Benz Stadium',city:'Atlanta',state:'GA'}
 stand:[{leagueName:'American Football Conference',abbreviation:'AFC',data:[['BUF',10,1,0,108,'W7'],['KC',9,3,0,112,'W1'],['JAX',8,3,0,137,'W1'],['CIN',8,3,0,93,'W1'],['DEN',8,3,0,4,'L1'],['PIT',7,4,0,35,'W1'],['NE',6,5,0,4,'W1'],['CLE',6,5,0,-35,'L1']].map(r=>({team:T(r[0],r[0]),statistics:[{displayName:'Wins',value:r[1]},{displayName:'Losses',value:r[2]},{displayName:'Ties',value:r[3]},{displayName:'Point Differential',value:r[4]},{displayName:'Streak',value:r[5]}]}))},
  {leagueName:'National Football Conference',abbreviation:'NFC',data:[['SF',10,1,0,113,'W4'],['CHI',9,2,0,69,'W6'],['DET',8,3,0,64,'L1'],['MIN',8,3,0,39,'W1'],['NYG',7,3,1,16,'W2'],['LAR',7,5,0,67,'L1'],['CAR',6,5,0,3,'W3']].map(r=>({team:T(r[0],r[0]),statistics:[{displayName:'Wins',value:r[1]},{displayName:'Losses',value:r[2]},{displayName:'Ties',value:r[3]},{displayName:'Point Differential',value:r[4]},{displayName:'Streak',value:r[5]}]}))}]};
 
-/* ---------- API ---------- */
+/* ---------- data sources ----------
+   ESPN: scores, live situation, game details, schedule, standings, team stats (no key, no daily limit).
+   Highlightly: win probability, video highlights and odds (needs your key; free plan allows about 100 requests a day). */
 async function api(path){
   const h={'x-rapidapi-key':cfg.key};if(cfg.via==='rapid')h['x-rapidapi-host']='nfl-ncaa-highlights-api.p.rapidapi.com';
   const r=await fetch(HOSTS[cfg.via]+path,{headers:h});
-  if(r.status===401||r.status===403)throw new Error('Highlightly rejected the key. Check it in Settings.');
-  if(r.status===429)throw new Error('Daily request limit reached on your Highlightly plan.');
+  if(r.status===401||r.status===403)throw Object.assign(new Error('Highlightly rejected the request (key or plan).'),{code:r.status});
+  if(r.status===429)throw Object.assign(new Error('Daily request limit reached on your Highlightly plan.'),{code:429});
   if(!r.ok)throw new Error('Highlightly answered with error '+r.status+'.');
   return r.json();
 }
 const list=j=>Array.isArray(j)?j:(j&&Array.isArray(j.data)?j.data:[]);
-async function loadSeason(force){
-  const c=store.get('season');
-  if(!force&&c&&Date.now()-c.t<10*60e3&&c.key===cfg.key)return c.games;
-  let all=[],off=0;
-  while(off<400){const p=list(await api(`/matches?league=NFL&season=${SEASON}&limit=100&offset=${off}`));all=all.concat(p);if(p.length<100)break;off+=100}
-  store.set('season',{t:Date.now(),key:cfg.key,games:all});return all;
+const findKey=(o,key)=>{if(!o||typeof o!=='object')return undefined;if(key in o)return o[key];for(const v of Object.values(o)){const r=findKey(v,key);if(r!==undefined)return r}};
+/* turn an ESPN scoreboard event into the app's game shape */
+function fromESPN(ev){
+  const c=ev.competitions?.[0]||{},st=ev.status||c.status||{},ty=st.type||{},nm=ty.name||'';
+  const side=h=>(c.competitors||[]).find(x=>x.homeAway===h)||{},H=side('home'),A=side('away');
+  const team=x=>{const t=x.team||{},a=ALIAS[t.abbreviation]||t.abbreviation;return{id:t.id,abbreviation:a,displayName:t.displayName,name:t.shortDisplayName||t.name,logo:t.logo,record:x.records?.[0]?.summary}};
+  const desc=/POSTPONED/.test(nm)?'Postponed':/CANCEL/.test(nm)?'Cancelled':ty.state==='pre'?'Scheduled':ty.state==='in'?(/HALFTIME/.test(nm)?'Half time':/END_PERIOD/.test(nm)?'End period':'In progress'):'Finished';
+  const score={current:ty.state==='pre'?'':`${H.score??0} - ${A.score??0}`};
+  ['firstPeriod','secondPeriod','thirdPeriod','fourthPeriod','firstOvertimePeriod'].forEach((k,i)=>{const h=H.linescores?.[i]?.value,a=A.linescores?.[i]?.value;if(h!=null||a!=null)score[k]=`${h??0} - ${a??0}`});
+  const type=ev.season?.type,n=ev.week?.number,w=type===2?n:type===3?(n<=3?18+n:n===5?22:null):null;
+  const s=c.situation;
+  return{id:ev.id,date:ev.date,_wk:w,league:'NFL',season:SEASON,homeTeam:team(H),awayTeam:team(A),
+    venue:c.venue?{name:c.venue.fullName,city:c.venue.address?.city,state:c.venue.address?.state}:null,
+    state:{description:desc,period:st.period,clockText:st.displayClock,score,report:ty.shortDetail},
+    tbd:c.timeValid===false,flex:!!findKey(ev,'isTBDFlex'),
+    sit:s?{dd:s.downDistanceText||s.shortDownDistanceText||'',pos:s.possession,rz:!!s.isRedZone}:null};
 }
-async function refreshToday(){
-  const tz=Intl.DateTimeFormat().resolvedOptions().timeZone,d=new Date();
-  const day=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-  const fresh=list(await api(`/matches?league=NFL&date=${day}&timezone=${encodeURIComponent(tz)}`));
-  const byId=new Map(fresh.map(g=>[g.id,g]));S.games=S.games.map(g=>byId.get(g.id)||g);
+async function espnWeek(type,w){
+  const j=await ej(`${ESPN}/scoreboard?seasontype=${type}&week=${w}&dates=${SEASON}`);
+  return (j.events||[]).map(fromESPN).filter(g=>g._wk!=null&&DIVS[g.homeTeam.abbreviation]&&DIVS[g.awayTeam.abbreviation]);
+}
+const WEEKS=[...Array.from({length:18},(_,i)=>[2,i+1]),[3,1],[3,2],[3,3],[3,5]];
+async function loadSeason(force){
+  const c=store.get('season3');
+  if(!force&&c&&Date.now()-c.t<10*60e3)return c.games;
+  const out=[];let i=0;
+  const work=async()=>{while(i<WEEKS.length){const [t,w]=WEEKS[i++];out.push(...await espnWeek(t,w))}};
+  await Promise.all(Array.from({length:6},work));
+  store.set('season3',{t:Date.now(),games:out});return out;
+}
+/* while games are live, refresh just the weeks that have them */
+async function refreshLive(){
+  const wks=[...new Set(S.games.filter(g=>live(g)||(g.state.description==='Scheduled'&&Math.abs(Date.parse(g.date)-Date.now())<36e5)).map(g=>g._wk))];
+  for(const w of wks){const sp=WEEKS.find(([t,n])=>(t===2?n:n<=3?18+n:22)===w);if(!sp)continue;
+    const fresh=await espnWeek(sp[0],sp[1]),byId=new Map(fresh.map(g=>[g.id,g]));S.games=S.games.map(g=>byId.get(g.id)||g)}
+  store.set('season3',{t:Date.now(),games:S.games});
 }
 async function boot(force){
   clearInterval(S.timer);S.err='';
-  if(!cfg.key){S.mode='demo';S.games=DEMO.games}
-  else{try{S.games=await loadSeason(force);S.mode='live'}catch(e){S.mode='demo';S.games=DEMO.games;S.err=e.message==='Failed to fetch'||e.name==='TypeError'?'Couldn’t reach Highlightly from this page. Previews inside Claude block outside data, so open the app file in a normal browser or host it.':e.message}}
+  try{S.games=await loadSeason(force);S.mode='live'}
+  catch(e){S.mode='demo';S.games=DEMO.games;S.err='Couldn’t reach ESPN for scores. Previews inside Claude block outside data; open the app at its own link.'}
   S.start=S.mode==='live'?calcStart():null;S.week=null;
-  if(S.mode==='live'&&S.games.some(live))S.timer=setInterval(async()=>{try{await refreshToday();route()}catch(e){}},60e3);
+  if(S.mode==='live')S.timer=setInterval(async()=>{if(!S.games.some(g=>live(g)||(g.state.description==='Scheduled'&&Math.abs(Date.parse(g.date)-Date.now())<36e5)))return;try{await refreshLive();if(!location.hash.startsWith('#team-'))route()}catch(e){}},30e3);
   note();route();
 }
 function note(){
-  const t=S.err?S.err+' Showing sample data.':S.mode==='demo'?'Sample data. Add your Highlightly key in Settings for live NFL scores.':'';
+  const t=S.err?S.err+' Showing sample data.':S.mode==='demo'?'Sample data.':'';
   $('note').innerHTML=t?`<p>${esc(t)}</p>`:'';
 }
 
@@ -204,6 +237,7 @@ function calcStart(){
   return Date.UTC(y,8,labor+1);
 }
 const wk=g=>{
+  if(g._wk!=null)return g._wk;
   if(S.start==null){const m=String(g.round||'').match(/(\d+)\s*$/);return m?+m[1]:0}
   if(/pre/i.test(g.round||''))return 0;
   const n=Math.floor((shift(g.date)-S.start)/(7*DAY))+1;return n<1?0:n;
@@ -212,11 +246,12 @@ const wkName=n=>n===0?'Preseason':n<=18?'Week '+n:({19:'Wild Card',20:'Divisiona
 const qn=p=>p>4?'OT':'Q'+p;
 function status(g){
   const s=g.state||{},d=s.description;
-  if(d==='In progress')return{live:1,t:`${qn(s.period)}${s.clock!=null&&s.period<=4?' '+Math.max(0,15-s.clock)+"'":''}`};
+  if(d==='In progress')return{live:1,t:s.clockText!=null?`${qn(s.period)} ${s.clockText}`:`${qn(s.period)}${s.clock!=null&&s.period<=4?' '+Math.max(0,15-s.clock)+"'":''}`};
   if(d==='Half time')return{live:1,t:'Half'};
   if(d==='End period')return{live:1,t:'End '+qn(s.period)};
-  if(d==='Finished')return{t:s.report||'Final'};
-  if(d==='Scheduled')return{t:tbdTime(g.date)?'TBD':new Date(g.date).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
+  if(d==='Finished')return{t:/^final/i.test(s.report||'')?s.report:'Final'};
+  if(d==='Postponed'||d==='Cancelled')return{t:d};
+  if(d==='Scheduled')return{t:(g.tbd??tbdTime(g.date))?'TBD':new Date(g.date).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
   return{t:d||''};
 }
 /* the NFL publishes flexed / unset kickoffs as TBD; feeds fill them with a midnight-Eastern placeholder */
@@ -253,60 +288,101 @@ function scores(){
 }
 function card(g){
   const s=sc(g),st=status(g),fin=done(g)&&s;
-  const r=(t,v,lose)=>`<div class="row${lose?' lose':''}">${chip(t)}<b>${esc(t?.displayName||t?.name)}</b><span class="sc">${s?esc(v):''}</span></div>`;
-  return `<a class="card" href="#game-${esc(g.id)}"><div>${r(g.awayTeam,s?.a,fin&&s.a<s.h)}${r(g.homeTeam,s?.h,fin&&s.h<s.a)}</div>
+  const has=t=>live(g)&&g.sit&&String(g.sit.pos)===String(t?.id);
+  const r=(t,v,lose)=>`<div class="row${lose?' lose':''}">${chip(t)}<b>${esc(t?.displayName||t?.name)}${has(t)?'<i class="ball" title="Has the ball"></i>':''}</b><span class="sc">${s?esc(v):''}</span></div>`;
+  return `<a class="card" href="#game-${esc(g.id)}"><div>${r(g.awayTeam,s?.a,fin&&s.a<s.h)}${r(g.homeTeam,s?.h,fin&&s.h<s.a)}${live(g)&&g.sit?.dd?`<div class="dd">${esc(g.sit.dd)}${g.sit.rz?' · Red zone':''}</div>`:''}</div>
    <div class="st${st.live?' live':''}">${st.live?'<span class="dot"></span>':''}${esc(st.t)}</div></a>`;
 }
 
-/* ---------- game detail ---------- */
+/* ---------- game detail: ESPN for the game itself; Highlightly for win probability, highlights and odds ---------- */
+async function espnGame(id){
+  const j=await ej(`${ESPN}/summary?event=${id}`);
+  const ab=t=>ALIAS[t?.abbreviation]||t?.abbreviation;
+  const bt=j.boxscore?.teams||[],byT=new Map(bt.map(t=>[ab(t.team),t]));
+  return{
+    stats:(x=>x?x:null)(bt.length===2?(()=>{const [t1,t2]=bt;const m2=new Map((t2.statistics||[]).map(s=>[s.name,s]));return{t1:ab(t1.team),t2:ab(t2.team),rows:(t1.statistics||[]).map(s=>({label:s.label||s.name,v1:s.displayValue,v2:m2.get(s.name)?.displayValue}))}})():null),
+    leaders:(j.leaders||[]).map(t=>({team:ab(t.team),rows:(t.leaders||[]).slice(0,3).map(l=>[l.displayName,l.leaders?.[0]?.athlete?.displayName,l.leaders?.[0]?.displayValue]).filter(r=>r[1])})).filter(t=>t.rows.length),
+    scoring:(j.scoringPlays||[]).map(p=>({team:ab(p.team),type:p.type?.text||p.scoringType?.displayName,text:p.text,q:p.period?.number,clock:p.clock?.displayValue,as:p.awayScore,hs:p.homeScore})),
+    drives:[...(j.drives?.previous||[]),...(j.drives?.current?[j.drives.current]:[])].map(d=>({team:ab(d.team),result:d.displayResult||d.result,desc:d.description,score:!!d.isScore,plays:(d.plays||[]).map(p=>p.text).filter(Boolean)})),
+    weather:j.gameInfo?.weather?.displayValue||'',attendance:j.gameInfo?.attendance||0
+  };
+}
+/* Highlightly: find the same game, then its predictions, highlights and odds. Results for finished games are kept. */
+async function hlGame(g){
+  if(!cfg.key)return null;
+  const ck='hl.g.'+g.id,c=store.get(ck);if(c&&(done(g)||Date.now()-c.t<5*60e3))return c.d;
+  const tz='America/New_York',day=new Date(g.date).toLocaleDateString('en-CA',{timeZone:tz});
+  let mid=store.get('hl.id.'+g.id);
+  if(!mid){const m=list(await api(`/matches?league=NFL&date=${day}&timezone=${encodeURIComponent(tz)}&homeTeamAbbreviation=${encodeURIComponent(g.homeTeam.abbreviation)}`));
+    const hit=m.find(x=>[x.awayTeam?.abbreviation].map(a=>ALIAS[a]||a).includes(g.awayTeam.abbreviation))||m[0];if(!hit)return null;mid=hit.id;store.set('hl.id.'+g.id,mid)}
+  const wantOdds=!done(g)&&store.get('hl.noOdds')!==new Date().toDateString();
+  const [m,h,o]=await Promise.allSettled([api('/matches/'+mid),api(`/highlights?matchId=${mid}&limit=12`),wantOdds?api(`/odds?matchId=${mid}`):Promise.reject()]);
+  if(wantOdds&&o.status==='rejected'&&o.reason?.code)store.set('hl.noOdds',new Date().toDateString());
+  const mm=m.status==='fulfilled'?(list(m.value)[0]||m.value):null,pr=mm?.predictions;
+  const wp=(pr?.live?.length?pr.live:pr?.prematch||[]).map(p=>parseFloat(p.probabilities?.home)).filter(n=>!isNaN(n));
+  const d={wp,hl:h.status==='fulfilled'?list(h.value):[],odds:o.status==='fulfilled'?list(o.value):[]};
+  store.set(ck,{t:Date.now(),d});return d;
+}
 async function game(id){
   tabs('scores');
   const g=S.games.find(x=>String(x.id)===String(id));
   if(!g){$('view').innerHTML='<a class="back" href="#scores">‹ Scores</a><p class="empty">Game not found.</p>';return}
   head(g,null);
-  let d=S.detail[id];
-  if(!d){
-    if(S.mode==='demo')d=DEMO.detail[id]?{match:Object.assign({},g,DEMO.detail[id].match),box:DEMO.detail[id].box,hl:[]}:{match:g,box:null,hl:[],thin:1};
-    else{
-      try{
-        const [m,b,h]=await Promise.allSettled([api('/matches/'+id),api('/box-score/'+id),api('/highlights?matchId='+id+'&limit=12')]);
-        const mm=m.status==='fulfilled'?(list(m.value)[0]||m.value):g;
-        d={match:Object.assign({},g,mm),box:b.status==='fulfilled'?leaders(list(b.value)):null,hl:h.status==='fulfilled'?list(h.value):[]};
-        if(done(g))S.detail[id]=d;
-      }catch(e){d={match:g,box:null,hl:[],err:e.message}}
-    }
-  }
-  if(location.hash==='#game-'+id)head(d.match,d);
+  if(S.mode==='demo'){const D=DEMO.detail[id];head(g,D?demoDetail(D):{thin:1});return}
+  const keep=S.detail[id];let d=keep||{};
+  const [e,h]=await Promise.allSettled([keep?Promise.resolve(keep.espn):espnGame(id),hlGame(g)]);
+  d={espn:e.status==='fulfilled'?e.value:null,hl:h.status==='fulfilled'?h.value:null,err:e.status==='rejected'?'Couldn’t load game details from ESPN.':'',hlErr:h.status==='rejected'?h.reason?.message:''};
+  if(done(g)&&d.espn)S.detail[id]=d;
+  if(location.hash==='#game-'+id)head(g,d);
+}
+function demoDetail(D){
+  const m=D.match,ms=m.matchStatistics,am=new Map(ms.awayTeam.statistics.map(x=>[x.name,x.value]));
+  return{espn:{stats:{t1:'DET',t2:'ATL',rows:ms.homeTeam.statistics.map(x=>({label:x.name,v1:am.get(x.name),v2:x.value}))},
+    leaders:D.box.map(t=>({team:t.team.abbreviation,rows:t.lead.map(l=>[l[0],l[1],l[2]])})),scoring:[],
+    drives:m.events.map(e=>({team:e.team.abbreviation,result:e.result,desc:e.description,score:e.isScoringPlay,plays:e.plays}))},
+    hl:{wp:m.predictions.live.map(p=>parseFloat(p.probabilities.home)),hl:[],odds:[]}};
 }
 function head(g,d){
   const s=sc(g),st=status(g),sco=g.state?.score||{};
   const q=[['firstPeriod','Q1'],['secondPeriod','Q2'],['thirdPeriod','Q3'],['fourthPeriod','Q4'],['firstOvertimePeriod','OT']].filter(([k])=>sco[k]);
   const ls=v=>String(v).match(/(\d+)\s*-\s*(\d+)/)||[0,'',''];
   const v=g.venue?[g.venue.name,g.venue.city].filter(Boolean).join(', '):'';
+  const tA=g.awayTeam,tH=g.homeTeam,T={[tA?.abbreviation]:tA,[tH?.abbreviation]:tH},tt=a=>T[a]||{abbreviation:a};
   let h=`<a class="back" href="#scores">‹ ${esc(wkName(wk(g)))}</a>
-  <section class="hero"><a class="tm" href="#team-${esc(g.awayTeam?.abbreviation)}">${chip(g.awayTeam,1)}${esc(g.awayTeam?.displayName)}</a>
+  <section class="hero"><a class="tm" href="#team-${esc(tA?.abbreviation)}">${chip(tA,1)}${esc(tA?.displayName)}${tA?.record?`<small>${esc(tA.record)}</small>`:''}</a>
    <div><div class="big-sc">${s?esc(s.a+' – '+s.h):'vs'}</div><div class="stx">${st.live?'<span class="dot"></span>':''}${esc(st.t)}${v?'<small>'+esc(v)+'</small>':''}</div></div>
-   <a class="tm" href="#team-${esc(g.homeTeam?.abbreviation)}">${chip(g.homeTeam,1)}${esc(g.homeTeam?.displayName)}</a></section>`;
+   <a class="tm" href="#team-${esc(tH?.abbreviation)}">${chip(tH,1)}${esc(tH?.displayName)}${tH?.record?`<small>${esc(tH.record)}</small>`:''}</a></section>`;
+  if(live(g)&&g.sit?.dd){const pos=[tA,tH].find(t=>String(t?.id)===String(g.sit.pos));h+=`<section class="sec sit">${pos?chip(pos):''}<span><strong>${esc(g.sit.dd)}</strong>${pos?` · ${esc(pos.abbreviation)} ball`:''}</span>${g.sit.rz?'<span class="tag">Red zone</span>':''}</section>`}
   if(q.length)h+=`<section class="sec scroll"><table><tr><th>Team</th>${q.map(x=>`<th>${x[1]}</th>`).join('')}<th>T</th></tr>
-   <tr><td>${esc(g.awayTeam?.abbreviation)}</td>${q.map(([k])=>`<td>${esc(ls(sco[k])[2])}</td>`).join('')}<td><b>${esc(s?.a)}</b></td></tr>
-   <tr><td>${esc(g.homeTeam?.abbreviation)}</td>${q.map(([k])=>`<td>${esc(ls(sco[k])[1])}</td>`).join('')}<td><b>${esc(s?.h)}</b></td></tr></table></section>`;
+   <tr><td>${esc(tA?.abbreviation)}</td>${q.map(([k])=>`<td>${esc(ls(sco[k])[2])}</td>`).join('')}<td><b>${esc(s?.a)}</b></td></tr>
+   <tr><td>${esc(tH?.abbreviation)}</td>${q.map(([k])=>`<td>${esc(ls(sco[k])[1])}</td>`).join('')}<td><b>${esc(s?.h)}</b></td></tr></table></section>`;
   if(!d){$('view').innerHTML=h+'<p class="empty">Loading game…</p>';return}
   if(d.err)h+=`<p class="empty">${esc(d.err)}</p>`;
-  const wp=(g.predictions?.live?.length?g.predictions.live:g.predictions?.prematch||[]).map(p=>parseFloat(p.probabilities?.home)).filter(n=>!isNaN(n));
-  if(wp.length)h+=`<section class="sec"><h2>Win probability</h2><div class="fig" id="wp"></div></section>`;
-  if(d.hl?.length)h+=`<section class="sec"><h2>Highlights</h2><div class="hl">${d.hl.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener">${x.imgUrl?`<img src="${esc(x.imgUrl)}" alt="" loading="lazy">`:''}<span>${esc(x.title)}</span></a>`).join('')}</div></section>`;
-  if(d.box?.length)h+=`<section class="sec"><h2>Leaders</h2><div class="lead">${d.box.map(t=>`<div>${chip(t.team)} <strong>${esc(t.team.name)}</strong>${t.lead.map(l=>`<b>${esc(l[0])}</b><span class="l">${esc(l[1])} · ${esc(l[2])}</span>`).join('')}</div>`).join('')}</div></section>`;
-  const ms=g.matchStatistics;
-  if(ms?.homeTeam?.statistics?.length){
-    const away=new Map((ms.awayTeam?.statistics||[]).map(x=>[x.name,x.value]));
-    h+=`<section class="sec"><h2>Team stats</h2><div class="cmp"><span>${chip(g.awayTeam)}</span><span></span><span>${chip(g.homeTeam)}</span></div>`+
-     ms.homeTeam.statistics.map(x=>{const a=away.get(x.name),hv=x.value,na=parseFloat(a),nh=parseFloat(hv),tot=na+nh;
-      return `<div class="cmp"><b>${esc(a??'–')}</b><span class="lbl">${esc(x.name)}</span><b style="text-align:right">${esc(hv)}</b>${tot>0?`<div class="bars"><i style="width:${na/tot*100}%"></i><i class="h" style="width:${nh/tot*100}%"></i></div>`:''}</div>`}).join('')+'</section>';
-  }
-  if(g.events?.length)h+=`<section class="sec"><h2>Drives</h2>${g.events.map(e=>`<details><summary>${chip(e.team)}<span><strong>${esc(e.result||'Drive')}</strong><br><span class="muted">${esc(e.description)}</span></span>${e.isScoringPlay?'<span class="tag">Score</span>':''}</summary><ol>${(e.plays||[]).map(p=>`<li>${esc(p)}</li>`).join('')}</ol></details>`).join('')}</section>`;
-  if(d.thin)h+=`<p class="empty">Full game detail (drives, stats, highlights) appears with your Highlightly key.</p>`;
+  const E=d.espn||{},HL=d.hl||{};
+  const wp=HL.wp||[];
+  if(wp.length)h+=`<section class="sec"><h2>Win probability</h2><div class="fig" id="wp"></div><p class="muted" style="margin:6px 0 0">From Highlightly</p></section>`;
+  if(HL.hl?.length)h+=`<section class="sec"><h2>Highlights</h2><div class="hl">${HL.hl.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener">${x.imgUrl?`<img src="${esc(x.imgUrl)}" alt="" loading="lazy">`:''}<span>${esc(x.title)}</span></a>`).join('')}</div></section>`;
+  if(HL.odds?.length)h+=oddsHTML(HL.odds);
+  if(E.leaders?.length)h+=`<section class="sec"><h2>Leaders</h2><div class="lead">${E.leaders.map(t=>`<div>${chip(tt(t.team))} <strong>${esc(tt(t.team).name||t.team)}</strong>${t.rows.map(l=>`<b>${esc(l[0])}</b><span class="l">${esc(l[1])} · ${esc(l[2])}</span>`).join('')}</div>`).join('')}</div></section>`;
+  if(E.stats?.rows?.length){const flip=E.stats.t1!==tA?.abbreviation;
+    h+=`<section class="sec"><h2>Team stats</h2><div class="cmp"><span>${chip(tA)}</span><span></span><span>${chip(tH)}</span></div>`+
+     E.stats.rows.map(r=>{const a=flip?r.v2:r.v1,hv=flip?r.v1:r.v2,na=parseFloat(a),nh=parseFloat(hv),tot=na+nh;
+      return `<div class="cmp"><b>${esc(a??'–')}</b><span class="lbl">${esc(r.label)}</span><b style="text-align:right">${esc(hv??'–')}</b>${tot>0?`<div class="bars"><i style="width:${na/tot*100}%"></i><i class="h" style="width:${nh/tot*100}%"></i></div>`:''}</div>`}).join('')+'</section>'}
+  if(E.scoring?.length)h+=`<section class="sec"><h2>Scoring plays</h2>${E.scoring.map(p=>`<div class="sp">${chip(tt(p.team))}<span><strong>${esc(p.type||'Score')}</strong> · ${esc(qn(p.q))} ${esc(p.clock||'')}<br><span class="muted">${esc(p.text)}</span></span><b>${esc(p.as)}–${esc(p.hs)}</b></div>`).join('')}</section>`;
+  if(E.drives?.length)h+=`<section class="sec"><h2>Drives</h2>${E.drives.map(e=>`<details><summary>${chip(tt(e.team))}<span><strong>${esc(e.result||'Drive')}</strong><br><span class="muted">${esc(e.desc)}</span></span>${e.score?'<span class="tag">Score</span>':''}</summary><ol>${(e.plays||[]).map(p=>`<li>${esc(p)}</li>`).join('')}</ol></details>`).join('')}</section>`;
+  if(E.weather)h+=`<p class="muted">Weather: ${esc(E.weather)}</p>`;
+  if(S.mode==='live'&&!cfg.key)h+=`<p class="muted">Add your Highlightly key in Settings for win probability, highlights and odds.</p>`;
+  else if(d.hlErr)h+=`<p class="muted">${esc(d.hlErr)}</p>`;
+  if(d.thin)h+=`<p class="empty">Game details load from ESPN at the app's own link.</p>`;
   $('view').innerHTML=h;
   const fig=$('wp');if(fig){const draw=()=>wpChart(fig,wp,g);const ro=new ResizeObserver(draw);ro.observe(fig)}
+}
+/* odds from Highlightly, shown defensively since the shape varies by bookmaker */
+function oddsHTML(list){
+  const rows=[];
+  for(const b of list.slice(0,4)){const name=b.bookmakerName||b.bookmaker?.name||b.name||'Sportsbook';
+    for(const m of (b.markets||b.odds||[]).slice(0,2)){const vals=(m.values||m.outcomes||[]).slice(0,3).map(v=>`${v.value??v.name??''} ${v.odd??v.price??''}`.trim());if(vals.length)rows.push([name,m.name||m.market||'',vals.join(' · ')])}}
+  return rows.length?`<section class="sec"><h2>Odds</h2><table>${rows.map(r=>`<tr><td>${esc(r[0])}<br><span class="muted">${esc(r[1])}</span></td><td>${esc(r[2])}</td></tr>`).join('')}</table><p class="muted" style="margin:6px 0 0">From Highlightly</p></section>`:'';
 }
 function wpChart(el,pts,g){
   const W=el.clientWidth,H=el.clientHeight,p=24;if(!W)return;
@@ -441,8 +517,6 @@ function renderComputed(N){
 
 /* ESPN fallback for the final tiebreakers: net touchdowns (from each game's scoring plays) and coin tosses
    (ESPN's published playoff seeds). Only called when a tie survives every other step. */
-const ESPN='https://site.api.espn.com/apis/site/v2/sports/football/nfl',ESPN_ABB={};
-async function ej(u){const r=await fetch(u);if(!r.ok)throw new Error('ESPN '+r.status);return r.json()}
 async function espnTD(abbr){
   const sch=await ej(`${ESPN}/teams/${(ESPN_ABB[abbr]||abbr).toLowerCase()}/schedule?season=${SEASON}&seasontype=2`);
   let net=0;
@@ -611,6 +685,7 @@ async function standings(){
       catch(e){paint(N,'Couldn’t reach ESPN to settle the last tiebreakers, so a few positions are marked as still tied.')}
       return;
     }
+    $('view').innerHTML='<p class="empty">Standings appear once games have been played.</p>';return;
   }
   if(!S.stand){
     if(S.mode==='demo')S.stand=DEMO.stand;
@@ -671,14 +746,14 @@ async function standings(){
 /* ---------- settings ---------- */
 function settings(){
   tabs('settings');
-  $('view').innerHTML=`<section class="sec"><h2>Highlightly API key</h2><form class="form" id="f">
+  $('view').innerHTML=`<section class="sec"><h2>Highlightly API key (optional)</h2><p class="muted" style="margin-top:-4px">Scores, game details, schedules, standings and team stats come from ESPN and need no key. Your Highlightly key adds win probability, video highlights and odds.</p><form class="form" id="f">
    <label>API key<input id="k" type="password" autocomplete="off" value="${esc(cfg.key)}" placeholder="Paste your key"></label>
    <label>Bought through<select id="v"><option value="direct">Highlightly directly</option><option value="rapid">RapidAPI</option></select></label>
    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn">Save and load</button><button type="button" class="btn ghost" id="clr">Clear key</button></div>
-   <p class="muted">The key is saved only in this browser. Get a free one at highlightly.net. The free plan allows about 100 requests a day; Two Minute caches the season for 10 minutes and refreshes live games once a minute.</p></form></section>`;
+   <p class="muted">The key is saved only in this browser. Get a free one at highlightly.net. The free plan allows about 100 requests a day; each game page uses 2–4, and finished games are only looked up once. Odds aren’t included in Highlightly’s free plan.</p></form></section>`;
   $('v').value=cfg.via;
-  $('f').onsubmit=e=>{e.preventDefault();cfg.key=$('k').value.trim();cfg.via=$('v').value;store.set('cfg',cfg);S.stand=null;S.detail={};location.hash='#scores';boot(true)};
-  $('clr').onclick=()=>{cfg.key='';store.set('cfg',cfg);S.stand=null;S.detail={};location.hash='#scores';boot()};
+  $('f').onsubmit=e=>{e.preventDefault();cfg.key=$('k').value.trim();cfg.via=$('v').value;store.set('cfg',cfg);S.detail={};location.hash='#scores';route()};
+  $('clr').onclick=()=>{cfg.key='';store.set('cfg',cfg);S.detail={};location.hash='#scores';route()};
 }
 
 function route(){
