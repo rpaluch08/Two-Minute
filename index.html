@@ -100,6 +100,11 @@ details ol{margin:6px 0 4px;padding-left:22px;font-size:14px;color:var(--mut)}
 .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
 .muted{color:var(--mut);font-size:14px}
 .scroll{overflow-x:auto}
+.gnav{display:flex;justify-content:space-between;align-items:center;gap:10px}.wkl{display:inline-flex;align-items:center;min-height:44px;font-weight:600;text-decoration:none;color:var(--turf)}
+:root[data-theme=dark] .wkl{color:#5fd39a}@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .wkl{color:#5fd39a}}
+.minis{display:flex;gap:8px;padding:2px 0 10px;scroll-snap-type:x proximity}
+.mini{flex:none;scroll-snap-align:start;display:grid;gap:2px;min-width:92px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);text-decoration:none;font-size:13px;font-weight:600}
+.mini span{display:flex;justify-content:space-between;gap:8px}.mini b{font:800 15px var(--num)}.mini small{font-size:11px;color:var(--mut);font-weight:400}.mini small.live{color:var(--hot)}
 .gear{display:grid;place-items:center;width:44px;min-height:40px;padding:0;margin-left:8px}.brand{white-space:nowrap;font-size:clamp(24px,7.4vw,30px)}.bar .gear{margin-left:6px}@media(max-width:420px){.brand small{display:none}}.gear.on{background:#fff;color:var(--turf)}
 .trow{grid-template-columns:auto auto minmax(0,1fr) auto}.srow2{grid-template-columns:auto minmax(0,1fr) auto}
 .ph2{font:800 22px/1.1 var(--num);margin:18px 0 8px}
@@ -380,7 +385,11 @@ function head(g,d){
   const ls=v=>String(v).match(/(\d+)\s*-\s*(\d+)/)||[0,'',''];
   const v=g.venue?[g.venue.name,g.venue.city].filter(Boolean).join(', '):'';
   const tA=g.awayTeam,tH=g.homeTeam,T={[tA?.abbreviation]:tA,[tH?.abbreviation]:tH},tt=a=>T[a]||{abbreviation:a};
-  let h=`<a class="back" href="#scores">‹ ${esc(wkName(wk(g)))}</a>
+  /* back to wherever you came from, plus the rest of this game's week in a strip you can swipe */
+  const wkGames=S.games.filter(x=>wk(x)===wk(g)&&x.id!==g.id).sort((x,y)=>new Date(x.date)-new Date(y.date));
+  const mini=x=>{const s2=sc(x),st2=status(x);return `<a class="mini" href="#game-${esc(x.id)}"><span>${esc(x.awayTeam?.abbreviation)}<b>${s2&&x.state.description!=='Scheduled'?esc(s2.a):''}</b></span><span>${esc(x.homeTeam?.abbreviation)}<b>${s2&&x.state.description!=='Scheduled'?esc(s2.h):''}</b></span><small class="${st2.live?'live':''}">${esc(st2.t)}</small></a>`};
+  let h=`<div class="gnav"><a class="back" href="#scores" data-back>‹ Back</a><a class="wkl" href="#scores" data-week="${esc(wk(g))}">All ${esc(wkName(wk(g)))} Games ›</a></div>
+  ${wkGames.length?`<div class="minis scroll nolink" aria-label="Other ${esc(wkName(wk(g)))} games">${wkGames.map(mini).join('')}</div>`:''}
   <section class="hero"><a class="tm" href="#team-${esc(tA?.abbreviation)}">${chip(tA,1)}${esc(tA?.displayName)}${tA?.record?`<small>${esc(tA.record)}</small>`:''}</a>
    <div><div class="big-sc">${s?esc(s.a+' – '+s.h):'vs'}</div><div class="stx">${st.live?'<span class="dot"></span>':''}${esc(st.t)}${v?'<small>'+esc(v)+'</small>':''}</div></div>
    <a class="tm" href="#team-${esc(tH?.abbreviation)}">${chip(tH,1)}${esc(tH?.displayName)}${tH?.record?`<small>${esc(tH.record)}</small>`:''}</a></section>`;
@@ -642,7 +651,7 @@ async function teamPage(a,view){
   const games=S.games.filter(g=>[g.homeTeam?.abbreviation,g.awayTeam?.abbreviation].map(x=>ALIAS[x]||x).includes(a)).sort((x,y)=>new Date(x.date)-new Date(y.date));
   const form=games.filter(done).slice(-5).reverse();
   const res=g=>{const s=sc(g),home=(ALIAS[g.homeTeam?.abbreviation]||g.homeTeam?.abbreviation)===a,mine=home?s?.h:s?.a,their=home?s?.a:s?.h;return{home,opp:home?g.awayTeam:g.homeTeam,mine,their,r:s?mine>their?'W':mine<their?'L':'T':''}};
-  const head=`<a class="back" href="javascript:history.back()">‹ Back</a>
+  const head=`<a class="back" href="#scores" data-back>‹ Back</a>
   <section class="thero" style="background:linear-gradient(135deg,${col},#0b2216)"><div>${chip(team,1)}</div><div><h1>${esc(team.displayName||a)}</h1>
    <p>${esc(rec)} · ${esc(place)}${seedRow?.seed?` · No. ${seedRow.seed} seed in the ${conf}`:''}</p></div></section>`;
   const formH=form.length?`<section class="sec"><h2>Last ${form.length} games</h2><div class="form">${form.map(g=>{const x=res(g);return `<a href="#game-${esc(g.id)}" class="fg ${x.r}"><b>${x.r}</b><span>${x.home?'vs':'@'} ${esc(x.opp?.abbreviation)}</span><span>${esc(x.mine)}–${esc(x.their)}</span></a>`}).join('')}</div></section>`:'';
@@ -747,7 +756,7 @@ function rosterHTML(a,R){
 async function playerPage(id){
   tabs('players');
   if(S.mode!=='live'){$('view').innerHTML='<p class="empty">Player stats load from ESPN at the app’s own link.</p>';return}
-  $('view').innerHTML='<a class="back" href="javascript:history.back()">‹ Back</a><p class="empty">Loading player…</p>';
+  $('view').innerHTML='<a class="back" href="#scores" data-back>‹ Back</a><p class="empty">Loading player…</p>';
   const [b,s,l]=await Promise.allSettled([cached('pb.'+id,12*36e5,()=>ej(`${ESPNW}/athletes/${id}`).then(j=>{const p=j.athlete||j;return{nm:p.displayName||p.fullName,pos:p.position?.displayName||p.position?.name,pa:p.position?.abbreviation,j:p.jersey,t:ALIAS[p.team?.abbreviation]||p.team?.abbreviation,tn:p.team?.displayName,age:p.age,ht:p.displayHeight,wt:p.displayWeight,exp:p.displayExperience||(p.experience?.years!=null?p.experience.years+' yrs':''),col:p.college?.name,st:p.status?.name,inj:(p.injuries||[]).map(i=>[i.status,i.details?.type||i.type?.description||''].filter(Boolean).join(' · '))[0]||''}})),
     cached('ps.'+id,36e5,()=>ej(`${ESPNW}/athletes/${id}/stats`).then(j=>(j.categories||[]).map(c=>{const cur=(c.statistics||[]).find(x=>x.season?.year===SEASON)||(c.statistics||[]).slice(-1)[0];return{n:c.displayName||c.name,labels:c.labels||[],dn:c.displayNames||[],cur:cur?.stats||[],yr:cur?.season?.year,tot:c.totals||[]}}))),
     cached('pl.'+id,36e5,()=>ej(`${ESPNW}/athletes/${id}/gamelog?season=${SEASON}`).then(j=>{const st=(j.seasonTypes||[]).find(x=>/regular/i.test(x.displayName||''))||j.seasonTypes?.[0];const evs=[];
@@ -755,10 +764,10 @@ async function playerPage(id){
       return{labels:j.labels||[],dn:j.displayNames||[],ev:evs.map(e=>{const m=j.events?.[e.id]||{};return{id:e.id,wk:m.week,at:m.atVs,opp:ALIAS[m.opponent?.abbreviation]||m.opponent?.abbreviation,res:m.gameResult,sc:m.score,stats:e.stats}})}}))]);
   if(location.hash!=='#player-'+id)return;
   const B=b.status==='fulfilled'?b.value:null,ST=s.status==='fulfilled'?s.value:[],GL=l.status==='fulfilled'?l.value:null;
-  if(!B){$('view').innerHTML='<a class="back" href="javascript:history.back()">‹ Back</a><p class="empty">Couldn’t load this player from ESPN right now.</p>';return}
+  if(!B){$('view').innerHTML='<a class="back" href="#scores" data-back>‹ Back</a><p class="empty">Couldn’t load this player from ESPN right now.</p>';return}
   const col='#'+(COL[B.t]||'3b4a41');
   const facts=[['Position',B.pos],['Age',B.age],['Height',B.ht],['Weight',B.wt],['Experience',B.exp],['College',B.col],['Status',B.inj||B.st]].filter(f=>f[1]!=null&&f[1]!=='');
-  let h=`<a class="back" href="javascript:history.back()">‹ Back</a>
+  let h=`<a class="back" href="#scores" data-back>‹ Back</a>
   <section class="thero" style="background:linear-gradient(135deg,${col},#0b2216)"><div>${pChip(B.j,B.t).replace('class="chip pj"','class="chip pj big"')}</div><div><h1>${esc(B.nm)}</h1><p>${esc(B.pa||'')}${B.t?` · <a href="#team-${esc(B.t)}" style="color:#fff">${esc(B.tn||B.t)}</a>`:''}</p></div></section>
   <section class="sec"><div class="facts">${facts.map(f=>`<div><span class="muted">${esc(f[0])}</span><b>${esc(f[1])}</b></div>`).join('')}</div></section>`;
   const now=ST.filter(c=>c.yr===SEASON&&c.cur.length);
@@ -1010,18 +1019,23 @@ function capHeaders(root){for(const el of root.querySelectorAll('h1,h2,h3,.h3,.g
 /* every team abbreviation in the app links to that team's page */
 const TEAM_RE=new RegExp('\\b('+Object.keys(DIVS).join('|')+')\\b','g');
 function linkTeams(root){
-  const skip=n=>{for(let p=n.parentElement;p&&p!==root;p=p.parentElement){if(p.matches('[data-team],.tlink,.nolink,th,script,style,textarea,input,button,option,title,.pill'))return true}return false};
+  const skip=n=>{for(let p=n.parentElement;p&&p!==root;p=p.parentElement){if(p.matches('[data-team],.tlink,.nolink,.fg,.mini,svg,th,script,style,textarea,input,button,option,title,.pill'))return true}return false};
   const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[];let n;
   while(n=w.nextNode()){TEAM_RE.lastIndex=0;if(TEAM_RE.test(n.textContent)&&!skip(n))nodes.push(n)}
   for(const t of nodes){const f=document.createDocumentFragment();let last=0;const txt=t.textContent;TEAM_RE.lastIndex=0;let m;
     while(m=TEAM_RE.exec(txt)){f.append(txt.slice(last,m.index));const sp=document.createElement('span');sp.className='tlink';sp.dataset.team=m[1];sp.setAttribute('role','link');sp.tabIndex=0;sp.textContent=m[1];f.append(sp);last=m.index+m[1].length}
     f.append(txt.slice(last));t.replaceWith(f)}
 }
-const goTeam=e=>{const el=e.target.closest?.('[data-team]');if(!el)return;if(e.type==='keydown'&&e.key!=='Enter')return;
+const goTeam=e=>{const el=e.target.closest?.('[data-team]');if(!el||el.closest('.fg,.mini'))return;if(e.type==='keydown'&&e.key!=='Enter')return;
   const a=el.dataset.team;if(location.hash==='#team-'+a&&!el.closest('a[href^="#game-"]'))return;e.preventDefault();e.stopPropagation();location.hash='#team-'+a};
 document.addEventListener('click',goTeam,true);document.addEventListener('keydown',goTeam,true);
 const capObs=new MutationObserver(()=>{capObs.disconnect();capHeaders(document.body);linkTeams($('view'));capObs.observe(document.body,{childList:true,subtree:true})});
 capObs.observe(document.body,{childList:true,subtree:true});
+let navDepth=0;window.addEventListener('hashchange',()=>{navDepth++});
+document.addEventListener('click',e=>{
+  const b=e.target.closest?.('[data-back]');if(b){e.preventDefault();if(navDepth>0){navDepth-=2;history.back()}else location.hash='#scores';return}
+  const w=e.target.closest?.('[data-week]');if(w){S.week=+w.dataset.week}
+});
 window.addEventListener('hashchange',route);
 $('refresh').onclick=()=>{S.stand=null;S.ext=null;store.set('stand2',null);S.detail={};boot(true)};
 boot();
