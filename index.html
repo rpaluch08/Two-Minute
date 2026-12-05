@@ -100,6 +100,8 @@ details ol{margin:6px 0 4px;padding-left:22px;font-size:14px;color:var(--mut)}
 .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
 .muted{color:var(--mut);font-size:14px}
 .scroll{overflow-x:auto}
+td.t5,span.t5{background:#ffe08a;color:#3d2a00;font-weight:700;border-radius:4px}td.t5 sup,span.t5 sup{font-size:9px;margin-left:1px}span.t5{padding:1px 4px;margin-right:4px}
+.t5btn{width:100%;margin-top:10px}
 .gnav{display:flex;justify-content:space-between;align-items:center;gap:10px}.wkl{display:inline-flex;align-items:center;min-height:44px;font-weight:600;text-decoration:none;color:var(--turf)}
 :root[data-theme=dark] .wkl{color:#5fd39a}@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .wkl{color:#5fd39a}}
 .minis{display:flex;gap:8px;padding:2px 0 10px;scroll-snap-type:x proximity}
@@ -759,9 +761,9 @@ async function playerPage(id){
   $('view').innerHTML='<p class="empty">Loading player…</p>';
   const [b,s,l]=await Promise.allSettled([cached('pb.'+id,12*36e5,()=>ej(`${ESPNW}/athletes/${id}`).then(j=>{const p=j.athlete||j;return{nm:p.displayName||p.fullName,pos:p.position?.displayName||p.position?.name,pa:p.position?.abbreviation,j:p.jersey,t:ALIAS[p.team?.abbreviation]||p.team?.abbreviation,tn:p.team?.displayName,age:p.age,ht:p.displayHeight,wt:p.displayWeight,exp:p.displayExperience||(p.experience?.years!=null?p.experience.years+' yrs':''),col:p.college?.name,st:p.status?.name,inj:(p.injuries||[]).map(i=>[i.status,i.details?.type||i.type?.description||''].filter(Boolean).join(' · '))[0]||''}})),
     cached('ps.'+id,36e5,()=>ej(`${ESPNW}/athletes/${id}/stats`).then(j=>(j.categories||[]).map(c=>{const cur=(c.statistics||[]).find(x=>x.season?.year===SEASON)||(c.statistics||[]).slice(-1)[0];return{n:c.displayName||c.name,labels:c.labels||[],dn:c.displayNames||[],cur:cur?.stats||[],yr:cur?.season?.year,tot:c.totals||[]}}))),
-    cached('pl.'+id,36e5,()=>ej(`${ESPNW}/athletes/${id}/gamelog?season=${SEASON}`).then(j=>{const st=(j.seasonTypes||[]).find(x=>/regular/i.test(x.displayName||''))||j.seasonTypes?.[0];const evs=[];
+    cached('pl2.'+id,36e5,()=>ej(`${ESPNW}/athletes/${id}/gamelog?season=${SEASON}`).then(j=>{const st=(j.seasonTypes||[]).find(x=>/regular/i.test(x.displayName||''))||j.seasonTypes?.[0];const evs=[];
       for(const c of st?.categories||[])for(const e of c.events||[])evs.push({id:e.eventId,stats:e.stats});
-      return{labels:j.labels||[],dn:j.displayNames||[],ev:evs.map(e=>{const m=j.events?.[e.id]||{};return{id:e.id,wk:m.week,at:m.atVs,opp:ALIAS[m.opponent?.abbreviation]||m.opponent?.abbreviation,res:m.gameResult,sc:m.score,stats:e.stats}})}}))]);
+      return{labels:j.labels||[],names:j.names||[],dn:j.displayNames||[],ev:evs.map(e=>{const m=j.events?.[e.id]||{};return{id:e.id,wk:m.week,at:m.atVs,opp:ALIAS[m.opponent?.abbreviation]||m.opponent?.abbreviation,res:m.gameResult,sc:m.score,stats:e.stats}})}}))]);
   if(location.hash!=='#player-'+id)return;
   const B=b.status==='fulfilled'?b.value:null,ST=s.status==='fulfilled'?s.value:[],GL=l.status==='fulfilled'?l.value:null;
   if(!B){$('view').innerHTML='<p class="empty">Couldn’t load this player from ESPN right now.</p>';return}
@@ -773,14 +775,24 @@ async function playerPage(id){
   const now=ST.filter(c=>c.yr===SEASON&&c.cur.length);
   if(now.length)h+=now.map(c=>`<section class="sec"><h2>${esc(c.n)} · ${SEASON}</h2><div class="tiles">${c.labels.map((lb,i)=>`<div title="${esc(c.dn[i]||lb)}"><b>${esc(c.cur[i]??'–')}</b><span>${esc(lb)}</span></div>`).join('')}</div></section>`).join('');
   else h+=`<p class="muted">No ${SEASON} stats yet.</p>`;
+  const isDef=DEF_POS.has(B.pa);
+  const colKey=i=>{const n=GL?.names?.[i];return GL_MAP[n]||(isDef?GL_DEF[n]:null)};
+  const T5=S.top5?.[id]||null;
   if(GL?.ev?.length){const show=GL.labels;
     h+=`<section class="sec"><h2>Game log</h2><div class="scroll"><table><tr><th>Wk</th><th>Opp</th><th>Result</th>${show.map((x,i)=>`<th title="${esc(GL.dn[i]||x)}">${esc(x)}</th>`).join('')}</tr>
-    ${GL.ev.sort((x,y)=>(y.wk||0)-(x.wk||0)).map(e=>`<tr><td>${esc(e.wk??'')}</td><td>${esc((e.at||'')+' '+(e.opp||''))}</td><td class="${e.res==='W'?'win':e.res==='L'?'loss':''}">${esc((e.res||'')+' '+(e.sc||''))}</td>${show.map((x,i)=>`<td>${esc(e.stats?.[i]??'–')}</td>`).join('')}</tr>`).join('')}</table></div>
+    ${GL.ev.sort((x,y)=>(y.wk||0)-(x.wk||0)).map(e=>`<tr><td>${esc(e.wk??'')}</td><td>${esc((e.at||'')+' '+(e.opp||''))}</td><td class="${e.res==='W'?'win':e.res==='L'?'loss':''}">${esc((e.res||'')+' '+(e.sc||''))}</td>${show.map((x,i)=>{const key=colKey(i),r=T5&&key?top5Rank(T5[e.wk],key,parseFloat(String(e.stats?.[i]??'').replace(/,/g,''))):0;
+      return r?`<td class="t5" title="${esc(ord(r))} in the NFL in Week ${esc(e.wk)}">${esc(e.stats?.[i])}<sup>${esc(r)}</sup></td>`:`<td>${esc(e.stats?.[i]??'–')}</td>`}).join('')}</tr>`).join('')}</table></div>
+    ${GL.labels.some((x,i)=>colKey(i))?(T5?`<p class="muted t5key" style="margin:6px 0 0"><span class="t5">12<sup>1</sup></span> Gold cells were top 5 in the NFL that week; the small number is the rank.</p>`:`<button class="btn ghost t5btn" id="t5go">Highlight weekly top-5 games</button><p class="muted" style="margin:6px 0 0" id="t5msg">Checks every box score from the weeks this player played. The first time can take a minute; after that each week is saved on this device.</p>`):''}
     ${GL.labels.length>5?`<p class="muted" style="margin:6px 0 0">Swipe the table sideways for all ${GL.labels.length} stats.</p>`:''}</section>`}
   const career=ST.filter(c=>c.tot.some(v=>v&&v!=='-'));
   if(career.length)h+=`<section class="sec"><h2>Career totals</h2>${career.map(c=>`<h3 class="h3">${esc(c.n)}</h3><div class="tiles">${c.labels.map((lb,i)=>c.tot[i]&&c.tot[i]!=='-'?`<div><b>${esc(c.tot[i])}</b><span>${esc(lb)}</span></div>`:'').join('')}</div>`).join('')}</section>`;
   h+=`<p class="muted">Stats from ESPN.</p>`;
   $('view').innerHTML=h;
+  const go=$('t5go');if(go)go.onclick=async()=>{go.disabled=true;const wks=[...new Set(GL.ev.map(e=>e.wk).filter(Boolean))].sort((x,y)=>x-y),out={};
+    try{for(let i=0;i<wks.length;i++){if($('t5msg'))$('t5msg').textContent=`Checking Week ${wks[i]} (${i+1} of ${wks.length})…`;out[wks[i]]=await weekTop5(wks[i])}
+      S.top5=S.top5||{};S.top5[id]=out;if(location.hash==='#player-'+id)playerPage(id)}
+    catch(e){go.disabled=false;if($('t5msg'))$('t5msg').textContent='Couldn’t load box scores from ESPN right now. Try again.'}};
+  if(!S.top5?.[id]&&GL?.ev?.length){const wks=[...new Set(GL.ev.map(e=>e.wk).filter(Boolean))];if(wks.every(w=>store.get('w5.'+SEASON+'.'+w))){S.top5=S.top5||{};S.top5[id]=Object.fromEntries(wks.map(w=>[w,store.get('w5.'+SEASON+'.'+w)]));playerPage(id)}}
 }
 
 /* ---------- playoffs: projected bracket from the official tiebreakers, then real results once the postseason starts ---------- */
@@ -899,6 +911,28 @@ function wireSearch(){
     $('qr').innerHTML=tHTML+(hits.length?(thits.length?'<h3 class="h3">Players</h3>':'')+hits.map(p=>`<a class="lrow srow2" href="#player-${esc(p.id)}">${pChip(p.j,p.t)}<span><strong>${esc(p.nm)}</strong><br><span class="muted">${esc(p.pos||'')} · ${esc(p.t)}</span></span>${p.inj?`<span class="tag inj">${esc(p.inj)}</span>`:'<span></span>'}</a>`).join(''):thits.length?'':'<p class="muted">No teams or players found.</p>')};
   let tmr;q.oninput=()=>{clearTimeout(tmr);tmr=setTimeout(run,200)};if(q.value)run();
 }
+
+/* ---------- weekly top 5: rank a player's game against everyone who played that week ----------
+   Built from each game's ESPN box score. A finished week is worked out once and saved on this device. */
+const GL_MAP={completions:'passing.completions',passingYards:'passing.passingYards',passingTouchdowns:'passing.passingTouchdowns',
+  rushingAttempts:'rushing.rushingAttempts',rushingYards:'rushing.rushingYards',rushingTouchdowns:'rushing.rushingTouchdowns',longRushing:'rushing.longRushing',
+  receptions:'receiving.receptions',receivingTargets:'receiving.receivingTargets',receivingYards:'receiving.receivingYards',receivingTouchdowns:'receiving.receivingTouchdowns',longReception:'receiving.longReception',
+  totalTackles:'defensive.totalTackles',soloTackles:'defensive.soloTackles',tacklesForLoss:'defensive.tacklesForLoss',QBHits:'defensive.QBHits',passesDefended:'defensive.passesDefended',
+  fieldGoalsMade:'kicking.fieldGoalsMade',totalKickingPoints:'kicking.totalKickingPoints',longFieldGoalMade:'kicking.longFieldGoalMade'};
+/* sacks and interceptions are good for a defender and bad for a quarterback, so they only count for defensive players */
+const GL_DEF={sacks:'defensive.sacks',interceptions:'interceptions.interceptions'};
+const DEF_POS=new Set(['DE','DT','NT','DL','LB','OLB','ILB','MLB','EDGE','CB','S','FS','SS','DB']);
+async function weekTop5(w){
+  const k='w5.'+SEASON+'.'+w,c=store.get(k);if(c)return c;
+  const gs=S.games.filter(g=>g._wk===w&&done(g)),vals={};
+  for(const g of gs){const j=await ej(`${ESPN}/summary?event=${g.id}`);
+    for(const team of j.boxscore?.players||[])for(const cat of team.statistics||[]){const keys=cat.keys||cat.names||[];
+      for(const a of cat.athletes||[])keys.forEach((key,i)=>{const nm=cat.name+'.'+String(key).split(/[\/-]/)[0],v=parseFloat(String(a.stats?.[i]??'').split(/[\/-]/)[0].replace(/,/g,''));if(!isNaN(v))(vals[nm]=vals[nm]||[]).push(v)})}}
+  const top={};for(const [nm,arr] of Object.entries(vals))top[nm]=arr.sort((x,y)=>y-x).slice(0,5);
+  if(gs.length&&!S.games.some(g=>g._wk===w&&!done(g)))store.set(k,top);
+  return top;
+}
+function top5Rank(top,key,v){const t=top?.[key];if(!t||!t.length||isNaN(v)||v<=0)return 0;if(t.length>=5&&v<t[4])return 0;return 1+t.filter(x=>x>v).length}
 
 /* ---------- standings ---------- */
 async function allStandings(){
