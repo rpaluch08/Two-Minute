@@ -842,6 +842,13 @@ function route(){
   const h=location.hash.slice(1);
   if(h.startsWith('game-'))game(h.slice(5));else if(h.startsWith('team-'))teamPage(h.slice(5));else if(h.startsWith('player-'))playerPage(h.slice(7));else if(h==='players')players();else if(h==='standings')standings();else if(h==='settings')settings();else scores();
 }
+/* headers use Title Case: every word capitalized except short joining words in the middle */
+const SMALL=new Set(['a','an','and','as','at','but','by','for','in','of','on','or','the','to','vs','via']);
+const titleCase=t=>t.split(/(\s+)/).map((w,i,arr)=>{if(/^\s+$/.test(w)||!w)return w;const first=i===0,last=i===arr.length-1;
+  return w.split('-').map((p,j)=>{const core=p.replace(/^[^A-Za-z]+/,'');const lower=core.toLowerCase();if(!core||/[A-Z]/.test(core.slice(1)))return p;if(!first&&!last&&j===0&&SMALL.has(lower))return p.slice(0,p.length-core.length)+lower;return p.slice(0,p.length-core.length)+core[0].toUpperCase()+core.slice(1)}).join('-')}).join('');
+function capHeaders(root){for(const el of root.querySelectorAll('h1,h2,h3,.h3,.grp td,.day,summary strong')){const n=[...el.childNodes].find(c=>c.nodeType===3&&c.textContent.trim());if(n){const v=titleCase(n.textContent);if(v!==n.textContent)n.textContent=v}}}
+const capObs=new MutationObserver(()=>{capObs.disconnect();capHeaders(document.body);capObs.observe(document.body,{childList:true,subtree:true})});
+capObs.observe(document.body,{childList:true,subtree:true});
 window.addEventListener('hashchange',route);
 $('refresh').onclick=()=>{S.stand=null;S.ext=null;store.set('stand2',null);S.detail={};boot(true)};
 boot();
