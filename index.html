@@ -100,6 +100,21 @@ details ol{margin:6px 0 4px;padding-left:22px;font-size:14px;color:var(--mut)}
 .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
 .muted{color:var(--mut);font-size:14px}
 .scroll{overflow-x:auto}
+.hero a.tm{text-decoration:none;color:#fff}.tl{text-decoration:none;display:inline-flex;align-items:center;gap:4px}
+.thero{display:flex;align-items:center;gap:16px;color:#fff;border-radius:18px;padding:20px 16px}
+.thero h1{font:800 clamp(28px,7vw,40px)/1.05 var(--num);margin:0}.thero p{margin:4px 0 0;opacity:.9;font-size:14px}
+.form{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.fg{display:grid;justify-items:center;gap:2px;text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:8px 2px;font-size:12px}
+.fg b{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--mut);font:800 15px var(--num)}
+.fg.W b{background:#1f9d55}.fg.L b{background:#d64545}
+.st2{display:grid;grid-template-columns:minmax(0,1fr) auto 64px;align-items:center;gap:4px 10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.st2 b{font:800 18px var(--num);text-align:right}.rk{font-size:12px;color:var(--mut);text-align:right}.rk.good{color:#1f9d55;font-weight:600}.rk.bad{color:#d64545;font-weight:600}
+.thero .chip{box-shadow:0 0 0 3px rgba(255,255,255,.9)}
+.rb{grid-column:1/-1;height:4px;border-radius:2px;background:var(--line);overflow:hidden;display:block}.rb i{display:block;height:100%;background:var(--turf)}
+:root[data-theme=dark] .rb i{background:#5fd39a}
+.srow{display:grid;grid-template-columns:96px minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);text-decoration:none;font-size:14px}
+.srow span:nth-child(2){display:flex;align-items:center;gap:6px}.srow .chip{width:24px;height:24px;font-size:9px}
+.srow .W{color:#1f9d55;font-weight:600}.srow .L{color:#d64545;font-weight:600}
 .grp td{text-align:left;font:800 15px var(--num);letter-spacing:.3px;color:var(--turf);padding-top:14px;border-bottom:2px solid var(--turf)}
 :root[data-theme=dark] .grp td{color:#5fd39a;border-color:#5fd39a}@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .grp td{color:#5fd39a;border-color:#5fd39a}}
 .seed{display:inline-block;width:18px;font:800 14px var(--num);color:var(--mut)}.out td{color:var(--mut)}
@@ -267,9 +282,9 @@ function head(g,d){
   const ls=v=>String(v).match(/(\d+)\s*-\s*(\d+)/)||[0,'',''];
   const v=g.venue?[g.venue.name,g.venue.city].filter(Boolean).join(', '):'';
   let h=`<a class="back" href="#scores">‹ ${esc(wkName(wk(g)))}</a>
-  <section class="hero"><div class="tm">${chip(g.awayTeam,1)}${esc(g.awayTeam?.displayName)}</div>
+  <section class="hero"><a class="tm" href="#team-${esc(g.awayTeam?.abbreviation)}">${chip(g.awayTeam,1)}${esc(g.awayTeam?.displayName)}</a>
    <div><div class="big-sc">${s?esc(s.a+' – '+s.h):'vs'}</div><div class="stx">${st.live?'<span class="dot"></span>':''}${esc(st.t)}${v?'<small>'+esc(v)+'</small>':''}</div></div>
-   <div class="tm">${chip(g.homeTeam,1)}${esc(g.homeTeam?.displayName)}</div></section>`;
+   <a class="tm" href="#team-${esc(g.homeTeam?.abbreviation)}">${chip(g.homeTeam,1)}${esc(g.homeTeam?.displayName)}</a></section>`;
   if(q.length)h+=`<section class="sec scroll"><table><tr><th>Team</th>${q.map(x=>`<th>${x[1]}</th>`).join('')}<th>T</th></tr>
    <tr><td>${esc(g.awayTeam?.abbreviation)}</td>${q.map(([k])=>`<td>${esc(ls(sco[k])[2])}</td>`).join('')}<td><b>${esc(s?.a)}</b></td></tr>
    <tr><td>${esc(g.homeTeam?.abbreviation)}</td>${q.map(([k])=>`<td>${esc(ls(sco[k])[1])}</td>`).join('')}<td><b>${esc(s?.h)}</b></td></tr></table></section>`;
@@ -326,8 +341,8 @@ function nflStandings(games,ext){
     if(!T[h]||!T[a]||h===a)continue;
     if(g.homeTeam?.logo)T[h].team=g.homeTeam;if(g.awayTeam?.logo)T[a].team=g.awayTeam;
     const t=Date.parse(g.date)||0;
-    T[h].g.push({o:a,pf:s.h,pa:s.a,r:s.h>s.a?1:s.h<s.a?0:.5,t});
-    T[a].g.push({o:h,pf:s.a,pa:s.h,r:s.a>s.h?1:s.a<s.h?0:.5,t});
+    T[h].g.push({o:a,pf:s.h,pa:s.a,r:s.h>s.a?1:s.h<s.a?0:.5,t,id:g.id,home:true});
+    T[a].g.push({o:h,pf:s.a,pa:s.h,r:s.a>s.h?1:s.a<s.h?0:.5,t,id:g.id,home:false});
   }
   const all=Object.values(T);
   if(!all.some(x=>x.g.length))return null;
@@ -405,7 +420,7 @@ function nflStandings(games,ext){
     for(const e of rows)if(e.why&&e.over.length)notes.push({...e,ctx:e.seed?'No. '+e.seed+' seed':'Conference rank '+(rows.indexOf(e)+1)});
     res[cf]={rows,notes};
   }
-  res.open=[...openSet];res.T=T;res.fmt=r=>`${r.w}-${r.l}${r.t?'-'+r.t:''}`;res.R=R;
+  res.open=[...openSet];res.dr=dr;res.T=T;res.fmt=r=>`${r.w}-${r.l}${r.t?'-'+r.t:''}`;res.R=R;
   return res;
 }
 function renderComputed(N){
@@ -417,7 +432,7 @@ function renderComputed(N){
   return ['AFC','NFC'].map(cf=>{const {rows,notes}=N[cf];
     const hdr=(e,i)=>i===0?'Division leaders':e.seed===5?'Wild card':(!e.seed&&rows[i-1]?.seed)?'Outside the playoffs':'';
     return `<section class="sec"><h2>${confName[cf]}</h2>${thru?`<p class="muted" style="margin:-6px 0 8px">Through ${esc(thru)}</p>`:''}<div class="scroll"><table><tr><th>Team</th>${COLS.map(c=>`<th>${c[0]}</th>`).join('')}</tr>
-    ${rows.map((e,i)=>{const x=e.c,h=hdr(e,i);return `${h?`<tr class="grp"><td colspan="${COLS.length+1}">${h}</td></tr>`:''}<tr${e.seed?'':' class="out"'}><td><span class="seed">${e.seed||''}</span>${chip(x.team)} ${esc(x.a)}</td>${COLS.map(c=>`<td>${esc(c[1](x))}</td>`).join('')}</tr>`}).join('')}</table></div>
+    ${rows.map((e,i)=>{const x=e.c,h=hdr(e,i);return `${h?`<tr class="grp"><td colspan="${COLS.length+1}">${h}</td></tr>`:''}<tr${e.seed?'':' class="out"'}><td><a class="tl" href="#team-${esc(x.a)}"><span class="seed">${e.seed||''}</span>${chip(x.team)} ${esc(x.a)}</a></td>${COLS.map(c=>`<td>${esc(c[1](x))}</td>`).join('')}</tr>`}).join('')}</table></div>
     ${notes.length?`<details><summary><strong>Tiebreakers used (${notes.length})</strong></summary><ul class="muted" style="margin:4px 0;padding-left:18px">${notes.map(n=>`<li><b>${esc(n.ctx)}:</b> ${esc(n.c.a)} over ${esc(n.over.map(o=>o.a).join(', '))}, on ${esc(n.why)}</li>`).join('')}</ul></details>`:''}
     <p class="muted" style="margin:10px 0 0"><b>DIV</b> Division record · <b>CONF</b> Conference record · <b>PF</b> Points for · <b>PA</b> Points against · <b>DIFF</b> Point differential · <b>STRK</b> Streak · <b>SOV</b> Strength of victory · <b>SOS</b> Strength of schedule</p></section>`}).join('');
 }
@@ -450,6 +465,82 @@ async function espnResolve(teams){
     const walk=n=>{for(const e of n.standings?.entries||[]){const a=e.team?.abbreviation,v=(e.stats||[]).find(x=>x.name==='playoffSeed')?.value;if(a&&v!=null)seed[ALIAS[a]||a]=+v}(n.children||[]).forEach(walk)};walk(j);
     S.ext.seed=seed;}
 }
+/* ---------- team pages: season profile from game results + ESPN team stats, ranked across all 32 teams ---------- */
+const sv=(m,cat,names)=>{for(const n of names){const v=m?.[cat]?.[n];if(v!=null&&!isNaN(v))return +v}return null};
+const TSTATS=[
+ ['Offense',[
+  ['Points per game',x=>x.c&&x.cgp?x.c.pf/x.cgp:null,'f1',1],
+  ['Total yards per game',x=>pg(x,sv(x.s,'rushing',['totalYards'])),'f1',1],
+  ['Passing yards per game',x=>pg(x,sv(x.s,'passing',['netPassingYards'])),'f1',1],
+  ['Rushing yards per game',x=>pg(x,sv(x.s,'rushing',['rushingYards'])),'f1',1],
+  ['Yards per play',x=>{const y=sv(x.s,'rushing',['totalYards']),p=sv(x.s,'rushing',['totalOffensivePlays']);return y!=null&&p?y/p:null},'f1',1],
+  ['Third-down conversion',x=>sv(x.s,'miscellaneous',['thirdDownConvPct']),'pct',1],
+  ['Red-zone touchdown rate',x=>sv(x.s,'miscellaneous',['redzoneTouchdownPct']),'pct',1],
+  ['Giveaways',x=>sv(x.s,'miscellaneous',['totalGiveaways']),'int',0],
+  ['Sacks allowed',x=>sv(x.s,'passing',['sacks']),'int',0],
+  ['Time of possession per game',x=>pg(x,sv(x.s,'miscellaneous',['possessionTimeSeconds'])),'time',1]]],
+ ['Defense',[
+  ['Points allowed per game',x=>x.c&&x.cgp?x.c.pa/x.cgp:null,'f1',0],
+  ['Yards allowed per game',x=>pg(x,sv(x.o,'rushing',['totalYards'])),'f1',0],
+  ['Passing yards allowed per game',x=>pg(x,sv(x.o,'passing',['netPassingYards'])),'f1',0],
+  ['Rushing yards allowed per game',x=>pg(x,sv(x.o,'rushing',['rushingYards'])),'f1',0],
+  ['Sacks',x=>sv(x.s,'defensive',['sacks']),'int',1],
+  ['Interceptions',x=>sv(x.s,'defensiveInterceptions',['interceptions']),'int',1],
+  ['Takeaways',x=>sv(x.s,'miscellaneous',['totalTakeaways']),'int',1],
+  ['Turnover differential',x=>sv(x.s,'miscellaneous',['turnOverDifferential']),'sgn',1],
+  ['Opponent third-down conversion',x=>sv(x.o,'miscellaneous',['thirdDownConvPct']),'pct',0]]],
+ ['Special teams and discipline',[
+  ['Field goal percentage',x=>sv(x.s,'kicking',['fieldGoalPct']),'pct',1],
+  ['Longest field goal',x=>sv(x.s,'kicking',['longFieldGoalMade']),'int',1],
+  ['Punt average',x=>sv(x.s,'punting',['grossAvgPuntYards']),'f1',1],
+  ['Kick return average',x=>sv(x.s,'returning',['yardsPerKickReturn']),'f1',1],
+  ['Punt return average',x=>sv(x.s,'returning',['yardsPerPuntReturn']),'f1',1],
+  ['Penalty yards per game',x=>pg(x,sv(x.s,'miscellaneous',['totalPenaltyYards'])),'f1',0]]]];
+function pg(x,v){if(v==null)return null;const g=sv(x.s,'passing',['teamGamesPlayed'])||x.cgp;return g?v/g:null}
+const FMT={f1:v=>v.toFixed(1),pct:v=>v.toFixed(1)+'%',int:v=>String(Math.round(v)),sgn:v=>(v>0?'+':'')+Math.round(v),time:v=>Math.floor(v/60)+':'+String(Math.round(v%60)).padStart(2,'0')};
+const ord=n=>n+(['th','st','nd','rd'][(n%100-20)%10]||['th','st','nd','rd'][n%100]||'th');
+function compact(r){const m=cs=>{const o={};for(const c of cs||[]){o[c.name]={};for(const s of c.stats||[])o[c.name][s.name]=s.value}return o};return{s:m(r?.stats?.categories),o:m(r?.opponent)}}
+async function espnTeamStats(a){
+  const k='espn.ts.'+a,c=store.get(k);if(c&&Date.now()-c.t<6*36e5)return c.d;
+  const j=await ej(`${ESPN}/teams/${a.toLowerCase()}/statistics?season=${SEASON}`),d=compact(j.results);
+  store.set(k,{t:Date.now(),d});return d;
+}
+async function espnAll(){
+  const teams=Object.keys(DIVS),out={};let i=0;
+  const work=async()=>{while(i<teams.length){const a=teams[i++];try{out[a]=await espnTeamStats(a)}catch(e){}}};
+  await Promise.all(Array.from({length:6},work));return out;
+}
+async function teamPage(a){
+  tabs('standings');a=ALIAS[a]||a;
+  if(!DIVS[a]){$('view').innerHTML='<a class="back" href="#standings">‹ Standings</a><p class="empty">Team not found.</p>';return}
+  const N=nflStandings(S.games,S.ext),c=N?.T?.[a],conf=DIVS[a].slice(0,3);
+  const ctx=t=>({c:N?.T?.[t],cgp:N?.T?.[t]?.g.length||0});
+  const me=Object.assign(ctx(a),{s:null,o:null});
+  const team=c?.team||{abbreviation:a},col='#'+(COL[a]||'3b4a41');
+  const seedRow=N?.[conf]?.rows.find(e=>e.c.a===a),place=N?.dr?.[a]!=null?`${ord(N.dr[a]+1)} in ${DIVS[a]}`:DIVS[a];
+  const rec=c?N.fmt(c.rec):'0-0';
+  const games=S.games.filter(g=>[g.homeTeam?.abbreviation,g.awayTeam?.abbreviation].map(x=>ALIAS[x]||x).includes(a)).sort((x,y)=>new Date(x.date)-new Date(y.date));
+  const form=games.filter(done).slice(-5).reverse();
+  const res=g=>{const s=sc(g),home=(ALIAS[g.homeTeam?.abbreviation]||g.homeTeam?.abbreviation)===a,mine=home?s?.h:s?.a,their=home?s?.a:s?.h;return{home,opp:home?g.awayTeam:g.homeTeam,mine,their,r:s?mine>their?'W':mine<their?'L':'T':''}};
+  const head=`<a class="back" href="#standings">‹ Standings</a>
+  <section class="thero" style="background:linear-gradient(135deg,${col},#0b2216)"><div>${chip(team,1)}</div><div><h1>${esc(team.displayName||a)}</h1>
+   <p>${esc(rec)} · ${esc(place)}${seedRow?.seed?` · No. ${seedRow.seed} seed in the ${conf}`:''}</p></div></section>`;
+  const formH=form.length?`<section class="sec"><h2>Last ${form.length} games</h2><div class="form">${form.map(g=>{const x=res(g);return `<a href="#game-${esc(g.id)}" class="fg ${x.r}"><b>${x.r}</b><span>${x.home?'vs':'@'} ${esc(x.opp?.abbreviation)}</span><span>${esc(x.mine)}–${esc(x.their)}</span></a>`}).join('')}</div></section>`:'';
+  const split=k=>{if(!c)return'–';const g=c.g.filter(y=>k==='home'?y.home:!y.home);return `${N.fmt(N.R(g))}, ${g.length?(g.reduce((n,y)=>n+y.pf,0)/g.length).toFixed(1):'0.0'} pts/g`};
+  const splits=c?`<section class="sec"><h2>Splits</h2><table><tr><td>Home</td><td>${esc(split('home'))}</td></tr><tr><td>Away</td><td>${esc(split('away'))}</td></tr><tr><td>Division</td><td>${esc(N.fmt(N.R(c.dg)))}</td></tr><tr><td>Conference</td><td>${esc(N.fmt(N.R(c.cg)))}</td></tr><tr><td>Points for / against</td><td>${esc(c.pf+' / '+c.pa)}</td></tr></table></section>`:'';
+  const sched=games.length?`<section class="sec"><h2>Schedule</h2>${games.map(g=>{const x=res(g),st=status(g);return `<a class="srow" href="#game-${esc(g.id)}"><span class="muted">${esc(wkName(wk(g)))}</span><span>${x.home?'vs':'@'} ${chip(x.opp)} ${esc(x.opp?.abbreviation)}</span><span class="${x.r}">${done(g)?esc(x.r+' '+x.mine+'–'+x.their):esc(st.t)}</span></a>`}).join('')}</section>`:'';
+  const statsHTML=(all)=>TSTATS.map(([sec,rows])=>`<section class="sec"><h2>${sec}</h2>${rows.map(([l,f,fm,hi])=>{
+      const v=f(me);if(v==null)return'';let rk='';
+      if(all){const vals=Object.keys(DIVS).map(t=>{const x=Object.assign(ctx(t),all[t]||{});return f(x)}).filter(z=>z!=null);
+        if(vals.length>=20){const better=vals.filter(z=>hi?z>v+1e-9:z<v-1e-9).length,tie=vals.filter(z=>Math.abs(z-v)<1e-9).length>1,r=better+1,pc=(vals.length-r)/(vals.length-1);
+          rk=`<span class="rk ${r<=10?'good':r>vals.length-10?'bad':''}">${tie?'T-':''}${ord(r)}</span><i class="rb"><i style="width:${Math.max(4,pc*100).toFixed(0)}%"></i></i>`}}
+      return `<div class="st2"><span>${esc(l)}</span><b>${esc(FMT[fm](v))}</b>${rk}</div>`}).join('')}</section>`).join('');
+  const paint=(all,msg)=>{if(location.hash!=='#team-'+a)return;$('view').innerHTML=head+formH+(msg?`<p class="muted">${esc(msg)}</p>`:'')+statsHTML(all)+splits+sched+`<p class="muted">Season stats from ESPN; record, form and splits from game results. Ranks are out of all 32 teams.</p>`};
+  paint(null,'Loading season stats…');
+  try{Object.assign(me,await espnTeamStats(a));paint(null,'Ranking against the league…');const all=await espnAll();paint(all,'')}
+  catch(e){paint(null,'Couldn’t load season stats from ESPN right now. Record, form and splits below come from game results.')}
+}
+
 /* ---------- standings ---------- */
 async function allStandings(){
   const c=store.get('stand2');
@@ -556,7 +647,7 @@ function settings(){
 
 function route(){
   const h=location.hash.slice(1);
-  if(h.startsWith('game-'))game(h.slice(5));else if(h==='standings')standings();else if(h==='settings')settings();else scores();
+  if(h.startsWith('game-'))game(h.slice(5));else if(h.startsWith('team-'))teamPage(h.slice(5));else if(h==='standings')standings();else if(h==='settings')settings();else scores();
 }
 window.addEventListener('hashchange',route);
 $('refresh').onclick=()=>{S.stand=null;S.ext=null;store.set('stand2',null);S.detail={};boot(true)};
