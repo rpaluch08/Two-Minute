@@ -114,7 +114,7 @@ details ol{margin:6px 0 4px;padding-left:22px;font-size:14px;color:var(--mut)}
 :root[data-theme=dark] .rb i{background:#5fd39a}
 .srow{display:grid;grid-template-columns:96px minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);text-decoration:none;font-size:14px}
 .srow span:nth-child(2){display:flex;align-items:center;gap:6px}.srow .chip{width:24px;height:24px;font-size:9px}
-.srow .W{color:#1f9d55;font-weight:600}.srow .L{color:#d64545;font-weight:600}
+.srow .W{color:#1f9d55;font-weight:600}.srow .bye{font-weight:600;color:var(--mut)}.srow .L{color:#d64545;font-weight:600}
 .grp td{text-align:left;font:800 15px var(--num);letter-spacing:.3px;color:var(--turf);padding-top:14px;border-bottom:2px solid var(--turf)}
 :root[data-theme=dark] .grp td{color:#5fd39a;border-color:#5fd39a}@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .grp td{color:#5fd39a;border-color:#5fd39a}}
 .seed{display:inline-block;width:18px;font:800 14px var(--num);color:var(--mut)}.out td{color:var(--mut)}
@@ -530,7 +530,12 @@ async function teamPage(a){
   const splits=c?`<section class="sec"><h2>Splits</h2><table><tr><td>Home</td><td>${esc(split('home'))}</td></tr><tr><td>Away</td><td>${esc(split('away'))}</td></tr><tr><td>Division</td><td>${esc(N.fmt(N.R(c.dg)))}</td></tr><tr><td>Conference</td><td>${esc(N.fmt(N.R(c.cg)))}</td></tr><tr><td>Points for / against</td><td>${esc(c.pf+' / '+c.pa)}</td></tr></table></section>`:'';
   const srow=g=>{const x=res(g),st=status(g);return `<a class="srow" href="#game-${esc(g.id)}"><span class="muted">${esc(wkName(wk(g)))}</span><span>${x.home?'vs':'@'} ${chip(x.opp)} ${esc(x.opp?.abbreviation)}</span><span class="${x.r}">${done(g)?esc(x.r+' '+x.mine+'–'+x.their):g.state?.description==='Scheduled'?esc(new Date(g.date).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})):esc(st.t)}</span></a>`};
   const played=games.filter(g=>g.state?.description!=='Scheduled').reverse(),toPlay=games.filter(g=>g.state?.description==='Scheduled');
-  const sched=(played.length?`<section class="sec"><h2>Games played</h2>${played.map(srow).join('')}</section>`:'')+(toPlay.length?`<section class="sec"><h2>Games to play</h2>${toPlay.map(srow).join('')}</section>`:'');
+  /* bye weeks: any regular-season week (1-18) with no game for this team */
+  const byeRow=w=>`<div class="srow"><span class="muted">${esc(wkName(w))}</span><span class="bye">Bye</span><span></span></div>`;
+  const P=played.map(g=>({w:wk(g),t:Date.parse(g.date),h:srow(g)})),U=toPlay.map(g=>({w:wk(g),t:Date.parse(g.date),h:srow(g)}));
+  if(S.start!=null){const has=new Set(games.map(wk));for(let w=1;w<=18;w++)if(!has.has(w)){const end=S.start+w*7*DAY;(Date.now()>=end?P:U).push({w,t:end-DAY,h:byeRow(w)})}}
+  P.sort((x,y)=>y.w-x.w||y.t-x.t);U.sort((x,y)=>x.w-y.w||x.t-y.t);
+  const sched=(P.length?`<section class="sec"><h2>Games played</h2>${P.map(x=>x.h).join('')}</section>`:'')+(U.length?`<section class="sec"><h2>Games to play</h2>${U.map(x=>x.h).join('')}</section>`:'');
   const statsHTML=(all)=>TSTATS.map(([sec,rows])=>`<section class="sec"><h2>${sec}</h2>${rows.map(([l,f,fm,hi])=>{
       const v=f(me);if(v==null)return'';let rk='';
       if(all){const vals=Object.keys(DIVS).map(t=>{const x=Object.assign(ctx(t),all[t]||{});return f(x)}).filter(z=>z!=null);
