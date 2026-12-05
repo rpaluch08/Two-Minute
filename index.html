@@ -163,6 +163,7 @@ async function boot(force){
   clearInterval(S.timer);S.err='';
   if(!cfg.key){S.mode='demo';S.games=DEMO.games}
   else{try{S.games=await loadSeason(force);S.mode='live'}catch(e){S.mode='demo';S.games=DEMO.games;S.err=e.message==='Failed to fetch'||e.name==='TypeError'?'Couldn’t reach Highlightly from this page. Previews inside Claude block outside data, so open the app file in a normal browser or host it.':e.message}}
+  S.start=S.mode==='live'?calcStart():null;S.week=null;
   if(S.mode==='live'&&S.games.some(live))S.timer=setInterval(async()=>{try{await refreshToday();route()}catch(e){}},60e3);
   note();route();
 }
@@ -175,7 +176,20 @@ function note(){
 const live=g=>['In progress','Half time','End period'].includes(g.state?.description);
 const done=g=>g.state?.description==='Finished';
 function sc(g){const m=String(g.state?.score?.current||'').match(/(\d+)\s*-\s*(\d+)/);return m?{h:+m[1],a:+m[2]}:null}
-const wk=g=>{const m=String(g.round||'').match(/(\d+)\s*$/);return m?+m[1]:0};
+/* Weeks are worked out from game dates (Tuesday to Monday, like the NFL calendar), since Highlightly's round field doesn't carry a week number */
+const DAY=864e5,shift=t=>Date.parse(t)-10*36e5;
+function calcStart(){
+  const reg=S.games.filter(g=>!/pre/i.test(g.round||'')).map(g=>shift(g.date)).filter(n=>!isNaN(n));
+  if(!reg.length)return null;
+  const f=new Date(Math.min(...reg)),d=Date.UTC(f.getUTCFullYear(),f.getUTCMonth(),f.getUTCDate());
+  return d-((new Date(d).getUTCDay()-2+7)%7)*DAY;
+}
+const wk=g=>{
+  if(S.start==null){const m=String(g.round||'').match(/(\d+)\s*$/);return m?+m[1]:0}
+  if(/pre/i.test(g.round||''))return 0;
+  return Math.max(1,Math.floor((shift(g.date)-S.start)/(7*DAY))+1);
+};
+const wkName=n=>n===0?'Preseason':n<=18?'Week '+n:({19:'Wild Card',20:'Divisional',21:'Conference'}[n]||'Super Bowl');
 const qn=p=>p>4?'OT':'Q'+p;
 function status(g){
   const s=g.state||{},d=s.description;
@@ -202,12 +216,13 @@ function pickWeek(){
 }
 function scores(){
   tabs('scores');const w=weeks();S.week=pickWeek();
-  const gs=S.games.filter(g=>wk(g)===S.week).sort((a,b)=>new Date(a.date)-new Date(b.date)||live(b)-live(a));
-  const i=w.indexOf(S.week),days=new Map();
-  for(const g of gs){const k=new Date(g.date).toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'});if(!days.has(k))days.set(k,[]);days.get(k).push(g)}
-  const first=gs[0]&&new Date(gs[0].date),last=gs.length&&new Date(gs[gs.length-1].date),f=d=>d.toLocaleDateString([],{month:'short',day:'numeric'});
+  const gs=S.games.filter(g=>wk(g)===S.week).sort((a,b)=>new Date(b.date)-new Date(a.date));
+  const i=w.indexOf(S.week),days=new Map(),now=gs.filter(live);
+  if(now.length)days.set('Live now',now);
+  for(const g of gs.filter(g=>!live(g))){const k=new Date(g.date).toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'});if(!days.has(k))days.set(k,[]);days.get(k).push(g)}
+  const first=gs.length&&new Date(gs[gs.length-1].date),last=gs.length&&new Date(gs[0].date),f=d=>d.toLocaleDateString([],{month:'short',day:'numeric'});
   $('view').innerHTML=`<div class="week"><button class="nav" id="pw" aria-label="Previous week" ${i<=0?'disabled':''}>‹</button>
-   <h1>Week ${esc(S.week)}<span>${first?esc(f(first)+' – '+f(last)):''}</span></h1>
+   <h1>${esc(wkName(S.week))}<span>${first?esc(f(first)+' – '+f(last)):''}</span></h1>
    <button class="nav" id="nw" aria-label="Next week" ${i>=w.length-1?'disabled':''}>›</button></div>`+
    (gs.length?[...days].map(([d,arr])=>`<div class="day">${esc(d)}</div><div class="grid">${arr.map(card).join('')}</div>`).join(''):'<p class="empty">No games this week.</p>');
   $('pw').onclick=()=>{S.week=w[i-1];scores()};$('nw').onclick=()=>{S.week=w[i+1];scores()};
@@ -244,7 +259,7 @@ function head(g,d){
   const q=[['firstPeriod','Q1'],['secondPeriod','Q2'],['thirdPeriod','Q3'],['fourthPeriod','Q4'],['firstOvertimePeriod','OT']].filter(([k])=>sco[k]);
   const ls=v=>String(v).match(/(\d+)\s*-\s*(\d+)/)||[0,'',''];
   const v=g.venue?[g.venue.name,g.venue.city].filter(Boolean).join(', '):'';
-  let h=`<a class="back" href="#scores">‹ Week ${esc(wk(g))}</a>
+  let h=`<a class="back" href="#scores">‹ ${esc(wkName(wk(g)))}</a>
   <section class="hero"><div class="tm">${chip(g.awayTeam,1)}${esc(g.awayTeam?.displayName)}</div>
    <div><div class="big-sc">${s?esc(s.a+' – '+s.h):'vs'}</div><div class="stx">${st.live?'<span class="dot"></span>':''}${esc(st.t)}${v?'<small>'+esc(v)+'</small>':''}</div></div>
    <div class="tm">${chip(g.homeTeam,1)}${esc(g.homeTeam?.displayName)}</div></section>`;
