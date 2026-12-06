@@ -1418,11 +1418,17 @@ async function playerPage(id){
   $('view').innerHTML='<p class="empty">Loading player…</p>';
   const [b,s,l]=await Promise.allSettled([cached('pb.'+id,12*36e5,()=>ej(`${ESPNW}/athletes/${id}`).then(j=>{const p=j.athlete||j;return{nm:p.displayName||p.fullName,pos:p.position?.displayName||p.position?.name,pa:p.position?.abbreviation,j:p.jersey,t:ALIAS[p.team?.abbreviation]||p.team?.abbreviation,tn:p.team?.displayName,age:p.age,ht:p.displayHeight,wt:p.displayWeight,exp:p.displayExperience||(p.experience?.years!=null?p.experience.years+' yrs':''),col:p.college?.name,st:p.status?.name,inj:(p.injuries||[]).map(i=>[i.status,i.details?.type||i.type?.description||''].filter(Boolean).join(' · '))[0]||''}})),
     cached('ps.'+id,36e5,()=>ej(`${ESPNW}/athletes/${id}/stats`).then(j=>(j.categories||[]).map(c=>{const cur=(c.statistics||[]).find(x=>x.season?.year===SEASON)||(c.statistics||[]).slice(-1)[0];return{n:c.displayName||c.name,labels:c.labels||[],dn:c.displayNames||[],cur:cur?.stats||[],yr:cur?.season?.year,tot:c.totals||[]}}))),
-    cached('pl2.'+id,36e5,()=>ej(`${ESPNW}/athletes/${id}/gamelog?season=${SEASON}`).then(j=>{const st=(j.seasonTypes||[]).find(x=>/regular/i.test(x.displayName||''))||j.seasonTypes?.[0];const evs=[];
+    cached('pl3.'+id,36e5,()=>ej(`${ESPNW}/athletes/${id}/gamelog?season=${SEASON}`).then(j=>{
+      /* which stat category each column belongs to, so defense columns can be told apart */
+      const cat=[];for(const c of j.categories||[])for(let k=0;k<(c.count||0);k++)cat.push(c.name||c.displayName||'');const st=(j.seasonTypes||[]).find(x=>/regular/i.test(x.displayName||''))||j.seasonTypes?.[0];const evs=[];
       for(const c of st?.categories||[])for(const e of c.events||[])evs.push({id:e.eventId,stats:e.stats});
-      return{labels:j.labels||[],names:j.names||[],dn:j.displayNames||[],ev:evs.map(e=>{const m=j.events?.[e.id]||{};return{id:e.id,wk:m.week,at:m.atVs,opp:ALIAS[m.opponent?.abbreviation]||m.opponent?.abbreviation,res:m.gameResult,sc:m.score,stats:e.stats}})}}))]);
+      return{labels:j.labels||[],names:j.names||[],dn:j.displayNames||[],cat:cat.length===(j.labels||[]).length?cat:null,ev:evs.map(e=>{const m=j.events?.[e.id]||{};return{id:e.id,wk:m.week,at:m.atVs,opp:ALIAS[m.opponent?.abbreviation]||m.opponent?.abbreviation,res:m.gameResult,sc:m.score,stats:e.stats}})}}))]);
   if(location.hash!=='#player-'+id)return;
-  const B=b.status==='fulfilled'?b.value:null,ST=s.status==='fulfilled'?s.value:[],GL=l.status==='fulfilled'?l.value:null;
+  const B=b.status==='fulfilled'?b.value:null;let ST=s.status==='fulfilled'?s.value:[],GL=l.status==='fulfilled'?l.value:null;
+  /* offensive players and specialists show no defense stats: drop defensive categories and game-log columns */
+  if(B&&!DEF_POS.has(B.pa)){ST=ST.filter(c=>!DEF_CAT.test(c.n));
+    if(GL){const keep=GL.labels.map((x,i)=>GL.cat?!DEF_CAT.test(GL.cat[i]):!DEF_COLS.has(GL.names?.[i]));
+      if(keep.some(k=>!k)){const f=a=>(a||[]).filter((x,i)=>keep[i]);GL={...GL,labels:f(GL.labels),names:f(GL.names),dn:f(GL.dn),cat:GL.cat&&f(GL.cat),ev:GL.ev.map(e=>({...e,stats:f(e.stats)}))}}}}
   if(!B){$('view').innerHTML='<p class="empty">Couldn’t load this player from ESPN right now.</p>';return}
   const col='#'+(COL[B.t]||'3b4a41');
   const facts=[['Position',B.pos],['Age',B.age],['Height',B.ht],['Weight',B.wt],['Experience',B.exp],['College',B.col],['Status',B.inj||B.st]].filter(f=>f[1]!=null&&f[1]!=='');
@@ -1586,6 +1592,7 @@ const GL_MAP={completions:'passing.completions',passingYards:'passing.passingYar
   fieldGoalsMade:'kicking.fieldGoalsMade',totalKickingPoints:'kicking.totalKickingPoints',longFieldGoalMade:'kicking.longFieldGoalMade'};
 /* sacks and interceptions are good for a defender and bad for a quarterback, so they only count for defensive players */
 const GL_DEF={sacks:'defensive.sacks',interceptions:'interceptions.interceptions'};
+const DEF_CAT=/defens|^interceptions$|tackl/i,DEF_COLS=new Set(['totalTackles','soloTackles','assistTackles','tacklesForLoss','QBHits','passesDefended','interceptionYards','longInterception','defensiveTouchdowns','fumblesForced','stuffs','stuffYards','safeties','kicksBlocked','sacksYardsLost','avgInterceptionYards']);
 const DEF_POS=new Set(['DE','DT','NT','DL','LB','OLB','ILB','MLB','EDGE','CB','S','FS','SS','DB']);
 async function weekTop5(w){
   const k='w5.'+SEASON+'.'+w,c=store.get(k);if(c)return c;
