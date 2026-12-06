@@ -11,6 +11,11 @@
    COLOUR and TYPE: turf green, chalk white, one hot orange for live; Saira Condensed numerals, Inter text.
    LAYOUT: sticky turf header with tabs, a week bar, then cards in one or two columns. */
 :root{color-scheme:light dark;--bg:light-dark(#f2f5f0,#08130d);--card:light-dark(#fff,#10211a);--ink:light-dark(#0c1a12,#ecf3ee);--mut:light-dark(#5a6b60,#93a89b);--line:light-dark(#dde5df,#1d3328);--turf:#0e4d2f;--hot:#ff4f1a;--num:"Saira Condensed",Impact,sans-serif}
+.heat{width:100%;max-width:560px;display:block;margin:6px 0}.heat .hq{font:800 13px var(--num);fill:var(--ink)}.heat .hf{fill:#0e4d2f}.heat .hez{fill:#0a3a23}.heat .hez.opp{fill:#3a1a12}
+.heat .hl{stroke:rgba(255,255,255,.22);stroke-width:.6}.heat .hl.mid{stroke:rgba(255,255,255,.5)}.heat .dtd{fill:#fff;stroke:#b3140a;stroke-width:1.4}.heat .dfg{fill:#ffd84a;stroke:#5a4300;stroke-width:1}
+.heat .hp{font:800 14px var(--num);fill:var(--ink)}.heat .hs,.heat .hy{font:600 9px system-ui;fill:var(--mut)}.heat .hy{text-anchor:middle}
+.hseg{margin:0 0 8px}.hot{display:grid;gap:4px;max-width:560px}.hrow{display:grid;grid-template-columns:34px 1fr auto;gap:8px;font-size:13px}.hcap{font-size:12px}
+.lg{white-space:nowrap}.lg i{display:inline-block;width:8px;height:8px;margin:0 3px 0 2px;vertical-align:middle}.ldt{background:#fff;border:1.5px solid #b3140a;border-radius:50%}.lfg{background:#ffd84a;transform:rotate(45deg)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -1100,6 +1105,96 @@ function stadiumPage(a){
     <p class="muted">Stadium details from Wikipedia’s list of current NFL stadiums; name and games from ESPN.</p>`;
   const im=$('thumbw');if(im&&!im.src)stadiumThumb(a).then(u=>{if($('thumbw'))$('thumbw').src=u}).catch(()=>{});
 }
+/* ---------- scoring heat map: ESPN play-by-play, per team, per quarter ---------- */
+/* compact one finished game: for each offense, its plays [quarter, yard line from own goal (0) to opponent goal (100), on a scoring drive 0/1]
+   plus each TD/FG snap [quarter, yard line, 'TD'|'FG'] and points by quarter from the scoring plays */
+const SKIP_PLAY=/kickoff|punt|timeout|end of|end period|two-minute|extra point|two-point|coin toss|^penalty$/i;
+function pbpCompact(j){
+  const out={},T=x=>{x=ALIAS[x]||x;return out[x]=out[x]||{p:[],s:[],q:{}}};
+  for(const d of j.drives?.previous||[]){
+    const ab=d.team?.abbreviation;if(!ab)continue;const t=T(ab),tid=d.team?.id,res=(d.result||d.shortDisplayResult||'').toUpperCase();
+    const scored=d.isScore&&/^(TD|FG)/.test(res)?1:0;let last=null;
+    for(const p of d.plays||[]){
+      const ty=p.type?.text||'',q=p.period?.number,y=p.start?.yardsToEndzone;
+      if(SKIP_PLAY.test(ty)||q==null||y==null||y<0||y>100)continue;
+      if(tid&&p.start?.team?.id&&p.start.team.id!=tid)continue;
+      const row=[q,100-y,scored];t.p.push(row);
+      if(p.scoringPlay&&/touchdown|field goal good/i.test(ty))last=[q,100-y,/field goal/i.test(ty)?'FG':'TD'];
+    }
+    if(scored&&!last){const ps=t.p.filter(r=>r[2]);const r=ps[ps.length-1];if(r)last=[r[0],r[1],res.startsWith('FG')?'FG':'TD']}
+    if(scored&&last)t.s.push(last);
+  }
+  /* points per quarter for each team, from the running score on each scoring play */
+  let h=0,a=0;const comp=j.header?.competitions?.[0]?.competitors||[];
+  const H=ALIAS[comp.find(c=>c.homeAway==='home')?.team?.abbreviation],A=ALIAS[comp.find(c=>c.homeAway==='away')?.team?.abbreviation];
+  const hA=comp.find(c=>c.homeAway==='home')?.team?.abbreviation,aA=comp.find(c=>c.homeAway==='away')?.team?.abbreviation;
+  for(const s of j.scoringPlays||[]){const q=s.period?.number,dh=(s.homeScore??h)-h,da=(s.awayScore??a)-a;h=s.homeScore??h;a=s.awayScore??a;
+    if(dh>0){const t=T(H||hA);t.q[q]=(t.q[q]||0)+dh}if(da>0){const t=T(A||aA);t.q[q]=(t.q[q]||0)+da}}
+  return out;
+}
+async function pbpForGame(id){
+  S.pbp=S.pbp||{};if(S.pbp[id])return S.pbp[id];
+  const c=store.get('pbp1.'+id);if(c)return S.pbp[id]=c;
+  const d=pbpCompact(await ej(`${ESPN}/summary?event=${id}`));store.set('pbp1.'+id,d);return S.pbp[id]=d;
+}
+/* load every finished game of a team, four at a time; calls back as games arrive */
+async function teamPbp(a,games,tick){
+  const ids=games.filter(done).map(g=>g.id),q=[...ids];let n=0,fail=0;
+  const work=async()=>{while(q.length){const id=q.shift();try{await pbpForGame(id)}catch(e){fail++}n++;tick(n,ids.length,fail)}};
+  await Promise.all([work(),work(),work(),work()]);return{n,fail};
+}
+const pbGet=id=>{S.pbp=S.pbp||{};if(!S.pbp[id]){const c=store.get('pbp1.'+id);if(c)S.pbp[id]=c}return S.pbp[id]};
+window.setHeat=m=>{S.heatMode=m;teamPageRepaint&&teamPageRepaint()};
+const QN=q=>q<=4?'Q'+q:'OT';
+/* heat colour for 0..1: field green → yellow → orange → red */
+function heatCol(t){const S=[[0,[14,77,47,0]],[.15,[60,140,60,.45]],[.4,[240,214,60,.8]],[.7,[255,140,26,.92]],[1,[230,40,30,1]]];
+  for(let i=1;i<S.length;i++)if(t<=S[i][0]){const [a,x]=S[i-1],[b,y]=S[i],f=(t-a)/(b-a||1),m=k=>x[k]+(y[k]-x[k])*f;return `rgba(${m(0)|0},${m(1)|0},${m(2)|0},${m(3).toFixed(2)})`}
+  return 'rgba(230,40,30,1)'}
+const ydLabel=p=>p===50?'50':p>=100?'the goal line':p<50?'Own '+p:'Opp '+(100-p);
+function heatHTML(a,games,msg){
+  const ids=games.filter(done).map(g=>g.id),got=ids.filter(pbGet);
+  if(!got.length)return `<section class="sec"><h2>Scoring Heat Map</h2><p class="muted">${esc(msg||'Loading play-by-play…')}</p></section>`;
+  const BIN=5,NB=20,rows={},all={},dots={},pts={},rate=S.heatMode==='rate';
+  for(const id of got){const t=S.pbp[id][a];if(!t)continue;
+    for(const [q,y,sc] of t.p){const k=Math.min(q,5),b=Math.min(NB-1,Math.floor(y/BIN));(all[k]=all[k]||Array(NB).fill(0))[b]++;if(sc)(rows[k]=rows[k]||Array(NB).fill(0))[b]++}
+    for(const s of t.s){const k=Math.min(s[0],5);(dots[k]=dots[k]||[]).push(s)}
+    for(const [q,v] of Object.entries(t.q)){const k=Math.min(+q,5);pts[k]=(pts[k]||0)+v}}
+  const qs=[1,2,3,4].concat(rows[5]||dots[5]||pts[5]?[5]:[]);
+  /* smooth each row a little so the heat flows instead of stepping */
+  const sm=r=>r.map((v,i)=>.5*v+.25*(r[i-1]??v)+.25*(r[i+1]??v));
+  const Z=Array(NB).fill(0),R={};
+  /* volume: plays on scoring drives in each zone. rate: of every snap from that zone, the share that came on a drive ending in points */
+  qs.forEach(q=>{const s=sm(rows[q]||Z);R[q]=rate?s.map((v,i)=>{const n=sm(all[q]||Z)[i];return n>=3?v/n:0}):s});
+  const vals=qs.flatMap(q=>R[q]),mx=Math.max(rate?.01:1,...vals),mn=rate?0:Math.min(...vals.filter(v=>v>0),mx);
+  const W=340,EZ=20,FW=W-2*EZ,RH=34,GAP=10,LX=34,PX=W+LX+6,TW=PX+44,H=qs.length*(RH+GAP)+22;
+  const x=y=>LX+EZ+y/100*FW;
+  let svg=`<svg viewBox="0 0 ${TW} ${H}" class="heat" role="img" aria-label="Scoring heat map by quarter"><defs>`;
+  qs.forEach(q=>{svg+=`<linearGradient id="hg${q}" x1="0" x2="1">${R[q].map((v,i)=>`<stop offset="${((i+.5)/NB).toFixed(3)}" stop-color="${heatCol(v<=0?0:Math.pow(Math.max(0,(v-mn*.6)/(mx-mn*.6)),1.4))}"/>`).join('')}</linearGradient>`});
+  svg+=`</defs>`;
+  qs.forEach((q,i)=>{const y0=i*(RH+GAP);
+    svg+=`<text x="0" y="${y0+RH/2+5}" class="hq">${QN(q)}</text>`;
+    svg+=`<rect x="${LX}" y="${y0}" width="${EZ}" height="${RH}" class="hez"/><rect x="${LX+EZ+FW}" y="${y0}" width="${EZ}" height="${RH}" class="hez opp"/>`;
+    svg+=`<rect x="${LX+EZ}" y="${y0}" width="${FW}" height="${RH}" class="hf"/>`;
+    for(let yd=10;yd<100;yd+=10)svg+=`<line x1="${x(yd)}" x2="${x(yd)}" y1="${y0}" y2="${y0+RH}" class="hl${yd===50?' mid':''}"/>`;
+    svg+=`<rect x="${LX+EZ}" y="${y0}" width="${FW}" height="${RH}" fill="url(#hg${q})"/>`;
+    (dots[q]||[]).forEach((s,k)=>{const cx=x(s[1]),cy=y0+6+((k*37)%(RH-12));
+      svg+=s[2]==='FG'?`<rect x="${cx-3.5}" y="${cy-3.5}" width="7" height="7" transform="rotate(45 ${cx} ${cy})" class="dfg"/>`:`<circle cx="${cx}" cy="${cy}" r="3.6" class="dtd"/>`});
+    svg+=`<text x="${PX}" y="${y0+RH/2-1}" class="hp">${pts[q]||0}</text><text x="${PX}" y="${y0+RH/2+11}" class="hs">${(((pts[q]||0)/got.length)).toFixed(1)}/g</text>`});
+  const by=qs.length*(RH+GAP)+8;
+  [[10,'10'],[25,'25'],[50,'50'],[75,'25'],[90,'10']].forEach(([yd,l])=>svg+=`<text x="${x(yd)}" y="${by}" class="hy">${l}</text>`);
+  svg+=`<text x="${LX+EZ/2}" y="${by}" class="hy">Own</text><text x="${LX+EZ+FW+EZ/2}" y="${by}" class="hy">Opp</text></svg>`;
+  /* hottest stretch of the field in each quarter: the 10-yard window with the most scoring-drive plays */
+  const hot=qs.map(q=>{const r=R[q]||[];let b=-1,bi=0;for(let i=0;i<NB-1;i++){const v=(r[i]||0)+(r[i+1]||0);if(v>b){b=v;bi=i}}
+    if(b<=0||!(rows[q]||[]).some(v=>v))return `<div class="hrow"><b>${QN(q)}</b><span class="muted">No scoring drives yet</span></div>`;
+    const lo=bi*BIN,hi=lo+10,td=(dots[q]||[]).filter(s=>s[2]==='TD').length,fg=(dots[q]||[]).filter(s=>s[2]==='FG').length;
+    return `<div class="hrow"><b>${QN(q)}</b><span>Hottest ${esc(ydLabel(lo))} to ${esc(ydLabel(hi))}</span><span class="muted">${td} TD · ${fg} FG</span></div>`}).join('');
+  return `<section class="sec"><h2>Scoring Heat Map</h2>
+    <div class="seg2 hseg"><a href="javascript:void 0" onclick="setHeat('vol')" class="${rate?'':'on'}">Volume</a><a href="javascript:void 0" onclick="setHeat('rate')" class="${rate?'on':''}">Scoring Rate</a></div>
+    <p class="muted hcap">Each strip is the field: own goal line on the left, opponent's end zone on the right. ${rate?'Hotter means a snap from that spot is more likely to be on a drive that ends in points.':'Hotter means more of this team’s snaps on drives that end in points happen there.'}</p>
+    <p class="muted hcap"><span class="lg"><i class="ldt"></i>TD snap</span> <span class="lg"><i class="lfg"></i>FG snap</span> · Right: points in that quarter, total and per game</p>
+    ${svg}<div class="hot">${hot}</div>
+    <p class="muted">${got.length} of ${ids.length} games · play-by-play from ESPN${msg?' · '+esc(msg):''}</p></section>`;
+}
 let teamPageRepaint=null;
 async function teamPage(a,view){
   view=view==='roster'?'roster':'overview';const myHash='#team-'+a+(view==='roster'?'-roster':'');
@@ -1159,12 +1254,15 @@ async function teamPage(a,view){
   const seg=`<div class="seg2 tseg"><a href="#team-${esc(a)}" class="${view==='overview'?'on':''}">Overview</a><a href="#team-${esc(a)}-roster" class="${view==='roster'?'on':''}">Roster</a></div>`;
   const paint=(all,msg)=>{if(location.hash!==myHash)return;
     $('view').innerHTML=head+seg+(view==='roster'?(S.roster?.[a]?rosterHTML(a,S.roster[a]):S.rosterFail?.[a]?'<p class="empty">Couldn’t load the roster from ESPN right now.</p>':'<p class="empty">Loading roster…</p>')+'<p class="muted">Roster from ESPN.</p>'
-      :formH+nextH+(msg?`<p class="muted">${esc(msg)}</p>`:'')+statsHTML(all)+splits+schedF()+`<p class="muted">Season stats from ESPN; record, form and splits from game results. Ranks are out of all 32 teams.</p>`)};
+      :formH+nextH+heatHTML(a,games,S.pbpMsg?.[a])+(msg?`<p class="muted">${esc(msg)}</p>`:'')+statsHTML(all)+splits+schedF()+`<p class="muted">Season stats from ESPN; record, form and splits from game results. Ranks are out of all 32 teams.</p>`)};
   paint(null,'Loading season stats…');
   let allStats=null,stMsg='Loading season stats…';
   if(!S.roster?.[a])rosterData(a).then(R=>{S.roster=S.roster||{};S.roster[a]=R;teamPageRepaint&&teamPageRepaint()}).catch(()=>{S.rosterFail=S.rosterFail||{};S.rosterFail[a]=1;teamPageRepaint&&teamPageRepaint()});
   if(!S.esch?.[a])espnSchedule(a).then(d=>{S.esch=S.esch||{};S.esch[a]=d;teamPageRepaint&&teamPageRepaint()}).catch(()=>{S.eschFail=S.eschFail||{};S.eschFail[a]=1;teamPageRepaint&&teamPageRepaint()});
   teamPageRepaint=()=>paint(allStats,stMsg);
+  S.pbpMsg=S.pbpMsg||{};
+  {const nd=games.filter(done).length;if(nd&&!games.filter(done).every(g=>pbGet(g.id))){let last=0;
+    teamPbp(a,games,(n,t,f)=>{S.pbpMsg[a]=n<t?`Loading play-by-play ${n}/${t}…`:f?`${f} game${f>1?'s':''} couldn’t load`:'';if(n===t||Date.now()-last>600){last=Date.now();location.hash===myHash&&teamPageRepaint()}})}}
   if(STAD[a]&&!store.get('thumb27.'+a))stadiumThumb(a).then(()=>teamPageRepaint&&location.hash===myHash&&teamPageRepaint()).catch(()=>{});
   try{Object.assign(me,await espnTeamStats(a));stMsg='Ranking against the league…';paint(null,stMsg);allStats=await espnAll();stMsg='';paint(allStats,'')}
   catch(e){stMsg='Couldn’t load season stats from ESPN right now. Record, form and splits below come from game results.';paint(null,stMsg)}
