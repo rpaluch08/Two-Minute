@@ -1110,7 +1110,7 @@ function stadiumPage(a){
    plus each TD/FG snap [quarter, yard line, 'TD'|'FG'] and points by quarter from the scoring plays */
 const SKIP_PLAY=/kickoff|punt|timeout|end of|end period|two-minute|extra point|two-point|coin toss|^penalty$/i;
 function pbpCompact(j){
-  const out={},T=x=>{x=ALIAS[x]||x;return out[x]=out[x]||{p:[],s:[],q:{}}};
+  const out={},T=x=>{x=ALIAS[x]||x;return out[x]=out[x]||{p:[],s:[],q:{},e:[]}};
   for(const d of j.drives?.previous||[]){
     const ab=d.team?.abbreviation;if(!ab)continue;const t=T(ab),tid=d.team?.id,res=(d.result||d.shortDisplayResult||'').toUpperCase();
     const scored=d.isScore&&/^(TD|FG)/.test(res)?1:0;let last=null;
@@ -1119,6 +1119,7 @@ function pbpCompact(j){
       if(SKIP_PLAY.test(ty)||q==null||y==null||y<0||y>100)continue;
       if(tid&&p.start?.team?.id&&p.start.team.id!=tid)continue;
       const row=[q,100-y,scored];t.p.push(row);
+      const pe=playEvent(p.text||'',ty);if(pe)t.e.push([q,100-y,...pe]);
       if(p.scoringPlay&&/touchdown|field goal good/i.test(ty))last=[q,100-y,/field goal/i.test(ty)?'FG':'TD'];
     }
     if(scored&&!last){const ps=t.p.filter(r=>r[2]);const r=ps[ps.length-1];if(r)last=[r[0],r[1],res.startsWith('FG')?'FG':'TD']}
@@ -1134,16 +1135,33 @@ function pbpCompact(j){
 }
 async function pbpForGame(id){
   S.pbp=S.pbp||{};if(S.pbp[id])return S.pbp[id];
-  const c=store.get('pbp1.'+id);if(c)return S.pbp[id]=c;
-  const d=pbpCompact(await ej(`${ESPN}/summary?event=${id}`));store.set('pbp1.'+id,d);return S.pbp[id]=d;
+  const c=store.get('pbp2.'+id);if(c)return S.pbp[id]=c;
+  const d=pbpCompact(await ej(`${ESPN}/summary?event=${id}`));store.set('pbp2.'+id,d);return S.pbp[id]=d;
 }
+/* who did what on a play, read from ESPN's play text (the feed has no player ids on plays):
+   ['P', passer, receiver, yards, td] for a completion, ['R', rusher, yards, td] for a run. Names are as ESPN abbreviates them, e.g. "A.St. Brown" */
+const NM="([A-Z][A-Za-z'\\-]*\\.(?:[A-Z][A-Za-z'\\-]*\\.)*\\s?[A-Z][A-Za-z'\\-.]*(?: (?:[A-Z][A-Za-z'\\-.]*|Jr\\.|Sr\\.|II|III|IV))*?)";
+const RX_PASS=new RegExp('^'+NM+' pass (?:(?:short|deep) )?(?:(?:left|right|middle) )?to '+NM+'(?= to | for | ran | pushed | at |[.,]|$)'),RX_RUN=new RegExp('^'+NM+' (?=[a-z(])');
+function playEvent(tx,ty){
+  if(/NULLIFIED|No Play|REVERSED/i.test(tx))return null;
+  tx=tx.replace(/^(\([^)]*\)\s*)+/,'');
+  const yd=/for no gain/i.test(tx)?0:+((tx.match(/for (-?\d+) yards?/)||[])[1]??NaN),td=/TOUCHDOWN/.test(tx)?1:0;
+  if(isNaN(yd)&&!td)return null;const y=isNaN(yd)?0:yd;
+  if(/pass/i.test(ty)&&!/incomplet|intercept|sack/i.test(ty)&&!/incomplete|INTERCEPTED/.test(tx)){const m=tx.match(RX_PASS);if(m)return['P',m[1],m[2],y,td]}
+  if(/rush/i.test(ty)&&!/kneel/i.test(tx)){const m=tx.match(RX_RUN);if(m)return['R',m[1],y,td]}
+  return null;
+}
+/* match key: first initial + surname, letters only, no Jr./III: "A.St. Brown" and "Amon-Ra St. Brown" both give "astbrown" */
+const nmKey=(n,abbr)=>{n=String(n||'').replace(/\s+(Jr|Sr|II|III|IV|V)\.?$/i,'').trim();
+  const sur=abbr?n.replace(/^([A-Z][A-Za-z'\-]*\.(?=[A-Za-z]))+/,''):n.split(' ').slice(1).join(' ');return (n[0]+sur).toLowerCase().replace(/[^a-z]/g,'')};
+const lastKey=(n,abbr)=>nmKey(n,abbr).slice(1);
 /* load every finished game of a team, four at a time; calls back as games arrive */
 async function teamPbp(a,games,tick){
   const ids=games.filter(done).map(g=>g.id),q=[...ids];let n=0,fail=0;
   const work=async()=>{while(q.length){const id=q.shift();try{await pbpForGame(id)}catch(e){fail++}n++;tick(n,ids.length,fail)}};
   await Promise.all([work(),work(),work(),work()]);return{n,fail};
 }
-const pbGet=id=>{S.pbp=S.pbp||{};if(!S.pbp[id]){const c=store.get('pbp1.'+id);if(c)S.pbp[id]=c}return S.pbp[id]};
+const pbGet=id=>{S.pbp=S.pbp||{};if(!S.pbp[id]){const c=store.get('pbp2.'+id);if(c)S.pbp[id]=c}return S.pbp[id]};
 window.setHeat=m=>{S.heatMode=m;teamPageRepaint&&teamPageRepaint()};
 const QN=q=>q<=4?'Q'+q:'OT';
 /* heat colour for 0..1: field green → yellow → orange → red */
@@ -1194,6 +1212,60 @@ function heatHTML(a,games,msg){
     <p class="muted hcap"><span class="lg"><i class="ldt"></i>TD snap</span> <span class="lg"><i class="lfg"></i>FG snap</span> · Right: points in that quarter, total and per game</p>
     ${svg}<div class="hot">${hot}</div>
     <p class="muted">${got.length} of ${ids.length} games · play-by-play from ESPN${msg?' · '+esc(msg):''}</p></section>`;
+}
+/* ---------- player heat map (QB, RB, WR, TE): where on the field the player piles up yards, quarter by quarter ---------- */
+const HEAT_POS={QB:'qb',RB:'rb',FB:'rb',WR:'wr',TE:'wr'};
+function heatStrips(qs,R,dots,right,id){
+  const NB=R[qs[0]].length,vals=qs.flatMap(q=>R[q]),mx=Math.max(1e-9,...vals),nz=vals.filter(v=>v>0),mn=nz.length?Math.min(...nz):0;
+  const W=340,EZ=20,FW=W-2*EZ,RH=34,GAP=10,LX=34,PX=W+LX+6,TW=PX+52,H=qs.length*(RH+GAP)+22,x=y=>LX+EZ+y/100*FW;
+  let svg=`<svg viewBox="0 0 ${TW} ${H}" class="heat" role="img" aria-label="Heat map by quarter"><defs>`;
+  qs.forEach(q=>{svg+=`<linearGradient id="${id}${q}" x1="0" x2="1">${R[q].map((v,i)=>`<stop offset="${((i+.5)/NB).toFixed(3)}" stop-color="${heatCol(v<=0?0:Math.pow(Math.max(0,(v-mn*.6)/(mx-mn*.6)),1.4))}"/>`).join('')}</linearGradient>`});
+  svg+='</defs>';
+  qs.forEach((q,i)=>{const y0=i*(RH+GAP);
+    svg+=`<text x="0" y="${y0+RH/2+5}" class="hq">${QN(q)}</text><rect x="${LX}" y="${y0}" width="${EZ}" height="${RH}" class="hez"/><rect x="${LX+EZ+FW}" y="${y0}" width="${EZ}" height="${RH}" class="hez opp"/><rect x="${LX+EZ}" y="${y0}" width="${FW}" height="${RH}" class="hf"/>`;
+    for(let yd=10;yd<100;yd+=10)svg+=`<line x1="${x(yd)}" x2="${x(yd)}" y1="${y0}" y2="${y0+RH}" class="hl${yd===50?' mid':''}"/>`;
+    svg+=`<rect x="${LX+EZ}" y="${y0}" width="${FW}" height="${RH}" fill="url(#${id}${q})"/>`;
+    (dots[q]||[]).forEach((s,k)=>{const cx=x(s[1]),cy=y0+6+((k*37)%(RH-12));
+      svg+=s[2]==='FG'?`<rect x="${cx-3.5}" y="${cy-3.5}" width="7" height="7" transform="rotate(45 ${cx} ${cy})" class="dfg"/>`:`<circle cx="${cx}" cy="${cy}" r="3.6" class="dtd"/>`});
+    const [a,b]=right(q);svg+=`<text x="${PX}" y="${y0+RH/2-1}" class="hp">${esc(a)}</text><text x="${PX}" y="${y0+RH/2+11}" class="hs">${esc(b)}</text>`});
+  const by=qs.length*(RH+GAP)+8;
+  [[10,'10'],[25,'25'],[50,'50'],[75,'25'],[90,'10']].forEach(([yd,l])=>svg+=`<text x="${x(yd)}" y="${by}" class="hy">${l}</text>`);
+  return svg+`<text x="${LX+EZ/2}" y="${by}" class="hy">Own</text><text x="${LX+EZ+FW+EZ/2}" y="${by}" class="hy">Opp</text></svg>`;
+}
+/* every completion or run credited to this player in the given games: [quarter, yard line, kind, yards, td] with kind pass/rec/rush */
+function playerPlays(B,evIds){
+  const pos=HEAT_POS[B.pa],full=nmKey(B.nm,0),ln=lastKey(B.nm,0),out=[];let used=0;
+  const scan=(match)=>{const r=[];for(const id of evIds){const G=pbGet(id);if(!G)continue;
+      const teams=B.t&&G[B.t]?[B.t]:Object.keys(G);
+      for(const t of teams)for(const e of G[t].e||[]){const [q,y,k]=e;
+        if(k==='P'){if(pos==='qb'&&match(e[3]))r.push([q,y,'pass',e[5],e[6]]);else if(pos!=='qb'&&match(e[4]))r.push([q,y,'rec',e[5],e[6]])}
+        else if(k==='R'&&match(e[3]))r.push([q,y,'rush',e[4],e[5]])}}return r};
+  let r=scan(n=>nmKey(n,1)===full);if(!r.length)r=scan(n=>lastKey(n,1)===ln);return r;
+}
+function playerHeatHTML(B,GL){
+  const pos=HEAT_POS[B.pa];if(!pos||!GL?.ev?.length)return'';
+  const ids=GL.ev.map(e=>e.id),got=ids.filter(pbGet);
+  const title=pos==='qb'?'Passing & Rushing Heat Map':pos==='rb'?'Rushing & Receiving Heat Map':'Receiving Heat Map';
+  const bad=ids.filter(i=>S.pbpErr?.[i]&&!pbGet(i)).length;
+  if(got.length+bad<ids.length)return `<section class="sec" id="pheat"><h2>${title}</h2><p class="muted">Loading play-by-play ${got.length}/${ids.length}…</p></section>`;
+  const P=playerPlays(B,got);
+  if(!P.length)return `<section class="sec" id="pheat"><h2>${title}</h2><p class="muted">No plays found for ${esc(B.nm)} in ESPN’s play-by-play yet.</p></section>`;
+  const NB=20,Z=()=>Array(NB).fill(0),raw={},dots={},yd={},td={},kind={};
+  for(const [q0,y,k,g,t] of P){const q=Math.min(q0,5);if(g>0)(raw[q]=raw[q]||Z())[Math.min(NB-1,Math.floor(y/5))]+=g;
+    yd[q]=(yd[q]||0)+g;if(t){td[q]=(td[q]||0)+1;(dots[q]=dots[q]||[]).push([q,y,'TD'])}
+    kind[q]=kind[q]||{};kind[q][k]=(kind[q][k]||0)+g}
+  const qs=[1,2,3,4].concat(raw[5]||yd[5]?[5]:[]),sm=r=>r.map((v,i)=>.5*v+.25*(r[i-1]??v)+.25*(r[i+1]??v)),R={};
+  qs.forEach(q=>R[q]=sm(raw[q]||Z()));
+  const svg=heatStrips(qs,R,dots,q=>[`${yd[q]||0} yds`,`${td[q]||0} TD`],'ph');
+  const KN={pass:'Pass',rush:'Rush',rec:'Rec'};
+  const rows=qs.map(q=>{const r=raw[q]||[];let b=-1,bi=0;for(let i=0;i<NB-1;i++){const v=(r[i]||0)+(r[i+1]||0);if(v>b){b=v;bi=i}}
+    const parts=Object.entries(kind[q]||{}).filter(([k])=>pos==='qb'||k!=='pass').map(([k,v])=>`${KN[k]} ${v}`).join(' · ');
+    return `<div class="hrow"><b>${QN(q)}</b><span>${b>0?`Hottest ${esc(ydLabel(bi*5))} to ${esc(ydLabel(bi*5+10))}`:'<span class="muted">No yards yet</span>'}</span><span class="muted">${esc(parts)}</span></div>`}).join('');
+  const what=pos==='qb'?'passing and rushing yards':pos==='rb'?'rushing and receiving yards':'receiving yards';
+  return `<section class="sec" id="pheat"><h2>${title}</h2>
+    <p class="muted hcap">Each strip is the field: own goal line on the left, opponent's end zone on the right. Hotter means more ${what} on plays snapped from that spot.</p>
+    <p class="muted hcap"><span class="lg"><i class="ldt"></i>TD snap</span> · Right: yards and TDs in that quarter</p>
+    ${svg}<div class="hot">${rows}</div><p class="muted">${got.length} games${bad?` · ${bad} couldn’t load`:''} · play-by-play from ESPN</p></section>`;
 }
 let teamPageRepaint=null;
 async function teamPage(a,view){
@@ -1369,10 +1441,16 @@ async function playerPage(id){
       return r?`<td class="t5" title="${esc(ord(r))} in the NFL in Week ${esc(e.wk)}">${esc(e.stats?.[i])}<sup>${esc(r)}</sup></td>`:`<td>${esc(e.stats?.[i]??'–')}</td>`}).join('')}</tr>`).join('')}</table></div>
     ${GL.labels.some((x,i)=>colKey(i))?(T5?`<p class="muted t5key" style="margin:6px 0 0"><span class="t5">12<sup>1</sup></span> Gold cells were top 5 in the NFL that week; the small number is the rank.${GL.ev.some(e=>e.wk&&!weekFinal(e.wk))?' This week’s ranks appear after its final game ends.':''}</p>`:`<p class="muted" style="margin:6px 0 0" id="t5msg">Checking weekly NFL ranks…</p>`):''}
     ${GL.labels.length>5?`<p class="muted" style="margin:6px 0 0">Swipe the table sideways for all ${GL.labels.length} stats.</p>`:''}</section>`}
+  h+=playerHeatHTML(B,GL);
   const career=ST.filter(c=>c.tot.some(v=>v&&v!=='-'));
   if(career.length)h+=`<section class="sec"><h2>Career totals</h2>${career.map(c=>`<h3 class="h3">${esc(c.n)}</h3><div class="tiles">${c.labels.map((lb,i)=>c.tot[i]&&c.tot[i]!=='-'?`<div><b>${esc(c.tot[i])}</b><span>${esc(lb)}</span></div>`:'').join('')}</div>`).join('')}</section>`;
   h+=`<p class="muted">Stats from ESPN.</p>`;
   $('view').innerHTML=h;
+  /* play-by-play for the heat map loads in the background and only that section is redrawn */
+  if(HEAT_POS[B.pa]&&GL?.ev?.length&&!GL.ev.every(e=>pbGet(e.id))){const ids=GL.ev.map(e=>e.id),q=[...ids];let last=0;
+    const redraw=()=>{const el=$('pheat');if(el&&location.hash==='#player-'+id)el.outerHTML=playerHeatHTML(B,GL)};
+    const work=async()=>{while(q.length){const g=q.shift();try{await pbpForGame(g)}catch(e){S.pbpErr=S.pbpErr||{};S.pbpErr[g]=1}if(Date.now()-last>500){last=Date.now();redraw()}}};
+    Promise.all([work(),work(),work(),work()]).then(redraw)}
   /* weekly top-5 ranks load on their own: saved weeks are instant, new weeks are checked once in the background */
   if(!S.top5?.[id]&&GL?.ev?.length&&GL.labels.some((x,i)=>colKey(i))&&!S.t5busy?.[id]){
     S.t5busy=S.t5busy||{};S.t5busy[id]=1;const wks=[...new Set(GL.ev.map(e=>e.wk).filter(Boolean))].sort((x,y)=>x-y),out={};
