@@ -14,7 +14,7 @@ const EXP={
  2021:{AFC:'TEN KC BUF CIN LV NE PIT',NFC:'GB TB DAL LAR ARI SF PHI'},
  2022:{AFC:'KC BUF CIN JAX LAC BAL MIA',NFC:'PHI SF MIN TB DAL NYG SEA'},
  2023:{AFC:'BAL BUF KC HOU CLE MIA PIT',NFC:'SF DAL DET TB PHI LAR GB'},
- 2024:{AFC:'KC BUF BAL HOU PIT LAC DEN',NFC:'DET PHI TB LAR MIN WSH GB'}};
+ 2024:{AFC:'KC BUF BAL HOU LAC PIT DEN',NFC:'DET PHI TB LAR MIN WSH GB'}};
 for(const yr of [2020,2021,2022,2023,2024,2025]){
   const gs=rows.filter(r=>r[ix('season')]==yr&&r[ix('game_type')]=='REG'&&r[ix('home_score')]!=='').map(r=>({_w:+r[ix('week')],date:r[ix('gameday')],homeTeam:{abbreviation:r[ix('home_team')]},awayTeam:{abbreviation:r[ix('away_team')]},hs:+r[ix('home_score')],as:+r[ix('away_score')]}));
   const N=nflStandings(gs);

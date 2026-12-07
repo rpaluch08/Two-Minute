@@ -18,7 +18,8 @@ Ryan uses the app on his **phone** and has no external browser, so the GitHub Pa
   - `S.detail` caches game details.
 - **Caching:** `store.get/set` wraps localStorage with a `snap.` prefix. `cached(key, ms, fn)` is the fetch-and-cache helper. Bump the version in a cache key whenever its stored shape changes. Current keys:
   - `season4`: all games.
-  - `pbp2.<id>`: compact play-by-play, including player events.
+  - `pbp3.<id>`: compact play-by-play, including player events.
+  - `pb2.<id>`: player bio (includes `ln`, ESPN lastName, used for play-text name matching).
   - `pl3.<id>`: player game log.
   - `thumb27.`: stadium thumbnails. Bump it whenever the 3D models change.
 - **Live refresh:** a 15-second timer in `boot()`. It refreshes on every tick while you're on `#live`, and every other tick elsewhere. It only fetches the weeks that have live or imminent games (`refreshLive`).

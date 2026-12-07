@@ -1167,7 +1167,7 @@ function pbpCompact(j){
   const out={},T=x=>{x=ALIAS[x]||x;return out[x]=out[x]||{p:[],s:[],q:{},e:[]}};
   for(const d of j.drives?.previous||[]){
     const ab=d.team?.abbreviation;if(!ab)continue;const t=T(ab),tid=d.team?.id,res=(d.result||d.shortDisplayResult||'').toUpperCase();
-    const scored=d.isScore&&/^(TD|FG)/.test(res)?1:0;let last=null;
+    const scored=d.isScore&&/^(TD|FG)/.test(res)?1:0,n0=t.p.length;let last=null;
     for(const p of d.plays||[]){
       const ty=p.type?.text||'',q=p.period?.number,y=p.start?.yardsToEndzone;
       if(SKIP_PLAY.test(ty)||q==null||y==null||y<0||y>100)continue;
@@ -1176,7 +1176,8 @@ function pbpCompact(j){
       const pe=playEvent(p.text||'',ty);if(pe)t.e.push([q,100-y,...pe]);
       if(p.scoringPlay&&/touchdown|field goal good/i.test(ty))last=[q,100-y,/field goal/i.test(ty)?'FG':'TD'];
     }
-    if(scored&&!last){const ps=t.p.filter(r=>r[2]);const r=ps[ps.length-1];if(r)last=[r[0],r[1],res.startsWith('FG')?'FG':'TD']}
+    /* no snap marked as the score (e.g. a TD typed "Fumble Recovery"): use this drive's last snap; a return TD has none, so no dot */
+    if(scored&&!last&&t.p.length>n0){const r=t.p[t.p.length-1];last=[r[0],r[1],res.startsWith('FG')?'FG':'TD']}
     if(scored&&last)t.s.push(last);
   }
   /* points per quarter for each team, from the running score on each scoring play */
@@ -1189,20 +1190,30 @@ function pbpCompact(j){
 }
 async function pbpForGame(id){
   S.pbp=S.pbp||{};if(S.pbp[id])return S.pbp[id];
-  const c=store.get('pbp2.'+id);if(c)return S.pbp[id]=c;
-  const d=pbpCompact(await ej(`${ESPN}/summary?event=${id}`));store.set('pbp2.'+id,d);return S.pbp[id]=d;
+  const c=store.get('pbp3.'+id);if(c)return S.pbp[id]=c;
+  const d=pbpCompact(await ej(`${ESPN}/summary?event=${id}`));store.set('pbp3.'+id,d);return S.pbp[id]=d;
 }
 /* who did what on a play, read from ESPN's play text (the feed has no player ids on plays):
    ['P', passer, receiver, yards, td] for a completion, ['R', rusher, yards, td] for a run. Names are as ESPN abbreviates them, e.g. "A.St. Brown" */
 const NM="([A-Z][A-Za-z'\\-]*\\.(?:[A-Z][A-Za-z'\\-]*\\.)*\\s?[A-Z][A-Za-z'\\-.]*(?: (?:[A-Z][A-Za-z'\\-.]*|Jr\\.|Sr\\.|II|III|IV))*?)";
 const RX_PASS=new RegExp('^'+NM+' pass (?:(?:short|deep) )?(?:(?:left|right|middle) )?to '+NM+'(?= to | for | ran | pushed | at |[.,]|$)'),RX_RUN=new RegExp('^'+NM+' (?=[a-z(])');
 function playEvent(tx,ty){
-  if(/NULLIFIED|No Play|REVERSED/i.test(tx))return null;
-  tx=tx.replace(/^(\([^)]*\)\s*)+/,'');
-  const yd=/for no gain/i.test(tx)?0:+((tx.match(/for (-?\d+) yards?/)||[])[1]??NaN),td=/TOUCHDOWN/.test(tx)?1:0;
+  /* a replay reversal repeats the corrected play after "REVERSED."; a two-point try after the TD is not part of the play */
+  const rv=tx.lastIndexOf('REVERSED.');if(rv>=0)tx=tx.slice(rv+9);
+  tx=tx.split(/TWO-POINT CONVERSION/)[0];
+  if(/NULLIFIED|No Play/i.test(tx))return null;
+  /* some scoring plays come in summary form with full names: "Josh Allen 1 Yd Run (Tyler Bass Kick)", "Chase Brown 4 Yd pass from Joe Burrow (…)" */
+  const ab=n=>n.trim().replace(/^(\S)\S*\s+/,'$1.'),sm=tx.trim().match(/^([A-Z][^()]*?) (\d+) Yd (Run|pass from ([A-Z][^()]*?))\s*(\(|$)/);
+  if(sm)return sm[3]==='Run'?['R',ab(sm[1]),+sm[2],1]:['P',ab(sm[4]),ab(sm[1]),+sm[2],1];
+  /* drop leading formation notes, "X reported in as eligible." and "Direct snap to X." */
+  let t0;do{t0=tx;tx=tx.trim().replace(/^\([^)]*\)\s*/,'').replace(/^.*?reported in as eligible\.\s*/,'').replace(new RegExp('^Direct snap to '+NM+'\\.\\s*'),'')}while(tx!==t0);
+  const ym=tx.match(/for (no gain|-?\d+ yards?)/i),yd=!ym?NaN:/no gain/i.test(ym[1])?0:parseInt(ym[1]),td=/TOUCHDOWN/.test(tx)?1:0;
   if(isNaN(yd)&&!td)return null;const y=isNaN(yd)?0:yd;
-  if(/pass/i.test(ty)&&!/incomplet|intercept|sack/i.test(ty)&&!/incomplete|INTERCEPTED/.test(tx)){const m=tx.match(RX_PASS);if(m)return['P',m[1],m[2],y,td]}
-  if(/rush/i.test(ty)&&!/kneel/i.test(tx)){const m=tx.match(RX_RUN);if(m)return['R',m[1],y,td]}
+  /* a run or catch that ends in a fumble is typed "Fumble Recovery", so read those from the text */
+  const fum=/fumble/i.test(ty)&&!/sacked|aborted|kicks|punts|field goal|extra point|muffs|kneels|INTERCEPTED/i.test(tx);
+  if((/pass/i.test(ty)||fum)&&!/incomplet|intercept|sack/i.test(ty)&&!/incomplete|INTERCEPTED/.test(tx)){const m=tx.match(RX_PASS);if(m)return['P',m[1],m[2],y,td]}
+  if(fum&&/ pass /.test(tx))return null;
+  if((/rush/i.test(ty)||fum)&&!/kneel/i.test(tx)){const m=tx.match(RX_RUN);if(m)return['R',m[1],y,td]}
   return null;
 }
 /* match key: first initial + surname, letters only, no Jr./III: "A.St. Brown" and "Amon-Ra St. Brown" both give "astbrown" */
@@ -1215,7 +1226,7 @@ async function teamPbp(a,games,tick){
   const work=async()=>{while(q.length){const id=q.shift();try{await pbpForGame(id)}catch(e){fail++}n++;tick(n,ids.length,fail)}};
   await Promise.all([work(),work(),work(),work()]);return{n,fail};
 }
-const pbGet=id=>{S.pbp=S.pbp||{};if(!S.pbp[id]){const c=store.get('pbp2.'+id);if(c)S.pbp[id]=c}return S.pbp[id]};
+const pbGet=id=>{S.pbp=S.pbp||{};if(!S.pbp[id]){const c=store.get('pbp3.'+id);if(c)S.pbp[id]=c}return S.pbp[id]};
 window.setHeat=m=>{S.heatMode=m;teamPageRepaint&&teamPageRepaint()};
 const QN=q=>q<=4?'Q'+q:'OT';
 /* heat colour for 0..1: field green → yellow → orange → red */
@@ -1288,7 +1299,8 @@ function heatStrips(qs,R,dots,right,id){
 }
 /* every completion or run credited to this player in the given games: [quarter, yard line, kind, yards, td] with kind pass/rec/rush */
 function playerPlays(B,evIds){
-  const pos=HEAT_POS[B.pa],full=nmKey(B.nm,0),ln=lastKey(B.nm,0),out=[];let used=0;
+  /* match on ESPN's lastName when we have it: "J. Michael Sturdivant" is "J.Sturdivant" in play text; nicknames ("Bam" Knight is "Z.Knight") fall back to surname only */
+  const pos=HEAT_POS[B.pa],ln=B.ln?String(B.ln).replace(/\s+(Jr|Sr|II|III|IV|V)\.?$/i,'').toLowerCase().replace(/[^a-z]/g,''):lastKey(B.nm,0),full=String(B.nm||'')[0]?.toLowerCase()+ln,out=[];let used=0;
   const scan=(match)=>{const r=[];for(const id of evIds){const G=pbGet(id);if(!G)continue;
       const teams=B.t&&G[B.t]?[B.t]:Object.keys(G);
       for(const t of teams)for(const e of G[t].e||[]){const [q,y,k]=e;
@@ -1470,7 +1482,7 @@ async function playerPage(id){
   tabs('players');
   if(S.mode!=='live'){$('view').innerHTML='<p class="empty">Player stats load from ESPN at the app’s own link.</p>';return}
   $('view').innerHTML='<p class="empty">Loading player…</p>';
-  const [b,s,l]=await Promise.allSettled([cached('pb.'+id,12*36e5,()=>ej(`${ESPNW}/athletes/${id}`).then(j=>{const p=j.athlete||j;return{nm:p.displayName||p.fullName,pos:p.position?.displayName||p.position?.name,pa:p.position?.abbreviation,j:p.jersey,t:ALIAS[p.team?.abbreviation]||p.team?.abbreviation,tn:p.team?.displayName,age:p.age,ht:p.displayHeight,wt:p.displayWeight,exp:p.displayExperience||(p.experience?.years!=null?p.experience.years+' yrs':''),col:p.college?.name,st:p.status?.name,inj:(p.injuries||[]).map(i=>[i.status,i.details?.type||i.type?.description||''].filter(Boolean).join(' · '))[0]||''}})),
+  const [b,s,l]=await Promise.allSettled([cached('pb2.'+id,12*36e5,()=>ej(`${ESPNW}/athletes/${id}`).then(j=>{const p=j.athlete||j;return{nm:p.displayName||p.fullName,ln:p.lastName,pos:p.position?.displayName||p.position?.name,pa:p.position?.abbreviation,j:p.jersey,t:ALIAS[p.team?.abbreviation]||p.team?.abbreviation,tn:p.team?.displayName,age:p.age,ht:p.displayHeight,wt:p.displayWeight,exp:p.displayExperience||(p.experience?.years!=null?p.experience.years+' yrs':''),col:p.college?.name,st:p.status?.name,inj:(p.injuries||[]).map(i=>[i.status,i.details?.type||i.type?.description||''].filter(Boolean).join(' · '))[0]||''}})),
     cached('ps.'+id,36e5,()=>ej(`${ESPNW}/athletes/${id}/stats`).then(j=>(j.categories||[]).map(c=>{const cur=(c.statistics||[]).find(x=>x.season?.year===SEASON)||(c.statistics||[]).slice(-1)[0];return{n:c.displayName||c.name,labels:c.labels||[],dn:c.displayNames||[],cur:cur?.stats||[],yr:cur?.season?.year,tot:c.totals||[]}}))),
     cached('pl3.'+id,36e5,()=>ej(`${ESPNW}/athletes/${id}/gamelog?season=${SEASON}`).then(j=>{
       /* which stat category each column belongs to, so defense columns can be told apart */
@@ -1489,7 +1501,9 @@ async function playerPage(id){
   let h=`
   <section class="thero" style="background:linear-gradient(135deg,${col},#0b2216)"><div>${pChip(B.j,B.t).replace('class="chip pj"','class="chip pj big"')}</div><div><h1>${esc(B.nm)}</h1><p>${esc(B.pa||'')}${B.t?` · <a href="#team-${esc(B.t)}" style="color:#fff">${esc(B.tn||B.t)}</a>`:''}</p></div></section>
   <section class="sec"><div class="facts">${facts.map(f=>`<div><span class="muted">${esc(f[0])}</span><b>${esc(f[1])}</b></div>`).join('')}</div></section>`;
-  const now=ST.filter(c=>c.yr===SEASON&&c.cur.length);
+  /* a group counts only if a counting stat (not games played or a rating) is non-zero: a receiver gets no all-zero Passing card */
+  const any=(c,v)=>v.some((x,i)=>!/^(GP|GS|RTG|QBR|AVG|CMP%|YDS\/G|Y\/A|LNG)$/i.test(c.labels[i]||'')&&parseFloat(String(x).replace(/,/g,''))>0);
+  const now=ST.filter(c=>c.yr===SEASON&&c.cur.length&&any(c,c.cur));
   if(now.length)h+=now.map(c=>`<section class="sec"><h2>${esc(c.n)} · ${SEASON}</h2><div class="tiles">${c.labels.map((lb,i)=>`<div title="${esc(c.dn[i]||lb)}"><b>${esc(c.cur[i]??'–')}</b><span>${esc(lb)}</span></div>`).join('')}</div></section>`).join('');
   else h+=`<p class="muted">No ${SEASON} stats yet.</p>`;
   const isDef=DEF_POS.has(B.pa);
@@ -1502,7 +1516,7 @@ async function playerPage(id){
     ${GL.labels.some((x,i)=>colKey(i))?(T5?`<p class="muted t5key" style="margin:6px 0 0"><span class="t5">12<sup>1</sup></span> Gold cells were top 5 in the NFL that week; the small number is the rank.${GL.ev.some(e=>e.wk&&!weekFinal(e.wk))?' This week’s ranks appear after its final game ends.':''}</p>`:`<p class="muted" style="margin:6px 0 0" id="t5msg">Checking weekly NFL ranks…</p>`):''}
     ${GL.labels.length>5?`<p class="muted" style="margin:6px 0 0">Swipe the table sideways for all ${GL.labels.length} stats.</p>`:''}</section>`}
   h+=playerHeatHTML(B,GL);
-  const career=ST.filter(c=>c.tot.some(v=>v&&v!=='-'));
+  const career=ST.filter(c=>any(c,c.tot));
   if(career.length)h+=`<section class="sec"><h2>Career totals</h2>${career.map(c=>`<h3 class="h3">${esc(c.n)}</h3><div class="tiles">${c.labels.map((lb,i)=>c.tot[i]&&c.tot[i]!=='-'?`<div><b>${esc(c.tot[i])}</b><span>${esc(lb)}</span></div>`:'').join('')}</div>`).join('')}</section>`;
   h+=`<p class="muted">Stats from ESPN.</p>`;
   $('view').innerHTML=h;
