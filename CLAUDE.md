@@ -1,0 +1,108 @@
+# Two Minute: project handoff
+
+A FotMob-style live NFL app. Owner: Ryan (GitHub `Rpaluch08`). Live at **https://rpaluch08.github.io/Two-Minute/** via GitHub Pages from `main`. Pushing to `main` deploys within a minute or two.
+
+Ryan uses the app on his **phone** and has no external browser, so the GitHub Pages link is how he sees every change. Design for a ~390px-wide screen first.
+
+## How the code is laid out
+
+- **Everything is in `index.html`** (~1,800 lines): CSS, markup and vanilla JS. There is no build step, no framework and no dependencies, apart from three.js r128 from cdnjs for the 3D stadiums. Keep it that way unless Ryan agrees to a change.
+- **Routing:** hash routes, handled in `route()`.
+  - Main tabs (no back button): `#live`, `#scores`, `#standings`, `#playoffs` (a sub-tab of Standings), `#teams`, `#players`, `#settings`, `#search`.
+  - Detail pages: `#game-ID`, `#team-ABBR`, `#team-ABBR-roster`, `#player-ID`, `#stadium-ABBR`, `#model-ABBR`.
+  - Every non-main page has a back button.
+  - Scrolling: a page opens at the top, and "back" restores the previous scroll position (`goingBack`).
+- **State:** a global `S`.
+  - `S.games` holds the season's games, normalized by `fromESPN(ev)`.
+  - `S.pbp` holds compact play-by-play by game id.
+  - `S.detail` caches game details.
+- **Caching:** `store.get/set` wraps localStorage with a `snap.` prefix. `cached(key, ms, fn)` is the fetch-and-cache helper. Bump the version in a cache key whenever its stored shape changes. Current keys:
+  - `season4`: all games.
+  - `pbp2.<id>`: compact play-by-play, including player events.
+  - `pl3.<id>`: player game log.
+  - `thumb27.`: stadium thumbnails. Bump it whenever the 3D models change.
+- **Live refresh:** a 15-second timer in `boot()`. It refreshes on every tick while you're on `#live`, and every other tick elsewhere. It only fetches the weeks that have live or imminent games (`refreshLive`).
+
+## Data sources (Ryan picked these; don't swap without asking)
+
+| Data | Source |
+|---|---|
+| Live scores, box scores, standings, team season stats, schedules, rosters, players, play-by-play | **ESPN** (no key) |
+| Win probability, highlights, odds | **Highlightly** (optional key in Settings, direct or via RapidAPI) |
+
+**ESPN endpoints** (`ESPN` = `site.api.espn.com/apis/site/v2/sports/football/nfl`, `ESPNW` = `site.web.api.espn.com/apis/common/v3/sports/football/nfl`):
+
+- **Scoreboard:** `scoreboard?seasontype=2&week=N&dates=2026`. The postseason uses seasontype 3, weeks 1, 2, 3 and 5.
+- **Game summary:** `summary?event=ID`, which returns boxscore, leaders, scoringPlays and drives (play-by-play).
+  - Plays carry **no player ids**, so player credit is parsed from the play text (`playEvent`, `nmKey`, matching names like "A.St. Brown" and "T.J.Hockenson").
+- **Team data:** `teams/{abbr}/statistics`, `/schedule` and `/roster`.
+- **Standings:** the `apis/v2/.../standings` endpoint supplies playoffSeed and clincher.
+- **League leaders:** `site.web.api.espn.com/apis/site/v3/sports/football/nfl/leaders`.
+- **Athletes:** `${ESPNW}/athletes/{id}`, plus `/stats` and `/gamelog`.
+
+## Features (all built and live)
+
+- **Scores:**
+  - Week arrows.
+  - The current week shows finished games first, then upcoming ones in kickoff order.
+  - Kickoff times in the viewer's own timezone.
+  - TV networks on each card.
+- **Live tab:** a badge shows the live count.
+  - Each live card shows the score, clock, possession ball, timeouts and down and distance.
+  - It has a mini field (ball spot, direction, first-down line, red zone) and the last play.
+  - Below the live games: Coming Up and Just Finished.
+- **Game page:**
+  - ESPN stats, leaders, scoring plays and drives.
+  - Highlightly win-probability chart, highlights and odds.
+  - "How to Watch" (TV, streaming, local, radio).
+  - Other games from the same week.
+- **Standings:**
+  - Computed with the **official NFL tiebreaker algorithm** (`nflStandings`), falling back to ESPN for net touchdowns and coin tosses.
+  - Playoff teams get their own headers.
+  - "Through Week N".
+  - The Playoffs sub-tab shows the bracket, with sites by seed and TBD times.
+- **Team page:**
+  - Banner: stadium name (links to the stadium page), location (Google Maps link), and a 3D thumbnail on the right (links to the rotatable model).
+  - Overview section:
+    - Last 5 and Next 5 Games.
+    - **Scoring Heat Map**, one field strip per quarter, with a Volume / Scoring Rate toggle plus TD and FG snap dots.
+    - Season stats and splits.
+    - Schedule split into Played (newest first) and To Play, with byes shown as "Bye" and flex games marked.
+  - Roster tab.
+- **Players tab:**
+  - League Leaders (first tab), then position tabs listing all players.
+  - Search, plus a site-wide search page.
+- **Player page:**
+  - Bio, season and career stats, and a game log.
+  - Positive stats are highlighted when the player ranked in that week's NFL top 5, but only once the week's last game is final.
+  - **Heat map for QB, RB, WR and TE:** yards by snap location, one strip per quarter.
+  - **Offensive players and specialists never show defensive stats** (`DEF_CAT`, `DEF_COLS`).
+- **Stadiums:** a facts page with SURFACE and ROOF in uppercase, facts only (no "new this season" notes), and no extra details for the Titans' stadium.
+  - 3D models live in `S3D` profiles plus `stadiumGroup()`.
+  - Custom builds so far, tuned from Ryan's photos: SoFi (oval, `sofiCanopy`), Lambeau, M&T Bank, Northwest, MetLife (Giants and Jets share it), Paycor (canopies curve toward the field) and Arrowhead (an oval with the ends cut off, a bowl inside, fluid bow dips at the end zones, sharp corners).
+  - All roofs are translucent.
+  - More stadiums get rebuilt as Ryan sends photos.
+
+## Ryan's style rules
+
+- **Headers in Title Case:** `capHeaders()` enforces it. Status text and labels use proper grammar (for example "Injured Reserve", "Out", "Practice Squad").
+- **Team abbreviations link to the team page:** `linkTeams()` does this, but it must skip SVGs, buttons, `.nolink`, and "GB" when it means games behind.
+- **Team colours:** circles and badges use the team's colours, with the team abbreviation next to the position.
+- **When he corrects something visual, match his reference photo closely.** Don't reinterpret it.
+- He likes analogies and visuals when something is explained. Keep replies short; he reads on a phone.
+
+## Testing
+
+There's no test framework. Two scripts live in `tests/`:
+
+- `node tests/tiebreakers.js` checks the computed playoff seeds against the real 2020–2024 seeds. All of them must say MATCH.
+- `python3 tests/ui_mock.py` runs Playwright against `index.html`, with mocked ESPN responses built from `tests/games.csv`. Adapt it to screenshot any page: change the hash, then call `page.screenshot`. Send Ryan a screenshot after visual changes.
+
+Check that the script parses after editing:
+`node -e "const s=require('fs').readFileSync('index.html','utf8');new Function([...s.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(x=>x[1]).join('\n'))"`
+
+## Still to do
+
+- **Small server (Cloudflare Worker), when Ryan is ready:** to hide the Highlightly key, avoid CORS limits and maybe add push alerts. Ryan asked to revisit this in the final stages, and it should be free-tier.
+- **Stadiums:** rebuild the remaining stadium models from Ryan's photos.
+- **First real test of the newest features:** the Live tab, team heat map and player heat maps were tested with mock data only. Watch for real-data surprises, especially player-name matching in play text.
