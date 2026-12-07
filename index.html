@@ -197,6 +197,12 @@ details .lrow{grid-template-columns:auto minmax(0,1fr) auto}
 .st2{display:grid;grid-template-columns:minmax(0,1fr) auto 64px;align-items:center;gap:4px 10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
 .st2 b{font:800 18px var(--num);text-align:right}.rk{font-size:12px;color:var(--mut);text-align:right}.rk.good{color:#1f9d55;font-weight:600}.rk.bad{color:#d64545;font-weight:600}
 .thero .chip{box-shadow:0 0 0 3px rgba(255,255,255,.9)}
+.tban{display:block;padding:18px 16px 14px}
+.tb-top{display:flex;align-items:center;gap:14px}.tb-top h1{flex:1;min-width:0;font-size:clamp(28px,8vw,40px)!important}
+.tban .tb-meta{margin:12px 0 0;font-size:15px;line-height:1.4}
+.tban .lombs{margin:10px 0 0!important}
+.tb-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.18)}
+.tb-foot .hst{margin:0!important;min-width:0}.tb-foot .thumb{width:118px}
 .seg3{grid-template-columns:repeat(3,1fr)}
 .lombs{display:flex;flex-wrap:wrap;gap:3px;margin:6px 0 2px!important;opacity:1!important}.lomb{flex:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
 .hrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
@@ -1398,10 +1404,11 @@ async function teamPage(a,view){
   const form=games.filter(done).slice(-5).reverse();
   const res=g=>{const s=sc(g),home=(ALIAS[g.homeTeam?.abbreviation]||g.homeTeam?.abbreviation)===a,mine=home?s?.h:s?.a,their=home?s?.a:s?.h;return{home,opp:home?g.awayTeam:g.homeTeam,mine,their,r:s?mine>their?'W':mine<their?'L':'T':''}};
   const head=`
-  <section class="thero" style="background:linear-gradient(135deg,${col},#0b2216)"><div>${chip(team,1)}</div><div><h1>${esc(team.displayName||a)}</h1>
-   <p>${esc(rec)} · ${esc(place)}${seedRow?.seed?` · No. ${seedRow.seed} seed in the ${conf}`:''}</p>${lombardis(a)}
-   ${STAD[a]?`<p class="hst"><a href="#stadium-${esc(a)}">${esc(stadiumName(a))} ›</a><br><a href="${esc(mapsUrl(a))}" target="_blank" rel="noopener" class="hloc">${esc(STAD[a][2])} · Map</a></p>`:''}</div>
-   ${STAD[a]?`<a class="thumb" href="#model-${esc(a)}" aria-label="${esc(stadiumName(a))} in 3D"><img id="thumb-${esc(a)}" alt="" ${store.get('thumb27.'+a)?`src="${store.get('thumb27.'+a)}"`:''}><span>3D ›</span></a>`:''}</section>`;
+  <section class="thero tban" style="background:linear-gradient(135deg,${col},#0b2216)">
+   <div class="tb-top">${chip(team,1)}<h1>${esc(team.displayName||a)}</h1></div>
+   <p class="tb-meta">${esc(rec)} · ${esc(place)}${seedRow?.seed?`<br>No. ${seedRow.seed} seed in the ${conf}`:''}</p>${lombardis(a)}
+   ${STAD[a]?`<div class="tb-foot"><p class="hst"><a href="#stadium-${esc(a)}">${esc(stadiumName(a))} ›</a><br><a href="${esc(mapsUrl(a))}" target="_blank" rel="noopener" class="hloc">${esc(STAD[a][2])} · Map</a></p>
+   <a class="thumb" href="#model-${esc(a)}" aria-label="${esc(stadiumName(a))} in 3D"><img id="thumb-${esc(a)}" alt="" ${store.get('thumb27.'+a)?`src="${store.get('thumb27.'+a)}"`:''}><span>3D ›</span></a></div>`:''}</section>`;
   const formH=form.length?`<section class="sec"><h2>Last ${form.length} games</h2><div class="form">${form.map(g=>{const x=res(g);return `<a href="#game-${esc(g.id)}" class="fg ${x.r}"><b>${x.r}</b><span>${x.home?'vs':'@'} ${esc(x.opp?.abbreviation)}</span><span>${esc(x.mine)}–${esc(x.their)}</span></a>`}).join('')}</div></section>`:'';
   /* next 5: upcoming games in kickoff order, with the official date or Flex/TBD */
   const next5=games.filter(g=>g.state?.description==='Scheduled').slice(0,5);
