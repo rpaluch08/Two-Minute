@@ -80,6 +80,7 @@ Ryan uses the app on his **phone** and has no external browser, so the GitHub Pa
   - Positive stats are highlighted when the player ranked in that week's NFL top 5, but only once the week's last game is final.
   - **Heat map for QB, RB, WR and TE:** yards by snap location, one strip per quarter.
   - **Offensive players and specialists never show defensive stats** (`DEF_CAT`, `DEF_COLS`).
+- **Logo and app icons:** the header wordmark is an inline SVG (`.brand-logo`, letters in currentColor, stopwatch "o" in #ff4f1a). `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` and `manifest.webmanifest` sit in the repo root; keep their paths relative (the site is served from /Two-Minute/).
 - **No source credits anywhere in the UI** (no "from ESPN", "From Highlightly", Wikipedia notes; errors don't name a provider). Only Settings names the key provider. TV networks like "ESPN · ABC" are fine.
 - **Stadiums:** a facts page with SURFACE and ROOF in uppercase, facts only (no "new this season" notes), and no extra details for the Titans' stadium.
   - 3D models live in `S3D` profiles plus `stadiumGroup()`.
