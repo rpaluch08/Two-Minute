@@ -1387,7 +1387,7 @@ function historyHTML(a){
   const tiles=[[sbw,'Super Bowl Wins'],[sba,'Super Bowl Trips'],[H.length,'Playoff Seasons']].concat(lt?[[lt,'Earlier League Titles']]:[]);
   const row=r=>{const [y,st,won,nm,opp,sc]=r,champ=won&&(st==='SB'||st==='LC');
     return `<div class="hrow${champ?' champ':''}"><span class="hy2">${y}</span><span class="hres">${champ&&st==='SB'?trophy(24):''}<b>${won?'Won':'Lost'} ${esc(nm)}</b><small>${esc([opp,sc].filter(Boolean).join(' · '))}</small></span><span class="hst2 ${esc(st)}">${esc(STAGE[st])}</span></div>`};
-  return `<section class="sec"><h2>Playoff History</h2>${FOUNDED[a]?`<p class="hfound">Founded in ${FOUNDED[a]}</p>`:''}<div class="tiles">${tiles.map(t=>`<div><b>${t[0]}</b><span>${t[1]}</span></div>`).join('')}</div></section>
+  return `<section class="sec"><h2>Playoff History</h2>${FOUNDED[a]?`<p class="hfound">Founded ${FOUNDED[a]}</p>`:''}<div class="tiles">${tiles.map(t=>`<div><b>${t[0]}</b><span>${t[1]}</span></div>`).join('')}</div></section>
     <section class="sec"><h2>Every Playoff Finish</h2>${H.map(row).join('')}</section>`;
 }
 async function teamPage(a,view){
