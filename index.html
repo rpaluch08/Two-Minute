@@ -1406,7 +1406,7 @@ async function teamPage(a,view){
   const head=`
   <section class="thero tban" style="background:linear-gradient(135deg,${col},#0b2216)">
    <div class="tb-top">${chip(team,1)}<h1>${esc(team.displayName||a)}</h1></div>
-   <p class="tb-meta">${esc(rec)} · ${esc(place)}${seedRow?.seed?`<br>No. ${seedRow.seed} seed in the ${conf}`:''}</p><div class="tb-mid">${lombardis(a)}${FOUNDED[a]?`<p class="tb-found">Founded ${FOUNDED[a]}</p>`:''}</div>
+   <p class="tb-meta">${esc(rec)} · ${esc(place)}${seedRow?.seed?`<br>*No. ${seedRow.seed} seed in the ${conf}`:''}</p><div class="tb-mid">${lombardis(a)}${FOUNDED[a]?`<p class="tb-found">Founded ${FOUNDED[a]}</p>`:''}</div>
    ${STAD[a]?`<div class="tb-foot"><p class="hst"><a href="#stadium-${esc(a)}">${esc(stadiumName(a))} ›</a><br><a href="${esc(mapsUrl(a))}" target="_blank" rel="noopener" class="hloc">${esc(STAD[a][2])} · Map</a></p>
    <a class="thumb" href="#model-${esc(a)}" aria-label="${esc(stadiumName(a))} in 3D"><img id="thumb-${esc(a)}" alt="" ${store.get('thumb27.'+a)?`src="${store.get('thumb27.'+a)}"`:''}><span>3D ›</span></a></div>`:''}</section>`;
   const formH=form.length?`<section class="sec"><h2>Last ${form.length} games</h2><div class="form">${form.map(g=>{const x=res(g);return `<a href="#game-${esc(g.id)}" class="fg ${x.r}"><b>${x.r}</b><span>${x.home?'vs':'@'} ${esc(x.opp?.abbreviation)}</span><span>${esc(x.mine)}–${esc(x.their)}</span></a>`}).join('')}</div></section>`:'';
