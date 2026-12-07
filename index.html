@@ -217,7 +217,7 @@ const $=id=>document.getElementById(id);
 const store={get(k){try{return JSON.parse(localStorage.getItem('snap.'+k))}catch(e){return null}},set(k,v){try{localStorage.setItem('snap.'+k,JSON.stringify(v))}catch(e){}}};
 const cfg=Object.assign({key:'',via:'direct'},store.get('cfg')||{});
 const ESPN='https://site.api.espn.com/apis/site/v2/sports/football/nfl',ESPN_ABB={};
-async function ej(u){const r=await fetch(u);if(!r.ok)throw new Error('ESPN '+r.status);return r.json()}
+async function ej(u){const r=await fetch(u);if(!r.ok)throw new Error('Couldn’t load data right now (error '+r.status+').');return r.json()}
 const HOSTS={direct:'https://american-football.highlightly.net',rapid:'https://nfl-ncaa-highlights-api.p.rapidapi.com'};
 const S={mode:'demo',games:[],week:null,err:'',timer:null,stand:null,detail:{}};
 
@@ -250,9 +250,9 @@ stand:[{leagueName:'American Football Conference',abbreviation:'AFC',data:[['BUF
 async function api(path){
   const h={'x-rapidapi-key':cfg.key};if(cfg.via==='rapid')h['x-rapidapi-host']='nfl-ncaa-highlights-api.p.rapidapi.com';
   const r=await fetch(HOSTS[cfg.via]+path,{headers:h});
-  if(r.status===401||r.status===403)throw Object.assign(new Error('Highlightly rejected the request (key or plan).'),{code:r.status});
-  if(r.status===429)throw Object.assign(new Error('Daily request limit reached on your Highlightly plan.'),{code:429});
-  if(!r.ok)throw new Error('Highlightly answered with error '+r.status+'.');
+  if(r.status===401||r.status===403)throw Object.assign(new Error('Your API key was rejected (check the key or plan in Settings).'),{code:r.status});
+  if(r.status===429)throw Object.assign(new Error('Daily request limit reached for your API key.'),{code:429});
+  if(!r.ok)throw new Error('Win probability, highlights and odds couldn’t load (error '+r.status+').');
   return r.json();
 }
 const list=j=>Array.isArray(j)?j:(j&&Array.isArray(j.data)?j.data:[]);
@@ -301,7 +301,7 @@ async function refreshLive(){
 async function boot(force){
   clearInterval(S.timer);S.err='';
   try{S.games=await loadSeason(force);S.mode='live'}
-  catch(e){S.mode='demo';S.games=DEMO.games;S.err='Couldn’t reach ESPN for scores. Previews inside Claude block outside data; open the app at its own link.'}
+  catch(e){S.mode='demo';S.games=DEMO.games;S.err='Couldn’t load live scores right now, so sample games are shown. Pull to refresh to try again.'}
   S.start=S.mode==='live'?calcStart():null;S.week=null;
   if(S.mode==='live'){let tick=0;S.timer=setInterval(async()=>{tick++;if(!S.games.some(g=>live(g)||(g.state.description==='Scheduled'&&Math.abs(Date.parse(g.date)-Date.now())<36e5))){liveBadge();return}
     /* every 15 seconds on the Live tab, every 30 elsewhere */
@@ -384,7 +384,7 @@ function watchHTML(g){
   const by=(ty,mk)=>tv.filter(b=>(ty?b.ty===ty:true)&&(mk?b.mk===mk:true));
   const tvNat=tv.filter(b=>b.ty==='TV'&&b.mk==='National'),str=tv.filter(b=>/stream/i.test(b.ty)),loc=tv.filter(b=>b.ty==='TV'&&b.mk!=='National'),rad=tv.filter(b=>/radio/i.test(b.ty));
   const radio=['Away','Home','National'].map(mk=>{const l=rad.filter(b=>b.mk===mk);return l.length?grp(mk==='National'?'National radio':(mk==='Home'?esc(g.homeTeam?.abbreviation):esc(g.awayTeam?.abbreviation))+' radio',l):''}).join('');
-  return `<section class="sec"><h2>How to Watch</h2>${grp('TV',tvNat)}${grp('Streaming',str)}${grp('Local TV',loc)}${radio}<p class="muted" style="margin:8px 0 0">US broadcasts from ESPN. Local TV depends on your area.</p></section>`;
+  return `<section class="sec"><h2>How to Watch</h2>${grp('TV',tvNat)}${grp('Streaming',str)}${grp('Local TV',loc)}${radio}<p class="muted" style="margin:8px 0 0">Local TV depends on your area.</p></section>`;
 }
 
 /* ---------- Live tab: every game in progress, with the ball on the field, down and distance, and the last play ---------- */
@@ -479,7 +479,7 @@ async function game(id){
   if(S.mode==='demo'){const D=DEMO.detail[id];head(g,D?demoDetail(D):{thin:1});return}
   const keep=S.detail[id];let d=keep||{};
   const [e,h]=await Promise.allSettled([keep?Promise.resolve(keep.espn):espnGame(id),hlGame(g)]);
-  d={espn:e.status==='fulfilled'?e.value:null,hl:h.status==='fulfilled'?h.value:null,err:e.status==='rejected'?'Couldn’t load game details from ESPN.':'',hlErr:h.status==='rejected'?h.reason?.message:''};
+  d={espn:e.status==='fulfilled'?e.value:null,hl:h.status==='fulfilled'?h.value:null,err:e.status==='rejected'?'Couldn’t load game details right now.':'',hlErr:h.status==='rejected'?h.reason?.message:''};
   if(done(g)&&d.espn)S.detail[id]=d;
   if(location.hash==='#game-'+id)head(g,d);
 }
@@ -513,7 +513,7 @@ function head(g,d){
   if(d.err)h+=`<p class="empty">${esc(d.err)}</p>`;
   const E=d.espn||{},HL=d.hl||{};
   const wp=HL.wp||[];
-  if(wp.length)h+=`<section class="sec"><h2>Win probability</h2><div class="fig" id="wp"></div><p class="muted" style="margin:6px 0 0">From Highlightly</p></section>`;
+  if(wp.length)h+=`<section class="sec"><h2>Win probability</h2><div class="fig" id="wp"></div></section>`;
   if(HL.hl?.length)h+=`<section class="sec"><h2>Highlights</h2><div class="hl">${HL.hl.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener">${x.imgUrl?`<img src="${esc(x.imgUrl)}" alt="" loading="lazy">`:''}<span>${esc(x.title)}</span></a>`).join('')}</div></section>`;
   if(HL.odds?.length)h+=oddsHTML(HL.odds);
   if(E.leaders?.length)h+=`<section class="sec"><h2>Leaders</h2><div class="lead">${E.leaders.map(t=>`<div>${chip(tt(t.team))} <strong>${esc(tt(t.team).name||t.team)}</strong>${t.rows.map(l=>`<b>${esc(l[0])}</b><span class="l">${esc(l[1])} · ${esc(l[2])}</span>`).join('')}</div>`).join('')}</div></section>`;
@@ -524,9 +524,9 @@ function head(g,d){
   if(E.scoring?.length)h+=`<section class="sec"><h2>Scoring plays</h2>${E.scoring.map(p=>`<div class="sp">${chip(tt(p.team))}<span><strong>${esc(p.type||'Score')}</strong> · ${esc(qn(p.q))} ${esc(p.clock||'')}<br><span class="muted">${esc(p.text)}</span></span><b>${esc(p.as)}–${esc(p.hs)}</b></div>`).join('')}</section>`;
   if(E.drives?.length)h+=`<section class="sec"><h2>Drives</h2>${E.drives.map(e=>`<details><summary>${chip(tt(e.team))}<span><strong>${esc(e.result||'Drive')}</strong><br><span class="muted">${esc(e.desc)}</span></span>${e.score?'<span class="tag">Score</span>':''}</summary><ol>${(e.plays||[]).map(p=>`<li>${esc(p)}</li>`).join('')}</ol></details>`).join('')}</section>`;
   if(E.weather)h+=`<p class="muted">Weather: ${esc(E.weather)}</p>`;
-  if(S.mode==='live'&&!cfg.key)h+=`<p class="muted">Add your Highlightly key in Settings for win probability, highlights and odds.</p>`;
+  if(S.mode==='live'&&!cfg.key)h+=`<p class="muted">Add your API key in Settings for win probability, highlights and odds.</p>`;
   else if(d.hlErr)h+=`<p class="muted">${esc(d.hlErr)}</p>`;
-  if(d.thin)h+=`<p class="empty">Game details load from ESPN at the app's own link.</p>`;
+  if(d.thin)h+=`<p class="empty">Game details aren’t available right now.</p>`;
   $('view').innerHTML=h;
   const fig=$('wp');if(fig){const draw=()=>wpChart(fig,wp,g);const ro=new ResizeObserver(draw);ro.observe(fig)}
 }
@@ -535,7 +535,7 @@ function oddsHTML(list){
   const rows=[];
   for(const b of list.slice(0,4)){const name=b.bookmakerName||b.bookmaker?.name||b.name||'Sportsbook';
     for(const m of (b.markets||b.odds||[]).slice(0,2)){const vals=(m.values||m.outcomes||[]).slice(0,3).map(v=>`${v.value??v.name??''} ${v.odd??v.price??''}`.trim());if(vals.length)rows.push([name,m.name||m.market||'',vals.join(' · ')])}}
-  return rows.length?`<section class="sec"><h2>Odds</h2><table>${rows.map(r=>`<tr><td>${esc(r[0])}<br><span class="muted">${esc(r[1])}</span></td><td>${esc(r[2])}</td></tr>`).join('')}</table><p class="muted" style="margin:6px 0 0">From Highlightly</p></section>`:'';
+  return rows.length?`<section class="sec"><h2>Odds</h2><table>${rows.map(r=>`<tr><td>${esc(r[0])}<br><span class="muted">${esc(r[1])}</span></td><td>${esc(r[2])}</td></tr>`).join('')}</table></section>`:'';
 }
 function wpChart(el,pts,g){
   const W=el.clientWidth,H=el.clientHeight,p=24;if(!W)return;
@@ -606,8 +606,8 @@ function nflStandings(games,ext){
     nconf:{n:'net points in conference games',f:c=>net(c.cg)},
     nall:{n:'net points in all games',f:c=>net(c.g)},
     /* the last two steps need data Highlightly doesn't have; they come from ESPN when a tie gets this far */
-    ntd:{n:'net touchdowns in all games (from ESPN)',f:c=>ext.td?.[c.a]??null},
-    coin:{n:'coin toss (result from ESPN standings)',f:c=>ext.seed?.[c.a]!=null?-ext.seed[c.a]:null},
+    ntd:{n:'net touchdowns in all games',f:c=>ext.td?.[c.a]??null},
+    coin:{n:'coin toss',f:c=>ext.seed?.[c.a]!=null?-ext.seed[c.a]:null},
     /* head-to-head sweep: applies only if one club beat every other tied club, or lost to every one */
     sweep:{n:'head-to-head sweep',pick:cl=>{
       const vs=(c,o)=>c.g.filter(y=>y.o===o.a),beatAll=c=>cl.every(o=>o===c||(vs(c,o).length&&vs(c,o).every(y=>y.r===1))),lostAll=c=>cl.every(o=>o===c||(vs(c,o).length&&vs(c,o).every(y=>y.r===0)));
@@ -627,7 +627,7 @@ function nflStandings(games,ext){
     }
     if(cur.some(c=>c.g.length))for(const c of cur)openSet.add(c.a);
     const w=cur.slice().sort((a,b)=>a.a.localeCompare(b.a))[0];
-    return{w,why:'still tied: net touchdowns and the coin toss couldn’t be checked with ESPN',over:cur.filter(c=>c!==w),open:true};
+    return{w,why:'still tied: net touchdowns and the coin toss couldn’t be checked yet',over:cur.filter(c=>c!==w),open:true};
   };
   const divBreak=cl=>cl.length===1?{w:cl[0]}:cl.length===2?run(cl,DIV2):run(cl,DIV3,divBreak,false);
   const dr={};
@@ -1170,8 +1170,7 @@ function stadiumPage(a){
     <p>Home of ${tenants.map(t=>`<a href="#team-${esc(t)}" style="color:#fff">${esc(t)}</a>`).join(' and ')}</p><p class="hst"><a href="${esc(mapsUrl(a))}" target="_blank" rel="noopener" class="hloc">${esc(d[2])} · Open in Google Maps</a></p></div></section>
     <section class="sec"><h2>3D Model</h2><a class="thumbwide" href="#model-${esc(a)}"><img id="thumbw" alt="${esc(nm)} model" ${store.get('thumb27.'+a)?`src="${store.get('thumb27.'+a)}"`:''}><span>Spin it in 3D ›</span></a></section>
     ${stadiumHTML(a)}
-    ${home.length?`<section class="sec"><h2>Games Here This Season</h2>${home.map(row).join('')}</section>`:''}
-    <p class="muted">Stadium details from Wikipedia’s list of current NFL stadiums; name and games from ESPN.</p>`;
+    ${home.length?`<section class="sec"><h2>Games Here This Season</h2>${home.map(row).join('')}</section>`:''}`;
   const im=$('thumbw');if(im&&!im.src)stadiumThumb(a).then(u=>{if($('thumbw'))$('thumbw').src=u}).catch(()=>{});
 }
 /* ---------- scoring heat map: ESPN play-by-play, per team, per quarter ---------- */
@@ -1291,7 +1290,7 @@ function heatHTML(a,games,msg){
     <p class="muted hcap">Each strip is the field: own goal line on the left, opponent's end zone on the right. ${rate?'Hotter means a snap from that spot is more likely to be on a drive that ends in points.':'Hotter means more of this team’s snaps on drives that end in points happen there.'}</p>
     <p class="muted hcap"><span class="lg"><i class="ldt"></i>TD snap</span> <span class="lg"><i class="lfg"></i>FG snap</span> · Right: points in that quarter, total and per game</p>
     ${svg}<div class="hot">${hot}</div>
-    <p class="muted">${got.length} of ${ids.length} games · play-by-play from ESPN${msg?' · '+esc(msg):''}</p></section>`;
+    <p class="muted">${got.length} of ${ids.length} games${msg?' · '+esc(msg):''}</p></section>`;
 }
 /* ---------- player heat map (QB, RB, WR, TE): where on the field the player piles up yards, quarter by quarter ---------- */
 const HEAT_POS={QB:'qb',RB:'rb',FB:'rb',WR:'wr',TE:'wr'};
@@ -1330,7 +1329,7 @@ function playerHeatHTML(B,GL){
   const bad=ids.filter(i=>S.pbpErr?.[i]&&!pbGet(i)).length;
   if(got.length+bad<ids.length)return `<section class="sec" id="pheat"><h2>${title}</h2><p class="muted">Loading play-by-play ${got.length}/${ids.length}…</p></section>`;
   const P=playerPlays(B,got);
-  if(!P.length)return `<section class="sec" id="pheat"><h2>${title}</h2><p class="muted">No plays found for ${esc(B.nm)} in ESPN’s play-by-play yet.</p></section>`;
+  if(!P.length)return `<section class="sec" id="pheat"><h2>${title}</h2><p class="muted">No plays found for ${esc(B.nm)} in the play-by-play yet.</p></section>`;
   const NB=20,Z=()=>Array(NB).fill(0),raw={},dots={},yd={},td={},kind={};
   for(const [q0,y,k,g,t] of P){const q=Math.min(q0,5);if(g>0)(raw[q]=raw[q]||Z())[Math.min(NB-1,Math.floor(y/5))]+=g;
     yd[q]=(yd[q]||0)+g;if(t){td[q]=(td[q]||0)+1;(dots[q]=dots[q]||[]).push([q,y,'TD'])}
@@ -1346,7 +1345,7 @@ function playerHeatHTML(B,GL){
   return `<section class="sec" id="pheat"><h2>${title}</h2>
     <p class="muted hcap">Each strip is the field: own goal line on the left, opponent's end zone on the right. Hotter means more ${what} on plays snapped from that spot.</p>
     <p class="muted hcap"><span class="lg"><i class="ldt"></i>TD snap</span> · Right: yards and TDs in that quarter</p>
-    ${svg}<div class="hot">${rows}</div><p class="muted">${got.length} games${bad?` · ${bad} couldn’t load`:''} · play-by-play from ESPN</p></section>`;
+    ${svg}<div class="hot">${rows}</div><p class="muted">${got.length} games${bad?` · ${bad} couldn’t load`:''}</p></section>`;
 }
 let teamPageRepaint=null;
 async function teamPage(a,view){
@@ -1406,8 +1405,8 @@ async function teamPage(a,view){
   /* Overview and Roster are two tabs inside each team page */
   const seg=`<div class="seg2 tseg"><a href="#team-${esc(a)}" class="${view==='overview'?'on':''}">Overview</a><a href="#team-${esc(a)}-roster" class="${view==='roster'?'on':''}">Roster</a></div>`;
   const paint=(all,msg)=>{if(location.hash!==myHash)return;
-    $('view').innerHTML=head+seg+(view==='roster'?(S.roster?.[a]?rosterHTML(a,S.roster[a]):S.rosterFail?.[a]?'<p class="empty">Couldn’t load the roster from ESPN right now.</p>':'<p class="empty">Loading roster…</p>')+'<p class="muted">Roster from ESPN.</p>'
-      :formH+nextH+heatHTML(a,games,S.pbpMsg?.[a])+(msg?`<p class="muted">${esc(msg)}</p>`:'')+statsHTML(all)+splits+schedF()+`<p class="muted">Season stats from ESPN; record, form and splits from game results. Ranks are out of all 32 teams.</p>`)};
+    $('view').innerHTML=head+seg+(view==='roster'?(S.roster?.[a]?rosterHTML(a,S.roster[a]):S.rosterFail?.[a]?'<p class="empty">Couldn’t load the roster right now.</p>':'<p class="empty">Loading roster…</p>')
+      :formH+nextH+heatHTML(a,games,S.pbpMsg?.[a])+(msg?`<p class="muted">${esc(msg)}</p>`:'')+statsHTML(all)+splits+schedF()+`<p class="muted">Ranks are out of all 32 teams.</p>`)};
   paint(null,'Loading season stats…');
   let allStats=null,stMsg='Loading season stats…';
   if(!S.roster?.[a])rosterData(a).then(R=>{S.roster=S.roster||{};S.roster[a]=R;teamPageRepaint&&teamPageRepaint()}).catch(()=>{S.rosterFail=S.rosterFail||{};S.rosterFail[a]=1;teamPageRepaint&&teamPageRepaint()});
@@ -1418,7 +1417,7 @@ async function teamPage(a,view){
     teamPbp(a,games,(n,t,f)=>{S.pbpMsg[a]=n<t?`Loading play-by-play ${n}/${t}…`:f?`${f} game${f>1?'s':''} couldn’t load`:'';if(n===t||Date.now()-last>600){last=Date.now();location.hash===myHash&&teamPageRepaint()}})}}
   if(STAD[a]&&!store.get('thumb27.'+a))stadiumThumb(a).then(()=>teamPageRepaint&&location.hash===myHash&&teamPageRepaint()).catch(()=>{});
   try{Object.assign(me,await espnTeamStats(a));stMsg='Ranking against the league…';paint(null,stMsg);allStats=await espnAll();stMsg='';paint(allStats,'')}
-  catch(e){stMsg='Couldn’t load season stats from ESPN right now. Record, form and splits below come from game results.';paint(null,stMsg)}
+  catch(e){stMsg='Couldn’t load season stats right now.';paint(null,stMsg)}
 }
 
 /* ---------- players: league leaders, rosters and player pages, all from ESPN ---------- */
@@ -1440,9 +1439,9 @@ const POS_TABS=[['ALL','League Leaders',null],['QB','QB',['QB']],['RB','RB',['RB
   ['DL','DL',['DE','DT','NT','DL','EDGE']],['LB','LB',['LB','OLB','ILB','MLB']],['DB','DB',['CB','S','FS','SS','DB']],['K','K',['PK','K']],['P','P',['P']]];
 async function players(){
   tabs('players');
-  if(S.mode!=='live'){$('view').innerHTML='<p class="empty">Player stats load from ESPN at the app’s own link.</p>';return}
+  if(S.mode!=='live'){$('view').innerHTML='<p class="empty">Player stats aren’t available right now.</p>';return}
   $('view').innerHTML='<p class="empty">Loading league leaders…</p>';
-  let cats;try{cats=await leadersData()}catch(e){$('view').innerHTML='<p class="empty">Couldn’t load league leaders from ESPN right now.</p>';return}
+  let cats;try{cats=await leadersData()}catch(e){$('view').innerHTML='<p class="empty">Couldn’t load league leaders right now.</p>';return}
   if(location.hash!=='#players')return;
   if(!cats.length){$('view').innerHTML='<p class="empty">No leaders yet this season.</p>';return}
   let pos=store.get('leadPos')||'ALL';if(!POS_TABS.some(p=>p[0]===pos))pos='ALL';
@@ -1458,7 +1457,7 @@ async function players(){
     const last=n=>String(n||'').split(' ').slice(1).join(' ')||n;
     const list=idx.filter(p=>set.includes(p.pos)).sort((x,y)=>last(x.nm).localeCompare(last(y.nm))||x.nm.localeCompare(y.nm));
     const gtag=g=>/practice/i.test(g)?'Practice Squad':/injur/i.test(g)?'Injured Reserve or Out':'';
-    $('view').innerHTML=head+`<section class="sec"><h2>${esc(POS_TABS.find(p=>p[0]===pos)[1])} · ${list.length} Players</h2>${list.map(p=>`<a class="lrow srow2" href="#player-${esc(p.id)}">${pChip(p.j,p.t)}<span><strong>${esc(p.nm)}</strong><br><span class="muted">${esc([p.pos,p.t,p.age?'Age '+p.age:''].filter(Boolean).join(' · '))}</span></span>${p.inj?`<span class="tag inj">${esc(p.inj)}</span>`:gtag(p.grp)?`<span class="tag gt">${esc(gtag(p.grp))}</span>`:'<span></span>'}</a>`).join('')}</section><p class="muted">Every player on an NFL roster at this position, A to Z by last name, from ESPN.</p>`;
+    $('view').innerHTML=head+`<section class="sec"><h2>${esc(POS_TABS.find(p=>p[0]===pos)[1])} · ${list.length} Players</h2>${list.map(p=>`<a class="lrow srow2" href="#player-${esc(p.id)}">${pChip(p.j,p.t)}<span><strong>${esc(p.nm)}</strong><br><span class="muted">${esc([p.pos,p.t,p.age?'Age '+p.age:''].filter(Boolean).join(' · '))}</span></span>${p.inj?`<span class="tag inj">${esc(p.inj)}</span>`:gtag(p.grp)?`<span class="tag gt">${esc(gtag(p.grp))}</span>`:'<span></span>'}</a>`).join('')}</section><p class="muted">Every player on an NFL roster at this position, A to Z by last name.</p>`;
     wire();
   };
   const paint=()=>{if(pos!=='ALL'){posList();return}
@@ -1468,7 +1467,7 @@ async function players(){
     ${avail.length?`<div class="pills scroll cats">${avail.map(x=>`<button class="pill cat${x.n===cur?' on':''}" data-n="${esc(x.n)}">${esc(x.l)}</button>`).join('')}</div>
     <section class="sec"><h2>${esc(c.l)}</h2>${rowsFor(c).map((r,i)=>`<a class="lrow" href="#player-${esc(r.id)}"><span class="rk2">${i+1}</span>${r.t?chip({abbreviation:r.t}):pChip(r.j||String(r.nm||'').split(' ').map(w=>w[0]).join('').slice(0,2),'')}<span><strong>${esc(r.nm)}</strong><br><span class="muted">${esc([r.pos,r.t].filter(Boolean).join(' · '))}</span></span><b>${esc(r.v)}</b></a>`).join('')}</section>`
     :''}
-    <p class="muted">From ESPN’s league leaders. Tap a player for season stats and game log.</p>`;
+    <p class="muted">Tap a player for season stats and game log.</p>`;
     wireSearch();
     for(const b of document.querySelectorAll('.pill.pos'))b.onclick=()=>{pos=b.dataset.p;store.set('leadPos',pos);paint();fill();document.querySelector('.pill.pos.on')?.scrollIntoView({inline:'center',block:'nearest'})};
     for(const b of document.querySelectorAll('.pill.cat'))b.onclick=()=>{cur=b.dataset.n;store.set('leadCat',cur);paint();fill();document.querySelector('.pill.cat.on')?.scrollIntoView({inline:'center',block:'nearest'})}};
@@ -1495,7 +1494,7 @@ function rosterHTML(a,R){
 /* player page: bio, this season's stats by category, career totals and the game log */
 async function playerPage(id){
   tabs('players');
-  if(S.mode!=='live'){$('view').innerHTML='<p class="empty">Player stats load from ESPN at the app’s own link.</p>';return}
+  if(S.mode!=='live'){$('view').innerHTML='<p class="empty">Player stats aren’t available right now.</p>';return}
   $('view').innerHTML='<p class="empty">Loading player…</p>';
   const [b,s,l]=await Promise.allSettled([cached('pb2.'+id,12*36e5,()=>ej(`${ESPNW}/athletes/${id}`).then(j=>{const p=j.athlete||j;return{nm:p.displayName||p.fullName,ln:p.lastName,pos:p.position?.displayName||p.position?.name,pa:p.position?.abbreviation,j:p.jersey,t:ALIAS[p.team?.abbreviation]||p.team?.abbreviation,tn:p.team?.displayName,age:p.age,ht:p.displayHeight,wt:p.displayWeight,exp:p.displayExperience||(p.experience?.years!=null?p.experience.years+' yrs':''),col:p.college?.name,st:p.status?.name,inj:(p.injuries||[]).map(i=>[i.status,i.details?.type||i.type?.description||''].filter(Boolean).join(' · '))[0]||''}})),
     cached('ps.'+id,36e5,()=>ej(`${ESPNW}/athletes/${id}/stats`).then(j=>(j.categories||[]).map(c=>{const cur=(c.statistics||[]).find(x=>x.season?.year===SEASON)||(c.statistics||[]).slice(-1)[0];return{n:c.displayName||c.name,labels:c.labels||[],dn:c.displayNames||[],cur:cur?.stats||[],yr:cur?.season?.year,tot:c.totals||[]}}))),
@@ -1510,7 +1509,7 @@ async function playerPage(id){
   if(B&&!DEF_POS.has(B.pa)){ST=ST.filter(c=>!DEF_CAT.test(c.n));
     if(GL){const keep=GL.labels.map((x,i)=>GL.cat?!DEF_CAT.test(GL.cat[i]):!DEF_COLS.has(GL.names?.[i]));
       if(keep.some(k=>!k)){const f=a=>(a||[]).filter((x,i)=>keep[i]);GL={...GL,labels:f(GL.labels),names:f(GL.names),dn:f(GL.dn),cat:GL.cat&&f(GL.cat),ev:GL.ev.map(e=>({...e,stats:f(e.stats)}))}}}}
-  if(!B){$('view').innerHTML='<p class="empty">Couldn’t load this player from ESPN right now.</p>';return}
+  if(!B){$('view').innerHTML='<p class="empty">Couldn’t load this player right now.</p>';return}
   const col='#'+(COL[B.t]||'3b4a41');
   const facts=[['Position',B.pos],['Age',B.age],['Height',B.ht],['Weight',B.wt],['Experience',B.exp],['College',B.col],['Status',B.inj||B.st]].filter(f=>f[1]!=null&&f[1]!=='');
   let h=`
@@ -1533,7 +1532,6 @@ async function playerPage(id){
   h+=playerHeatHTML(B,GL);
   const career=ST.filter(c=>any(c,c.tot));
   if(career.length)h+=`<section class="sec"><h2>Career totals</h2>${career.map(c=>`<h3 class="h3">${esc(c.n)}</h3><div class="tiles">${c.labels.map((lb,i)=>c.tot[i]&&c.tot[i]!=='-'?`<div><b>${esc(c.tot[i])}</b><span>${esc(lb)}</span></div>`:'').join('')}</div>`).join('')}</section>`;
-  h+=`<p class="muted">Stats from ESPN.</p>`;
   $('view').innerHTML=h;
   /* play-by-play for the heat map loads in the background and only that section is redrawn */
   if(HEAT_POS[B.pa]&&GL?.ev?.length&&!GL.ev.every(e=>pbGet(e.id))){const ids=GL.ev.map(e=>e.id),q=[...ids];let last=0;
@@ -1544,7 +1542,7 @@ async function playerPage(id){
   if(!S.top5?.[id]&&GL?.ev?.length&&GL.labels.some((x,i)=>colKey(i))&&!S.t5busy?.[id]){
     S.t5busy=S.t5busy||{};S.t5busy[id]=1;const wks=[...new Set(GL.ev.map(e=>e.wk).filter(Boolean))].sort((x,y)=>x-y),out={};
     (async()=>{try{for(let i=0;i<wks.length;i++){const saved=store.get('w5.'+SEASON+'.'+wks[i]);if(!saved&&$('t5msg'))$('t5msg').textContent=`Checking weekly NFL ranks: Week ${wks[i]} (${i+1} of ${wks.length})…`;out[wks[i]]=saved||await weekTop5(wks[i])}
-      S.top5=S.top5||{};S.top5[id]=out}catch(e){if($('t5msg'))$('t5msg').textContent='Couldn’t load weekly ranks from ESPN right now.'}
+      S.top5=S.top5||{};S.top5[id]=out}catch(e){if($('t5msg'))$('t5msg').textContent='Couldn’t load weekly ranks right now.'}
       delete S.t5busy[id];if(S.top5?.[id]&&location.hash==='#player-'+id)playerPage(id)})();
   }
 }
@@ -1558,7 +1556,7 @@ async function clinchers(){return cached('clinch',30*60e3,async()=>{
 const CLINCH={'*':'Clinched home-field advantage',z:'Clinched first-round bye',y:'Clinched division',x:'Clinched playoff spot',e:'Eliminated'};
 async function playoffs(){
   tabs('playoffs');
-  if(S.mode!=='live'){$('view').innerHTML='<p class="empty">The playoff picture loads from ESPN at the app’s own link.</p>';return}
+  if(S.mode!=='live'){$('view').innerHTML='<p class="empty">The playoff picture isn’t available right now.</p>';return}
   const N=nflStandings(S.games,S.ext);
   if(!N){$('view').innerHTML='<p class="empty">The playoff picture appears once games have been played.</p>';return}
   let CL={};const paint=()=>{if(location.hash!=='#playoffs')return;$('view').innerHTML=bracketHTML(N,CL)};
@@ -1721,9 +1719,9 @@ async function standings(){
     let N=nflStandings(S.games,S.ext);
     if(N){
       if(!N.open.length){paint(N);return}
-      paint(N,'Some teams are still tied after every tiebreaker Highlightly can supply. Checking ESPN for net touchdowns and coin-toss results…');
-      try{for(let k=0;k<3&&N.open.length;k++){await espnResolve(N.open);N=nflStandings(S.games,S.ext)}paint(N,N.open.length?'ESPN didn’t have enough to settle every tie yet, so a few positions are marked as still tied.':'')}
-      catch(e){paint(N,'Couldn’t reach ESPN to settle the last tiebreakers, so a few positions are marked as still tied.')}
+      paint(N,'Some teams are still tied. Checking net touchdowns and coin-toss results…');
+      try{for(let k=0;k<3&&N.open.length;k++){await espnResolve(N.open);N=nflStandings(S.games,S.ext)}paint(N,N.open.length?'A few ties can’t be settled yet, so those positions are marked as still tied.':'')}
+      catch(e){paint(N,'Couldn’t settle the last tiebreakers right now, so a few positions are marked as still tied.')}
       return;
     }
     $('view').innerHTML='<p class="empty">Standings appear once games have been played.</p>';return;
@@ -1787,7 +1785,7 @@ async function standings(){
 /* ---------- settings ---------- */
 function settings(){
   tabs('settings');
-  $('view').innerHTML=`<section class="sec"><h2>Highlightly API key (optional)</h2><p class="muted" style="margin-top:-4px">Scores, game details, schedules, standings and team stats come from ESPN and need no key. Your Highlightly key adds win probability, video highlights and odds.</p><form class="form" id="f">
+  $('view').innerHTML=`<section class="sec"><h2>Highlightly API key (optional)</h2><p class="muted" style="margin-top:-4px">Adds win probability, video highlights and odds.</p><form class="form" id="f">
    <label>API key<input id="k" type="password" autocomplete="off" value="${esc(cfg.key)}" placeholder="Paste your key"></label>
    <label>Bought through<select id="v"><option value="direct">Highlightly directly</option><option value="rapid">RapidAPI</option></select></label>
    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn">Save and load</button><button type="button" class="btn ghost" id="clr">Clear key</button></div>

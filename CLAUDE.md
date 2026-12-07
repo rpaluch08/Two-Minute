@@ -78,6 +78,7 @@ Ryan uses the app on his **phone** and has no external browser, so the GitHub Pa
   - Positive stats are highlighted when the player ranked in that week's NFL top 5, but only once the week's last game is final.
   - **Heat map for QB, RB, WR and TE:** yards by snap location, one strip per quarter.
   - **Offensive players and specialists never show defensive stats** (`DEF_CAT`, `DEF_COLS`).
+- **No source credits anywhere in the UI** (no "from ESPN", "From Highlightly", Wikipedia notes; errors don't name a provider). Only Settings names the key provider. TV networks like "ESPN · ABC" are fine.
 - **Stadiums:** a facts page with SURFACE and ROOF in uppercase, facts only (no "new this season" notes), and no extra details for the Titans' stadium.
   - 3D models live in `S3D` profiles plus `stadiumGroup()`.
   - Custom builds so far, tuned from Ryan's photos: SoFi (oval, `sofiCanopy`), Lambeau, M&T Bank, Northwest, MetLife (Giants and Jets share it), Paycor (canopies curve toward the field) and Arrowhead (an oval with the ends cut off, a bowl inside, fluid bow dips at the end zones, sharp corners).
