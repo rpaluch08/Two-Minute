@@ -206,7 +206,7 @@ details .lrow{grid-template-columns:auto minmax(0,1fr) auto}
 .lombs{display:flex;flex-wrap:wrap;gap:3px;margin:6px 0 2px!important;opacity:1!important}.lomb{flex:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
 .hrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
 .hy2{font:700 15px var(--num);color:var(--mut)}.hres{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;min-width:0}.hres b{font-weight:600;font-size:14px}.hres small{flex-basis:100%;color:var(--mut);font-size:12px}
-.hres .lomb{margin:-2px 0}.hrow.champ .hy2{color:#b8860b}.hrow.champ b{color:var(--ink)}
+.hres .lomb{margin:-2px 0}.hfound{margin:-4px 0 10px;color:var(--mut);font-size:14px}.hrow.champ .hy2{color:#b8860b}.hrow.champ b{color:var(--ink)}
 .hst2{font-size:11px;font-weight:700;padding:3px 7px;border-radius:99px;background:var(--line);color:var(--mut);white-space:nowrap}
 .hst2.SB,.hst2.LC{background:#f3e3b3;color:#6b4f00}.hst2.CC{background:#dbe7f5;color:#234a78}.hst2.WC{background:#dcefe1;color:#1d6b3b}.hst2.DIV{background:#ebe2f6;color:#55307f}
 .phero{overflow:hidden;isolation:isolate}.phero>div{position:relative;z-index:1}
@@ -1379,6 +1379,7 @@ const sbWins=a=>histRows(a).filter(r=>r[1]==='SB'&&r[2]).length;
 const trophy=h=>`<img class="lomb" src="lombardi.png" height="${h}" width="${Math.round(h*69/204)}" alt="">`;
 function lombardis(a){const n=sbWins(a);return n?`<p class="lombs" title="${n} Super Bowl title${n>1?'s':''}" aria-label="${n} Super Bowl title${n>1?'s':''}">${trophy(36).repeat(n)}</p>`:''}
 const STAGE={WC:'Wild Card',DIV:'Divisional',CC:'Conference',SB:'Super Bowl',LC:'League Title',PO:'Playoff'};
+const FOUNDED={/*FOUNDED*/};
 function historyHTML(a){
   const H=histRows(a).reverse();
   if(!H.length)return '<p class="empty">No playoff history yet.</p>';
@@ -1386,7 +1387,7 @@ function historyHTML(a){
   const tiles=[[sbw,'Super Bowl Wins'],[sba,'Super Bowl Trips'],[H.length,'Playoff Seasons']].concat(lt?[[lt,'Earlier League Titles']]:[]);
   const row=r=>{const [y,st,won,nm,opp,sc]=r,champ=won&&(st==='SB'||st==='LC');
     return `<div class="hrow${champ?' champ':''}"><span class="hy2">${y}</span><span class="hres">${champ&&st==='SB'?trophy(24):''}<b>${won?'Won':'Lost'} ${esc(nm)}</b><small>${esc([opp,sc].filter(Boolean).join(' · '))}</small></span><span class="hst2 ${esc(st)}">${esc(STAGE[st])}</span></div>`};
-  return `<section class="sec"><h2>Playoff History</h2><div class="tiles">${tiles.map(t=>`<div><b>${t[0]}</b><span>${t[1]}</span></div>`).join('')}</div></section>
+  return `<section class="sec"><h2>Playoff History</h2>${FOUNDED[a]?`<p class="hfound">Founded in ${FOUNDED[a]}</p>`:''}<div class="tiles">${tiles.map(t=>`<div><b>${t[0]}</b><span>${t[1]}</span></div>`).join('')}</div></section>
     <section class="sec"><h2>Every Playoff Finish</h2>${H.map(row).join('')}</section>`;
 }
 async function teamPage(a,view){
