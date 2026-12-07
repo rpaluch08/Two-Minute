@@ -9,7 +9,7 @@ Ryan uses the app on his **phone** and has no external browser, so the GitHub Pa
 - **Everything is in `index.html`** (~1,800 lines): CSS, markup and vanilla JS. There is no build step, no framework and no dependencies, apart from three.js r128 from cdnjs for the 3D stadiums. Keep it that way unless Ryan agrees to a change.
 - **Routing:** hash routes, handled in `route()`.
   - Main tabs (no back button): `#live`, `#scores`, `#standings`, `#playoffs` (a sub-tab of Standings), `#teams`, `#players`, `#settings`, `#search`.
-  - Detail pages: `#game-ID`, `#team-ABBR`, `#team-ABBR-roster`, `#player-ID`, `#stadium-ABBR`, `#model-ABBR`.
+  - Detail pages: `#game-ID`, `#team-ABBR`, `#team-ABBR-roster`, `#team-ABBR-history`, `#player-ID`, `#stadium-ABBR`, `#model-ABBR`.
   - Every non-main page has a back button.
   - Scrolling: a page opens at the top, and "back" restores the previous scroll position (`goingBack`).
 - **State:** a global `S`.
@@ -70,6 +70,8 @@ Ryan uses the app on his **phone** and has no external browser, so the GitHub Pa
     - Season stats and splits.
     - Schedule split into Played (newest first) and To Play, with byes shown as "Bye" and flex games marked.
   - Roster tab.
+  - **History tab:** every playoff finish in franchise history (pre-Super Bowl NFL/AFL/AAFC title games included), newest first, with Super Bowl wins/trips and playoff-season tiles. Data is `HIST` in `index.html`, a one-time import from each team's Wikipedia "List of … seasons" page (rows `[season, stage, won, name, opponent, score]`, stage WC/DIV/CC/SB/LC/PO). `histRows()` adds the current season's finish from `S.games` once a team is out or wins the Super Bowl, so it needs no yearly edit.
+  - **Lombardi Trophies in the banner**, one per Super Bowl win (`lombardis()`, SVG `<symbol id="lombardi">` at the top of `<body>`).
 - **Players tab:**
   - League Leaders (first tab), then position tabs listing all players.
   - Search, plus a site-wide search page.
@@ -98,6 +100,7 @@ Ryan uses the app on his **phone** and has no external browser, so the GitHub Pa
 There's no test framework. Two scripts live in `tests/`:
 
 - `node tests/tiebreakers.js` checks the computed playoff seeds against the real 2020–2024 seeds. All of them must say MATCH.
+- `node tests/history.js` checks `HIST` against the playoff games in `tests/games.csv` (1999 onward) and the 60 Super Bowl winners total.
 - `python3 tests/ui_mock.py` runs Playwright against `index.html`, with mocked ESPN responses built from `tests/games.csv`. Adapt it to screenshot any page: change the hash, then call `page.screenshot`. Send Ryan a screenshot after visual changes.
 
 Check that the script parses after editing:
