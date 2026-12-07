@@ -1425,7 +1425,7 @@ async function teamPage(a,view){
 /* ---------- players: league leaders, rosters and player pages, all from ESPN ---------- */
 const ESPNW='https://site.web.api.espn.com/apis/common/v3/sports/football/nfl';
 async function cached(k,ms,fn){const c=store.get(k);if(c&&Date.now()-c.t<ms)return c.d;const d=await fn();store.set(k,{t:Date.now(),d});return d}
-const pChip=(jersey,a)=>{const c=COL[a]||'3b4a41',dark=['NO','PIT'].includes(a);return `<span class="chip pj" style="background:#${c};color:${dark?'#111':'#fff'}">${esc(jersey??'')}</span>`};
+const pChip=(jersey,a)=>{const c=COL[a]||'3b4a41',dark=['NO','PIT'].includes(a);return `<span class="chip pj" style="background:#${c};color:${CHIP_INK[a]||(dark?'#111':'#fff')}">${esc(jersey??'')}</span>`};
 /* league leaders: keep the top 25 per category so the saved copy stays small */
 /* ESPN team id -> abbreviation, from the season's games (the leaders feed doesn't always spell out the team) */
 function teamIdMap(extra){const m={};for(const g of S.games)for(const t of [g.homeTeam,g.awayTeam])if(t?.id&&t.abbreviation)m[String(t.id)]=t.abbreviation;
