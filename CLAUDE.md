@@ -71,7 +71,7 @@ Ryan uses the app on his **phone** and has no external browser, so the GitHub Pa
     - Schedule split into Played (newest first) and To Play, with byes shown as "Bye" and flex games marked.
   - Roster tab.
   - **History tab:** every playoff finish in franchise history (pre-Super Bowl NFL/AFL/AAFC title games included), newest first, with Super Bowl wins/trips and playoff-season tiles. Data is `HIST` in `index.html`, a one-time import from each team's Wikipedia "List of … seasons" page (rows `[season, stage, won, name, opponent, score]`, stage WC/DIV/CC/SB/LC/PO). `histRows()` adds the current season's finish from `S.games` once a team is out or wins the Super Bowl, so it needs no yearly edit.
-  - **Lombardi Trophies in the banner**, one per Super Bowl win (`lombardis()`, SVG `<symbol id="lombardi">` at the top of `<body>`).
+  - **Lombardi Trophies in the banner**, one per Super Bowl win (`lombardis()`, image `lombardi.png` from Ryan's reference drawing).
 - **Players tab:**
   - League Leaders (first tab), then position tabs listing all players.
   - Search, plus a site-wide search page.
