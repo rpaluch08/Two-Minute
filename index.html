@@ -201,12 +201,12 @@ details .lrow{grid-template-columns:auto minmax(0,1fr) auto}
 .tban .tb-meta{margin:12px 0 0;font-size:15px;line-height:1.4}
 .tban .lombs{margin:10px 0 0!important}
 .tb-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.18)}
-.tb-foot .hst{margin:0!important;min-width:0}.tb-foot .thumb{width:118px}
+.tban .tb-found{margin:10px 0 0!important;font-size:14px;opacity:.8}.tb-foot .hst{margin:0!important;min-width:0}.tb-foot .thumb{width:118px}
 .seg3{grid-template-columns:repeat(3,1fr)}
 .lombs{display:flex;flex-wrap:wrap;gap:3px;margin:6px 0 2px!important;opacity:1!important}.lomb{flex:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
 .hrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
 .hy2{font:700 15px var(--num);color:var(--mut)}.hres{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;min-width:0}.hres b{font-weight:600;font-size:14px}.hres small{flex-basis:100%;color:var(--mut);font-size:12px}
-.hres .lomb{margin:-2px 0}.hfound{margin:-4px 0 10px;color:var(--mut);font-size:14px}.hrow.champ .hy2{color:#b8860b}.hrow.champ b{color:var(--ink)}
+.hres .lomb{margin:-2px 0}.hrow.champ .hy2{color:#b8860b}.hrow.champ b{color:var(--ink)}
 .hst2{font-size:11px;font-weight:700;padding:3px 7px;border-radius:99px;background:var(--line);color:var(--mut);white-space:nowrap}
 .hst2.SB,.hst2.LC{background:#f3e3b3;color:#6b4f00}.hst2.CC{background:#dbe7f5;color:#234a78}.hst2.WC{background:#dcefe1;color:#1d6b3b}.hst2.DIV{background:#ebe2f6;color:#55307f}
 .phero{overflow:hidden;isolation:isolate}.phero>div{position:relative;z-index:1}
@@ -1387,7 +1387,7 @@ function historyHTML(a){
   const tiles=[[sbw,'Super Bowl Wins'],[sba,'Super Bowl Trips'],[H.length,'Playoff Seasons']].concat(lt?[[lt,'Earlier League Titles']]:[]);
   const row=r=>{const [y,st,won,nm,opp,sc]=r,champ=won&&(st==='SB'||st==='LC');
     return `<div class="hrow${champ?' champ':''}"><span class="hy2">${y}</span><span class="hres">${champ&&st==='SB'?trophy(24):''}<b>${won?'Won':'Lost'} ${esc(nm)}</b><small>${esc([opp,sc].filter(Boolean).join(' · '))}</small></span><span class="hst2 ${esc(st)}">${esc(STAGE[st])}</span></div>`};
-  return `<section class="sec"><h2>Playoff History</h2>${FOUNDED[a]?`<p class="hfound">Founded ${FOUNDED[a]}</p>`:''}<div class="tiles">${tiles.map(t=>`<div><b>${t[0]}</b><span>${t[1]}</span></div>`).join('')}</div></section>
+  return `<section class="sec"><h2>Playoff History</h2><div class="tiles">${tiles.map(t=>`<div><b>${t[0]}</b><span>${t[1]}</span></div>`).join('')}</div></section>
     <section class="sec"><h2>Every Playoff Finish</h2>${H.map(row).join('')}</section>`;
 }
 async function teamPage(a,view){
@@ -1406,7 +1406,7 @@ async function teamPage(a,view){
   const head=`
   <section class="thero tban" style="background:linear-gradient(135deg,${col},#0b2216)">
    <div class="tb-top">${chip(team,1)}<h1>${esc(team.displayName||a)}</h1></div>
-   <p class="tb-meta">${esc(rec)} · ${esc(place)}${seedRow?.seed?`<br>No. ${seedRow.seed} seed in the ${conf}`:''}</p>${lombardis(a)}
+   <p class="tb-meta">${esc(rec)} · ${esc(place)}${seedRow?.seed?`<br>No. ${seedRow.seed} seed in the ${conf}`:''}</p>${lombardis(a)}${FOUNDED[a]?`<p class="tb-found">Founded ${FOUNDED[a]}</p>`:''}
    ${STAD[a]?`<div class="tb-foot"><p class="hst"><a href="#stadium-${esc(a)}">${esc(stadiumName(a))} ›</a><br><a href="${esc(mapsUrl(a))}" target="_blank" rel="noopener" class="hloc">${esc(STAD[a][2])} · Map</a></p>
    <a class="thumb" href="#model-${esc(a)}" aria-label="${esc(stadiumName(a))} in 3D"><img id="thumb-${esc(a)}" alt="" ${store.get('thumb27.'+a)?`src="${store.get('thumb27.'+a)}"`:''}><span>3D ›</span></a></div>`:''}</section>`;
   const formH=form.length?`<section class="sec"><h2>Last ${form.length} games</h2><div class="form">${form.map(g=>{const x=res(g);return `<a href="#game-${esc(g.id)}" class="fg ${x.r}"><b>${x.r}</b><span>${x.home?'vs':'@'} ${esc(x.opp?.abbreviation)}</span><span>${esc(x.mine)}–${esc(x.their)}</span></a>`}).join('')}</div></section>`:'';
