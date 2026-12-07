@@ -109,6 +109,11 @@ Check that the script parses after editing:
 
 ## Still to do
 
-- **Small server (Cloudflare Worker), when Ryan is ready:** to hide the Highlightly key, avoid CORS limits and maybe add push alerts. Ryan asked to revisit this in the final stages, and it should be free-tier.
+- **Small server (Cloudflare Worker), when Ryan is ready:** to hide the Highlightly key, avoid CORS limits and maybe add push alerts. Ryan asked to revisit this in the final stages, and it should be free-tier. **Move hosting to Cloudflare Pages at the same time** (Ryan agreed, Dec 2026). Plan:
+  1. Ryan makes a free Cloudflare account. Connect Cloudflare Pages to this GitHub repo (`main`, no build step, output dir `/`). The code stays on GitHub; pushes to `main` still deploy.
+  2. Add a Worker (Pages Functions under `/api/*` keeps it one project): `/api/hl/*` proxies Highlightly with the key stored as a Cloudflare secret, and `/api/espn/*` proxies ESPN with short edge caching (about 15s live, longer otherwise). Then remove the key field from Settings.
+  3. Paths: the site moves from `/Two-Minute/` to the root. Asset paths are already relative, so nothing breaks. Re-check `manifest.webmanifest` `start_url`/`scope`.
+  4. Push alerts (optional, later): Web Push with VAPID keys as secrets, a service worker in the repo root, subscriptions in Workers KV, and a Cron Trigger that polls live games. On iPhone this needs the app added to the home screen (iOS 16.4+).
+  5. Cut over: test on the `*.pages.dev` URL first, then tell Ryan the new link. Leave GitHub Pages up with a one-line redirect page for a while, so his home-screen shortcut keeps working until he re-adds it.
 - **Stadiums:** rebuild the remaining stadium models from Ryan's photos.
 - **First real test of the newest features:** the Live tab, team heat map and player heat maps were tested with mock data only. Watch for real-data surprises, especially player-name matching in play text.
