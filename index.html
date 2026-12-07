@@ -201,7 +201,7 @@ details .lrow{grid-template-columns:auto minmax(0,1fr) auto}
 .tban .tb-meta{margin:12px 0 0;font-size:15px;line-height:1.4}
 .tban .lombs{margin:10px 0 0!important}
 .tb-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.18)}
-.tban .tb-found{margin:10px 0 0!important;font-size:14px;opacity:.8}.tb-foot .hst{margin:0!important;min-width:0}.tb-foot .thumb{width:118px}
+.tb-mid{display:flex;align-items:flex-end;gap:12px}.tb-mid .lombs{flex:1}.tban .tb-found{margin:10px 0 0 auto!important;font-size:14px;opacity:.8;white-space:nowrap}.tb-foot .hst{margin:0!important;min-width:0}.tb-foot .thumb{width:118px}
 .seg3{grid-template-columns:repeat(3,1fr)}
 .lombs{display:flex;flex-wrap:wrap;gap:3px;margin:6px 0 2px!important;opacity:1!important}.lomb{flex:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
 .hrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
@@ -1406,7 +1406,7 @@ async function teamPage(a,view){
   const head=`
   <section class="thero tban" style="background:linear-gradient(135deg,${col},#0b2216)">
    <div class="tb-top">${chip(team,1)}<h1>${esc(team.displayName||a)}</h1></div>
-   <p class="tb-meta">${esc(rec)} · ${esc(place)}${seedRow?.seed?`<br>No. ${seedRow.seed} seed in the ${conf}`:''}</p>${lombardis(a)}${FOUNDED[a]?`<p class="tb-found">Founded ${FOUNDED[a]}</p>`:''}
+   <p class="tb-meta">${esc(rec)} · ${esc(place)}${seedRow?.seed?`<br>No. ${seedRow.seed} seed in the ${conf}`:''}</p><div class="tb-mid">${lombardis(a)}${FOUNDED[a]?`<p class="tb-found">Founded ${FOUNDED[a]}</p>`:''}</div>
    ${STAD[a]?`<div class="tb-foot"><p class="hst"><a href="#stadium-${esc(a)}">${esc(stadiumName(a))} ›</a><br><a href="${esc(mapsUrl(a))}" target="_blank" rel="noopener" class="hloc">${esc(STAD[a][2])} · Map</a></p>
    <a class="thumb" href="#model-${esc(a)}" aria-label="${esc(stadiumName(a))} in 3D"><img id="thumb-${esc(a)}" alt="" ${store.get('thumb27.'+a)?`src="${store.get('thumb27.'+a)}"`:''}><span>3D ›</span></a></div>`:''}</section>`;
   const formH=form.length?`<section class="sec"><h2>Last ${form.length} games</h2><div class="form">${form.map(g=>{const x=res(g);return `<a href="#game-${esc(g.id)}" class="fg ${x.r}"><b>${x.r}</b><span>${x.home?'vs':'@'} ${esc(x.opp?.abbreviation)}</span><span>${esc(x.mine)}–${esc(x.their)}</span></a>`}).join('')}</div></section>`:'';
