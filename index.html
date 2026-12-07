@@ -27,7 +27,20 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-u
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 a{color:inherit}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* motion: one ease-out, no overshoot; transform and opacity only. Taps sink, a mouse lifts, live scores roll when they change */
+:root{--ease:cubic-bezier(.2,.8,.2,1);--ease-in:cubic-bezier(.22,1,.36,1)}
+a,button{-webkit-tap-highlight-color:transparent}
+.card,.lcard,.btn,.pill,.seg2 a,.tabs a{transition:transform 120ms var(--ease),background-color 150ms var(--ease),color 150ms var(--ease)}
+.card:active,.lcard:active,.btn:active,.pill:active,.seg2 a:active{transform:translateY(1px) scale(.985);transition-duration:90ms}
+.srow,.trow{transition:background-color 150ms var(--ease)}.srow:active,a.trow:active{background:rgba(127,127,127,.12)}
+@media (hover:hover) and (pointer:fine){.card:hover,.lcard:hover{transform:translateY(-2px)}}
+.seg2 a{position:relative;isolation:isolate}.seg2 a.on{background:transparent}
+.seg2 a.on::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:9px;background:var(--turf)}
+.seg2 a.on.slide::before{animation:segslide 240ms var(--ease-in)}
+@keyframes segslide{from{transform:translateX(var(--dx,0))}}
+.bump{display:inline-block;animation:bump 700ms var(--ease-in)}
+@keyframes bump{0%{transform:translateY(45%);opacity:.15;color:#ffd84a}35%{transform:none;opacity:1;color:#ffd84a}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.card:active,.lcard:active,.btn:active,.pill:active,.seg2 a:active{transform:none;filter:brightness(.92)}}
 </style></head><body>
 
 <style>
@@ -58,7 +71,7 @@ main{max-width:1100px;margin:auto;padding:14px max(4vw,14px) 60px}
 .day{font:600 13px Inter;color:var(--mut);margin:18px 2px 8px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:10px}
 .card{display:grid;grid-template-columns:minmax(0,1fr) 84px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;text-decoration:none;transition:transform .15s}
-.card:hover{transform:translateY(-2px)}
+.card:hover{transform:none}
 .row{display:flex;align-items:center;gap:10px;padding:4px 0}
 .row b{font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .sc{font:800 26px/1 var(--num);min-width:34px;text-align:right}
@@ -144,7 +157,7 @@ td.t5,span.t5{background:#ffe08a;color:#3d2a00;font-weight:700;border-radius:4px
 [data-team].chip{cursor:pointer}
 .sub{max-width:1100px;margin:auto;padding:12px max(4vw,14px) 0}.sub:empty{display:none}
 .seg2{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
-.tseg{margin-top:12px}.seg2 a{text-align:center;text-decoration:none;font-weight:600;padding:10px;border-radius:9px;min-height:44px}.seg2 a.on{background:var(--turf);color:#fff}
+.tseg{margin-top:12px}.seg2 a{text-align:center;text-decoration:none;font-weight:600;padding:10px;border-radius:9px;min-height:44px}.seg2 a.on{color:#fff}
 .tabs{overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tabs a{padding:10px 11px;flex:none;font-size:15px}
 .bracket{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,78%);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
 @media(min-width:760px){.bracket{grid-auto-columns:1fr}}
@@ -397,7 +410,7 @@ const liveHas=g=>{const p=String(g.sit?.pos??'');return p&&p===String(g.homeTeam
 const toDots=n=>n==null?'':`<span class="tos" title="${n} timeouts left">${[0,1,2].map(i=>`<i class="${i<n?'on':''}"></i>`).join('')}</span>`;
 function liveCard(g){
   const s=sc(g)||{a:0,h:0},st=status(g),has=liveHas(g);
-  const row=(t,v,side,to)=>`<div class="lrow2${has===side?' pos':''}">${chip(t)}<b>${esc(t?.displayName||t?.name)}${has===side?'<i class="ball" title="Has the ball"></i>':''}</b>${toDots(to)}<span class="lsc">${esc(v)}</span></div>`;
+  const row=(t,v,side,to)=>`<div class="lrow2${has===side?' pos':''}">${chip(t)}<b>${esc(t?.displayName||t?.name)}${has===side?'<i class="ball" title="Has the ball"></i>':''}</b>${toDots(to)}<span class="lsc${bump(g,side==='away'?'a':'h',v)}">${esc(v)}</span></div>`;
   const lp=g.sit?.lp;
   return `<a class="lcard" href="#game-${esc(g.id)}"><div class="lhd"><span class="st live"><span class="dot"></span>${esc(st.t)}</span>${natTV(g).length?`<small class="muted">${esc(natTV(g).slice(0,2).join(' · '))}</small>`:''}</div>
     ${row(g.awayTeam,s.a,'away',g.sit?.ato)}${row(g.homeTeam,s.h,'home',g.sit?.hto)}
@@ -419,10 +432,12 @@ function livePage(){
   if(recent.length)h+=`<section class="sec"><h2>Just Finished</h2><div class="grid">${recent.map(card).join('')}</div></section>`;
   $('view').innerHTML=h;
 }
+/* a live score that changed since we last drew it rolls up once, so a refresh visibly shows the new points */
+const SEEN={},bump=(g,side,v)=>{const k=g.id+side,was=SEEN[k];if(v==null||v==='')return'';SEEN[k]=v;return live(g)&&was!=null&&was!=v?' bump':''};
 function card(g){
   const s=sc(g),st=status(g),fin=done(g)&&s;
   const has=t=>live(g)&&g.sit&&String(g.sit.pos)===String(t?.id);
-  const r=(t,v,lose)=>`<div class="row${lose?' lose':''}">${chip(t)}<b>${esc(t?.displayName||t?.name)}${has(t)?'<i class="ball" title="Has the ball"></i>':''}</b><span class="sc">${s?esc(v):''}</span></div>`;
+  const r=(t,v,lose)=>`<div class="row${lose?' lose':''}">${chip(t)}<b>${esc(t?.displayName||t?.name)}${has(t)?'<i class="ball" title="Has the ball"></i>':''}</b><span class="sc${s?bump(g,t===g.awayTeam?'a':'h',v):''}">${s?esc(v):''}</span></div>`;
   return `<a class="card" href="#game-${esc(g.id)}"><div>${r(g.awayTeam,s?.a,fin&&s.a<s.h)}${r(g.homeTeam,s?.h,fin&&s.h<s.a)}${live(g)&&g.sit?.dd?`<div class="dd">${esc(g.sit.dd)}${g.sit.rz?' · Red zone':''}</div>`:''}</div>
    <div class="st${st.live?' live':''}">${st.live?'<span class="dot"></span>':''}${esc(st.t)}${!done(g)&&natTV(g).length?`<small class="tvs">${esc(natTV(g).slice(0,2).join(' · '))}</small>`:''}</div></a>`;
 }
@@ -1823,5 +1838,12 @@ window.addEventListener('hashchange',route);
 $('refresh').onclick=()=>{S.stand=null;S.ext=null;store.set('stand2',null);S.detail={};boot(true)};
 boot();
 }
+/* segment toggles: the green pill slides from the old option to the one tapped, even when the page redraws */
+document.addEventListener('click',e=>{const a=e.target.closest?.('.seg2 a');if(!a||a.classList.contains('on'))return;
+  const old=a.parentElement.querySelector('a.on');if(!old)return;
+  const dx=old.getBoundingClientRect().left-a.getBoundingClientRect().left,txt=a.textContent.trim();let n=0;
+  const find=()=>{const el=[...document.querySelectorAll('.seg2 a.on')].find(x=>x.textContent.trim()===txt);
+    if(el){el.style.setProperty('--dx',dx+'px');el.classList.remove('slide');void el.offsetWidth;el.classList.add('slide')}else if(++n<60)requestAnimationFrame(find)};
+  requestAnimationFrame(find)},true);
 </script>
 </body></html>
