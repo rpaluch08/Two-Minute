@@ -1113,8 +1113,8 @@ function paycorModel(T){
     const ar=new T.Mesh(new T.PlaneGeometry(16,8),M(0xffffff,{map:new T.CanvasTexture(c)}));ar.position.set(sz*20,43,sz*(HZ+78.5));if(sz<0)ar.rotation.y=Math.PI;g.add(ar)}
   /* the canopies, the same on both sidelines (from the photos): each follows its upper deck round the corners,
      overhangs the outer wall at the back and slopes gently down over the seats, its front edge arching up along the
-     middle; both ends round down. A row of white steel arches holds the back edge up off the top of the outer wall. */
-  {const SUB=3,NV=10,rB=13,DROP=5,beam=(A,B,th,m=WHT)=>{const a=new T.Vector3(...A),d=new T.Vector3(...B).sub(a),L=d.length();if(L<0.01)return;const o=new T.Mesh(new T.CylinderGeometry(th,th,L,6),m);o.position.copy(a).add(d.clone().multiplyScalar(0.5));o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());g.add(o)};
+     middle; both ends taper to a sharp point. A row of white steel arches holds the back edge up off the top of the outer wall. */
+  {const SUB=3,NV=10,TIP=20,DIP=4,beam=(A,B,th,m=WHT)=>{const a=new T.Vector3(...A),d=new T.Vector3(...B).sub(a),L=d.length();if(L<0.01)return;const o=new T.Mesh(new T.CylinderGeometry(th,th,L,6),m);o.position.copy(a).add(d.clone().multiplyScalar(0.5));o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());g.add(o)};
     /* the runs of path points that carry an upper deck, one per sideline */
     const runs=[];{const st=S.findIndex(s=>!s.up);let cur=null;for(let k=1;k<=N;k++){const s=S[(st+k)%N];if(s.up)(cur=cur||[]).push(s);else if(cur){runs.push(cur);cur=null}}if(cur)runs.push(cur)}
     const RIB=M(0xdfe2e3);
@@ -1126,10 +1126,12 @@ function paycorModel(T){
          the seats (e 50); gently crowned, and arching up along the run, more at the front edge than the back */
       const sec=(p,f)=>{const arch=Math.sin(Math.PI*f),out=[];for(let j=0;j<=NV;j++){const v=j/NV,e=86-36*v,y=68-4*v+1.5*Math.sin(Math.PI*v)+arch*(3+4*v);out.push([p.x+p.nx*e,y,p.z+p.nz*e])}return out};
       const cols=pts.map((p,i)=>sec(p,i/n));
-      /* the sails: carry the end sections on past the deck, bending down through a quarter circle, then straight down */
-      const sail=(end,prev)=>{const tx=end[0][0]-prev[0][0],tz=end[0][2]-prev[0][2],tl=Math.hypot(tx,tz),ux=tx/tl,uz=tz/tl,c=[];
-        for(let k=1;k<=6;k++){const th=k/6*Math.PI/2,h=rB*Math.sin(th),d=rB*(1-Math.cos(th));c.push(end.map(q=>[q[0]+ux*h,q[1]-d,q[2]+uz*h]))}
-        c.push(end.map(q=>[q[0]+ux*rB,q[1]-rB-DROP,q[2]+uz*rB]));return c};
+      /* the pointed ends: carry the end section on past the deck while the front edge sweeps back to meet the back
+         edge, so each end tapers to a sharp tip that dips slightly */
+      const sail=(end,prev)=>{const tx=end[0][0]-prev[0][0],tz=end[0][2]-prev[0][2],tl=Math.hypot(tx,tz),ux=tx/tl,uz=tz/tl,c=[],K=8;
+        for(let k=1;k<=K;k++){const t=k/K,w=Math.pow(t,0.75),h=TIP*t,d=DIP*t*t;
+          c.push(end.map(q=>{const b=end[0];return[q[0]+(b[0]-q[0])*w+ux*h,q[1]+(b[1]-q[1])*w-d,q[2]+(b[2]-q[2])*w+uz*h]}))}
+        return c};
       const all=[...sail(cols[0],cols[1]).reverse(),...cols,...sail(cols[n],cols[n-1])];
       /* one white sheet over all the columns */
       const vp=[],ix=[];for(const c of all)for(const q of c)vp.push(...q);
@@ -1479,7 +1481,7 @@ function stadiumGroup(T,a){
 }
 
 /* stadium thumbnail cache: bump THUMB whenever a 3D model changes; pictures saved under an older name are cleared out */
-const THUMB='thumb43.';
+const THUMB='thumb44.';
 try{for(const k of Object.keys(localStorage))if(/^snap\.thumb\d+\./.test(k)&&!k.startsWith('snap.'+THUMB))localStorage.removeItem(k)}catch(e){}
 async function stadiumThumb(a){
   const k=THUMB+a,c=store.get(k);if(c)return c;
