@@ -41,7 +41,7 @@ export function diffGames(prev, cur) {
         if (d === 2 && /two-point|2-point|two point/i.test(g.lp)) continue;
         const what = KIND[d] || 'Touchdown';
         const play = g.lp && g.lp !== p.lp ? `\n${g.lp.length > 140 ? g.lp.slice(0, 137) + '…' : g.lp}` : '';
-        out.push({ ...base, kind: 'score', title: `${what}, ${nm}`, body: `${line(g)} · ${qtr(g)}${play}` });
+        out.push({ ...base, kind: 'score', title: `${what} ${nm}`, body: `${line(g)} · ${qtr(g)}${play}` });
       }
     }
     if (p.s !== 'post' && g.s === 'post') {
