@@ -375,8 +375,8 @@ function status(g){
 /* the viewer's own time zone label, like EST or PST, for the given date */
 const tzLabel=d=>{try{return new Intl.DateTimeFormat([],{timeZoneName:'short'}).formatToParts(new Date(d)).find(p=>p.type==='timeZoneName')?.value||''}catch(e){return''}};
 function tbdTime(d){try{const p=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(new Date(d));const h=+p.find(x=>x.type==='hour').value,m=+p.find(x=>x.type==='minute').value;return h===0&&m===0}catch(e){return false}}
-/* team abbreviations in another club colour instead of white: yellow/gold, or black on the Bengals' orange */
-const CHIP_INK={GB:'#ffb612',LAC:'#ffc20e',LAR:'#ffd100',CIN:'#000'};
+/* team abbreviations in another club colour instead of white: yellow/gold, or black on the Bengals' orange and the Panthers' blue */
+const CHIP_INK={GB:'#ffb612',LAC:'#ffc20e',LAR:'#ffd100',CIN:'#000',CAR:'#000'};
 function chip(t,big){
   const a=t?.abbreviation||'',c=COL[a]||'3b4a41',dark=['NO','PIT'].includes(a),ink=CHIP_INK[a]||(dark?'#111':'#fff');
   const img=S.mode==='live'&&t?.logo?`<img src="${esc(t.logo)}" alt="" loading="lazy" onerror="this.remove()">`:'';

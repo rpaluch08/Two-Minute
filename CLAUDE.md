@@ -92,7 +92,7 @@ Ryan uses the app on his **phone** and has no external browser, so https://twomi
 
 - **Headers in Title Case:** `capHeaders()` enforces it. Status text and labels use proper grammar (for example "Injured Reserve", "Out", "Practice Squad").
 - **Team abbreviations link to the team page:** `linkTeams()` does this, but it must skip SVGs, buttons, `.nolink`, and "GB" when it means games behind.
-- **Team colours:** circles and badges use the team's colours, with the team abbreviation next to the position. `CHIP_INK` overrides the white abbreviation: gold for GB, LAC and LAR, black for CIN. DEN shares CIN’s orange but stays white on purpose, so the two can be told apart.
+- **Team colours:** circles and badges use the team's colours, with the team abbreviation next to the position. `CHIP_INK` overrides the white abbreviation: gold for GB, LAC and LAR, black for CIN and CAR. DEN shares CIN’s orange but stays white on purpose, so the two can be told apart.
 - **When he corrects something visual, match his reference photo closely.** Don't reinterpret it.
 - He likes analogies and visuals when something is explained. Keep replies short; he reads on a phone.
 
