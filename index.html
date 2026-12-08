@@ -375,8 +375,8 @@ function status(g){
 /* the viewer's own time zone label, like EST or PST, for the given date */
 const tzLabel=d=>{try{return new Intl.DateTimeFormat([],{timeZoneName:'short'}).formatToParts(new Date(d)).find(p=>p.type==='timeZoneName')?.value||''}catch(e){return''}};
 function tbdTime(d){try{const p=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(new Date(d));const h=+p.find(x=>x.type==='hour').value,m=+p.find(x=>x.type==='minute').value;return h===0&&m===0}catch(e){return false}}
-/* team abbreviations in another club colour instead of white: yellow/gold (WSH too), black (CIN, CAR, ATL), orange (CHI, CLE), silver (NE), red (HOU) */
-const CHIP_INK={GB:'#ffb612',LAC:'#ffc20e',LAR:'#ffd100',CIN:'#000',CAR:'#000',CHI:'#c83803',WSH:'#ffb612',ATL:'#000',CLE:'#ff3c00',NE:'#b0b7bc',HOU:'#e31837'};
+/* team abbreviations in another club colour instead of white: yellow/gold (WSH too), black (CIN, CAR, ATL), orange (CHI, CLE), silver (NE, LV), red (HOU) */
+const CHIP_INK={GB:'#ffb612',LAC:'#ffc20e',LAR:'#ffd100',CIN:'#000',CAR:'#000',CHI:'#c83803',WSH:'#ffb612',ATL:'#000',CLE:'#ff3c00',NE:'#b0b7bc',HOU:'#e31837',LV:'#a5acaf'};
 function chip(t,big){
   const a=t?.abbreviation||'',c=COL[a]||'3b4a41',dark=['NO','PIT'].includes(a),ink=CHIP_INK[a]||(dark?'#111':'#fff');
   const img=S.mode==='live'&&t?.logo?`<img src="${esc(t.logo)}" alt="" loading="lazy" onerror="this.remove()">`:'';
