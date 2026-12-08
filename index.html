@@ -840,7 +840,7 @@ function fieldTexture(T,a,grass){
 const S3D={
  ARI:{shape:'oval',h:[30,30,24,24],roof:'retract-long',f:['curvedShell','metalFacade']},
  ATL:{shape:'round',h:[36,36,30,30],roof:'oculus',f:['windowWall']},
- BAL:{shape:'oval',h:[50,50,50,50],roof:'none',f:['mtbank','brick']},
+ BAL:{custom:'mtbank'},
  BUF:{shape:'rect',h:[30,30,24,24],roof:'canopyRing',f:[]},
  CAR:{shape:'oval',h:[32,32,24,14],roof:'none',f:['openCorners']},
  CHI:{shape:'rect',h:[22,38,14,14],roof:'none',f:['colonnades']},
@@ -936,7 +936,115 @@ function sofiHalo(T,g,top,M){
   const ring=new T.Mesh(new T.CylinderGeometry(1,1,1,96,1,true),M(0xffffff,{map:tex,side:T.DoubleSide}));ring.scale.set(40,7,17);ring.position.y=top-2;g.add(ring);
   for(const yy of [top+1.5,top-5.5]){const lip=new T.Mesh(new T.TorusGeometry(1,0.012,4,96),M(0x0d0f12));lip.rotation.x=Math.PI/2;lip.scale.set(40,17,40);lip.position.y=yy;g.add(lip)}
 }
+/* ---------- M&T Bank Stadium: its own model, built only from Ryan's M&T photos (two overhead shots, three aerials
+   from the south and the seating chart). It shares nothing with the other stadiums' template.
+   Field along x, north end at +x. Seats are one continuous bowl round a rounded-rectangle edge: the lower tier,
+   a dark suite ring and the middle tier go all the way round. Above that stand three upper decks: both
+   sidelines (bending round the north corners) and the north end, with narrow gaps at the north corners and none
+   at the south end, where a brick building with a green glass middle closes the bowl. White light rigs top the
+   upper decks and the south rim; video boards sit over the north deck, on the north corner towers and on the south rim. ---------- */
+function mtbankModel(T){
+  const g=new T.Group(),M=(c,o={})=>new T.MeshLambertMaterial(Object.assign({color:c},o)),C=h=>new T.Color(h);
+  const HX=66,HZ=34,R0=12,cx=HX-R0,cz=HZ-R0;   /* the field-side edge of the stands */
+  /* the path round the bowl: straights, and corner arcs sampled evenly by angle so the outer rows stay smooth */
+  const S=[];{const NA=14,arc=(ox,oz,a0)=>{for(let k=0;k<NA;k++){const a=a0+k/NA*Math.PI/2;S.push({x:ox+R0*Math.cos(a),z:oz+R0*Math.sin(a),nx:Math.cos(a),nz:Math.sin(a)})}},
+    line=(x0,z0,x1,z1,nx,nz,n)=>{for(let k=0;k<n;k++){const t=k/n;S.push({x:x0+(x1-x0)*t,z:z0+(z1-z0)*t,nx,nz})}};
+    line(-cx,-HZ,cx,-HZ,0,-1,18);arc(cx,-cz,-Math.PI/2);line(HX,-cz,HX,cz,1,0,6);arc(cx,cz,0);line(cx,HZ,-cx,HZ,0,1,18);arc(-cx,cz,Math.PI/2);line(-HX,cz,-HX,-cz,-1,0,6);arc(-cx,-cz,Math.PI)}
+  const N=S.length;
+  /* upper decks: the sidelines from the south goal line round to about 35° short of the north end, and the north end itself */
+  for(const s of S)s.up=(Math.abs(s.nz)>0.57&&s.x>-50)||s.nx>0.9;
+  const P=(s,e,y)=>[s.x+s.nx*e,y,s.z+s.nz*e],lp=(p,q,t)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,p[2]+(q[2]-p[2])*t];
+  const pos=[],col=[],put=(p,c)=>{pos.push(p[0],p[1],p[2]);col.push(c.r,c.g,c.b)},quad=(a,b,c2,d,c)=>{put(a,c);put(b,c);put(c2,c);put(c2,c);put(b,c);put(d,c)};
+  const BLU=C(0x2c3fb5),BLU2=C(0x2637a3),AIS=C(0xa3a8bd),WH=C(0xeeeeea),GL=C(0x1b232a),CON=C(0xc5c2b9),ROOF=C(0xb3b0a8);
+  const all=()=>true,both=(a,b)=>a.up&&b.up,notBoth=(a,b)=>!(a.up&&b.up);
+  /* a tier of stepped rows from (e0,y0) to (e1,y1); every fourth segment starts with a thin aisle */
+  const tier=(e0,y0,e1,y1,rows,keep=all)=>{for(let i=0;i<N;i++){const a=S[i],b=S[(i+1)%N];if(!keep(a,b))continue;
+    for(let r=0;r<rows;r++){const eA=e0+(e1-e0)*r/rows,eB=e0+(e1-e0)*(r+1)/rows,yA=y0+(y1-y0)*r/rows,yB=y0+(y1-y0)*(r+1)/rows,c=r%2?BLU2:BLU;
+      const R1=P(a,eA,yA),R2=P(b,eA,yA),R3=P(a,eA,yB),R4=P(b,eA,yB),T3=P(a,eB,yB),T4=P(b,eB,yB);
+      if(i%4===0){const k=0.18;quad(R1,lp(R1,R2,k),R3,lp(R3,R4,k),AIS);quad(R3,lp(R3,R4,k),T3,lp(T3,T4,k),AIS);
+        quad(lp(R1,R2,k),R2,lp(R3,R4,k),R4,c.clone().multiplyScalar(0.72));quad(lp(R3,R4,k),R4,lp(T3,T4,k),T4,c)}
+      else{quad(R1,R2,R3,R4,c.clone().multiplyScalar(0.72));quad(R3,R4,T3,T4,c)}}}};
+  const band=(e,yA,yB,c,keep=all)=>{for(let i=0;i<N;i++){const a=S[i],b=S[(i+1)%N];if(keep(a,b))quad(P(a,e,yA),P(b,e,yA),P(a,e,yB),P(b,e,yB),c)}};
+  const flat=(eA,eB,y,c,keep=all)=>{for(let i=0;i<N;i++){const a=S[i],b=S[(i+1)%N];if(keep(a,b))quad(P(a,eA,y),P(b,eA,y),P(a,eB,y),P(b,eB,y),c)}};
+  /* field wall, lower tier, first suite ring, middle tier */
+  band(3,0,2.2,C(0x1f2a24));flat(3,4.5,2.2,C(0x1f2a24));
+  tier(4.5,2.2,30,15,12);
+  band(30,15,16,WH);band(30,16,19.6,GL);band(30,19.6,21,WH);flat(30,32,21,WH);
+  tier(32,21,48,31,7);band(48,31,32.2,WH);
+  /* second suite ring and the upper decks */
+  const YR=32.2,UP=[[48,37.5],[50,37.5],[78,64],[80,64]];
+  band(48,YR,36,GL,both);band(48,36,37.5,WH,both);flat(48,50,37.5,WH,both);
+  tier(50,37.5,78,64,14,both);flat(78,80,64,CON,both);
+  /* everywhere else, a flat concourse roof out to the outer wall, and walls closing off the ends of each upper deck */
+  flat(48,80,YR,ROOF,notBoth);
+  for(let i=0;i<N;i++){const a=S[i],b=S[(i+1)%N];if(a.up===b.up)continue;const s=a.up?a:b;
+    for(let k=0;k<UP.length-1;k++){const [e0,y0]=UP[k],[e1,y1]=UP[k+1];quad(P(s,e0,YR),P(s,e1,YR),P(s,e0,y0),P(s,e1,y1),CON)}}
+  const ge=new T.BufferGeometry();ge.setAttribute('position',new T.Float32BufferAttribute(pos,3));ge.setAttribute('color',new T.Float32BufferAttribute(col,3));ge.computeVertexNormals();
+  g.add(new T.Mesh(ge,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})));
+  /* the outer wall, wrapped in one texture drawn to scale (0 to 66 ft up): brick arcades at the ground, brick bays
+     alternating with grey slatted ramp panels, a concrete band, then the grey back of the upper deck */
+  {const c=document.createElement('canvas');c.width=512;c.height=512;const x=c.getContext('2d'),Y=y=>512-y/66*512;
+    x.fillStyle='#9b4a36';x.fillRect(0,0,512,512);
+    x.fillStyle='#3b2a24';for(let k=0;k<4;k++){x.beginPath();x.moveTo(20+k*128,Y(0));x.lineTo(20+k*128,Y(6));x.arc(64+k*128,Y(6),44,Math.PI,0);x.lineTo(108+k*128,Y(0));x.fill()}
+    x.fillStyle='#a9aba8';x.fillRect(266,Y(30),236,Y(10)-Y(30));x.fillStyle='#6f7376';for(let y=10.6;y<30;y+=1.6)x.fillRect(266,Y(y),236,3);
+    x.fillStyle='#2b3238';for(const y of [14,20,26])x.fillRect(24,Y(y+2.2),220,Y(y)-Y(y+2.2));
+    x.fillStyle='#d3d0c7';x.fillRect(0,Y(34),512,Y(31)-Y(34));
+    x.fillStyle='#8d9196';x.fillRect(0,Y(64),512,Y(34)-Y(64));x.fillStyle='#6c7075';for(let k=0;k<8;k++)x.fillRect(k*64,Y(64),8,Y(34)-Y(64));
+    x.fillStyle='#2b3238';for(const y of [40,48,56])x.fillRect(0,Y(y+1.6),512,Y(y)-Y(y+1.6));
+    x.fillStyle='#d3d0c7';x.fillRect(0,0,512,Y(64));
+    const tex=new T.CanvasTexture(c);tex.wrapS=T.RepeatWrapping;
+    const fp=[],fu=[],fi=[];let L=0;
+    for(let i=0;i<=N;i++){const a=S[i%N],b=S[(i+1)%N],p=P(a,80,0);if(i){const q=P(S[i-1],80,0);L+=Math.hypot(p[0]-q[0],p[2]-q[2])}
+      /* the top follows the upper deck: full height where a deck stands, the concourse roof elsewhere */
+      const top=a.up&&S[(i-1+N)%N].up&&b.up?64:YR;fp.push(p[0],top,p[2],p[0],0,p[2]);fu.push(L/30,top/66,L/30,0);
+      if(i<N)fi.push(2*i,2*i+1,2*i+2,2*i+2,2*i+1,2*i+3)}
+    const fg=new T.BufferGeometry();fg.setAttribute('position',new T.Float32BufferAttribute(fp,3));fg.setAttribute('uv',new T.Float32BufferAttribute(fu,2));fg.setIndex(fi);fg.computeVertexNormals();
+    g.add(new T.Mesh(fg,M(0xffffff,{map:tex,side:T.DoubleSide})))}
+  /* white steel: a helper for one beam between two points */
+  const WHT=M(0xf4f4f2),BLK=M(0x111111),BRK=M(0x9b4a36),CN=M(0xd3d0c7);
+  const beam=(A,B,th)=>{const a=new T.Vector3(...A),d=new T.Vector3(...B).sub(a),L=d.length();if(L<0.01)return;const m=new T.Mesh(new T.BoxGeometry(th,L,th),WHT);m.position.copy(a).add(d.clone().multiplyScalar(0.5));m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());g.add(m)};
+  /* light rigs along the back of every upper deck: posts, a top rail, a middle rail and braces */
+  for(let i=0;i<N;i++){const a=S[i],b=S[(i+1)%N];if(!both(a,b))continue;
+    beam(P(a,79,74),P(b,79,74),1.1);beam(P(a,79,69),P(b,79,69),0.6);if(i%2===0){beam(P(a,79,64),P(a,79,74),0.8);beam(P(a,79,64),P(b,79,74),0.5)}}
+  /* square brick towers with concrete caps at the two north corners, a black board on each */
+  for(const s of [S[18+7],S[18+14+6+7]]){const p=P(s,86,0),h=72,ang=-Math.atan2(s.nz,s.nx);
+    const tw=new T.Mesh(new T.BoxGeometry(13,h,13),BRK);tw.position.set(p[0],h/2,p[2]);tw.rotation.y=ang;g.add(tw);
+    const cp=new T.Mesh(new T.BoxGeometry(14,2,14),CN);cp.position.set(p[0],h+1,p[2]);cp.rotation.y=ang;g.add(cp);
+    const bd=new T.Mesh(new T.BoxGeometry(1.6,10,20),BLK);bd.position.set(p[0],h+8,p[2]);bd.rotation.y=ang;g.add(bd)}
+  const tx=(w,h,bg,txt,fg,font)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle=bg;x.fillRect(0,0,w,h);x.fillStyle=fg;x.font=font;x.textAlign='center';x.textBaseline='middle';x.fillText(txt,w/2,h/2+2);return new T.CanvasTexture(c)};
+  /* the main board above the north upper deck, screen facing the field */
+  {const b=new T.Mesh(new T.BoxGeometry(2,16,64),[BLK,M(0xffffff,{map:tx(512,128,'#2a1b6e','RAVENS','#ffffff','bold 70px Arial')}),BLK,BLK,BLK,BLK]);b.position.set(HX+81,84,0);g.add(b);
+    for(const z of [-24,24]){const leg=new T.Mesh(new T.BoxGeometry(1.5,12,1.5),WHT);leg.position.set(HX+81,70,z);g.add(leg)}}
+  /* the south rim: a row of white portal frames with two boards on it, white backs to the street */
+  {const x0=-(HX+47),W2=52,n=13;for(let k=0;k<=n;k++){const z=-W2+2*W2*k/n;beam([x0,YR,z],[x0,YR+12,z],0.9);if(k<n)beam([x0,YR,z],[x0,YR+12,z+2*W2/n],0.5)}
+    beam([x0,YR+12,-W2],[x0,YR+12,W2],1.3);beam([x0,YR+6,-W2],[x0,YR+6,W2],0.7);
+    for(const z of [-20,20]){const b=new T.Mesh(new T.BoxGeometry(6,12,24),[BLK,WHT,WHT,WHT,WHT,WHT]);b.position.set(x0-1,YR+19,z);g.add(b)}}
+  /* the south building: brick, a wide green glass middle with the sign above it, a white top floor, four brick towers */
+  {const xF=-(HX+86),xB=-(HX+54),D=xB-xF,W=200,H=42,sb=new T.Group();
+    const body=new T.Mesh(new T.BoxGeometry(D,H,W),BRK);body.position.y=H/2;sb.add(body);
+    const gl=new T.Mesh(new T.BoxGeometry(D+0.6,H*0.5,W*0.34),M(0x3f8f6a));gl.position.y=H*0.42;sb.add(gl);
+    const tf=new T.Mesh(new T.BoxGeometry(D+0.4,4,W),M(0xe3e3df));tf.position.y=H-2;sb.add(tf);
+    const cap=new T.Mesh(new T.BoxGeometry(D+1,1,W+1),CN);cap.position.y=H+0.5;sb.add(cap);
+    for(const z of [-W/2+6,-W*0.2,W*0.2,W/2-6]){const tw=new T.Mesh(new T.BoxGeometry(12,H+8,12),BRK);tw.position.set(-D/2+4,(H+8)/2,z);sb.add(tw);
+      const tc=new T.Mesh(new T.BoxGeometry(13,1.6,13),CN);tc.position.set(-D/2+4,H+8.8,z);sb.add(tc)}
+    const sign=new T.Mesh(new T.BoxGeometry(0.6,5,40),[BLK,M(0xffffff,{map:tx(512,64,'#0b6b3a','M&T Bank Stadium','#ffffff','bold 40px Arial')}),BLK,BLK,BLK,BLK]);sign.position.set(-D/2-0.6,H*0.76,0);sb.add(sign);
+    sb.position.set((xF+xB)/2,0,0);g.add(sb)}
+  /* the field: grass, purple end zones lettered RAVENS (north) and BALTIMORE (south), a dark surround and goalposts */
+  {const c=document.createElement('canvas');c.width=1200;c.height=533;const x=c.getContext('2d');
+    for(let k=0;k<20;k++){x.fillStyle=k%2?'#3f8a3a':'#47963f';x.fillRect(100+k*50,0,50,533)}
+    x.fillStyle='#2a1b6e';x.fillRect(0,0,100,533);x.fillRect(1100,0,100,533);x.strokeStyle='#fff';x.lineWidth=4;x.strokeRect(2,2,1196,529);
+    for(let k=0;k<=20;k++){x.beginPath();x.moveTo(100+k*50,0);x.lineTo(100+k*50,533);x.stroke()}
+    x.fillStyle='#fff';x.font='bold 62px Georgia';x.textAlign='center';x.textBaseline='middle';
+    for(const [cxp,rot,t] of [[1150,-Math.PI/2,'RAVENS'],[50,Math.PI/2,'BALTIMORE']]){x.save();x.translate(cxp,266);x.rotate(rot);x.fillText(t,0,0);x.restore()}
+    const f=new T.Mesh(new T.PlaneGeometry(120,53.3),M(0xffffff,{map:new T.CanvasTexture(c)}));f.rotation.x=-Math.PI/2;f.position.y=0.05;g.add(f);
+    const ap=new T.Mesh(new T.PlaneGeometry(2*HX+8,2*HZ+8),M(0x2b3f2a));ap.rotation.x=-Math.PI/2;g.add(ap);
+    const GO=M(0xf2c12e);for(const s of [-1,1]){const up=new T.Mesh(new T.CylinderGeometry(0.35,0.35,4,6),GO);up.position.set(s*60.5,2,0);g.add(up);
+      const cb=new T.Mesh(new T.CylinderGeometry(0.3,0.3,6.2,6),GO);cb.rotation.x=Math.PI/2;cb.position.set(s*60.5,4,0);g.add(cb);
+      for(const z of [-3.1,3.1]){const st=new T.Mesh(new T.CylinderGeometry(0.25,0.25,10,6),GO);st.position.set(s*60.5,9,z);g.add(st)}}}
+  return{g,top:64,ox:HX+82,oz:HZ+82};
+}
 function stadiumGroup(T,a){
+  if(a==='BAL')return mtbankModel(T);
   const P=S3D[a]||{shape:'oval',h:[30,30,24,24],roof:'none',f:[]},has=k=>P.f.includes(k);
   const d=STAD[a],surf=d[3],grass=/grass|bluegrass|bermuda/i.test(surf)&&!/artificial|turf/i.test(surf);
   const g=new T.Group(),teamCol=new T.Color('#'+(COL[a]||'3b4a41'));
@@ -964,15 +1072,11 @@ function stadiumGroup(T,a){
     /* Arrowhead, as in the photos: each end zone's rim is one smooth bow, high at both corners and dipping
        to its lowest point in the middle of the end */
     if(has('arrowhead')&&!noDip&&Math.abs(nx)>0.2){const t=Math.max(-1,Math.min(1,z/(ih+16))),corner=hW+(hE-hW)*(t+1)/2,endH=corner-0.56*Math.min(hW,hE)*(1-t*t),w=Math.min(1,(Math.abs(nx)-0.2)/0.5);h=h*(1-w)+endH*w}
-    /* M&T Bank: the upper decks stand only along both sidelines (bending round the north corners) and the north end */
-    if(has('mtbank')&&!noDip&&!((Math.abs(nz)>0.64&&x>-48)||nx>0.9))h=0;
     if(has('wave'))h+=Math.sin(Math.atan2(z,x)*4)*3;
     if(has('crown')&&Math.abs(nz)>0.9)h+=Math.max(0,Math.cos(x/18))*4;
     return Math.max(h,0)};
   /* hd sets how far the stands reach outward; a dip in the rim lowers the seats but keeps the footprint square */
   for(let i=0;i<N;i++){const [x,z,nx,nz]=per(i/N);pts.push({x,z,nx,nz,h:heightAt(x,z,nx,nz),hd:heightAt(x,z,nx,nz,true)})}
-  /* cf: how far up the stands the seats go (1 = all the way); M&T Bank stops at the inner bowl where there is no upper deck */
-  const CAPF=0.54;for(const p of pts){p.cf=1;if(has('mtbank')&&p.h<1){p.cf=CAPF;p.h=p.hd}}
   if(has('arrowhead')){const OX=iw+hS_*1.55+3,OZ=ih+hW*1.55+3;/* hS_ is the end height */
     /* outline from above: an oval with its ends cut off, so the sidelines curve and the ends are straight */
     const A=OX*1.32,B=OZ*1.04,inside=(x,z)=>Math.abs(x)<=OX&&(x/A)*(x/A)+(z/B)*(z/B)<=1;
@@ -987,14 +1091,13 @@ function stadiumGroup(T,a){
   if(has('paycor')){const gr=new T.Color(0x2e463d),gr2=new T.Color(0x3a5248);decks=[[0,0.45,gr,9],[0.45,0.48,new T.Color(0xfb4f14),1],[0.48,0.53,glassCol,1],[0.53,1,gr2,9]]}
   if(has('metlife')){const sg=new T.Color(0x4b5157),blu=new T.Color(0x2f6fd6);decks=[[0,0.36,sg,8],[0.36,0.38,blu,1],[0.38,0.43,glassCol,1],[0.43,0.6,sg,4],[0.6,0.62,blu,1],[0.62,1,sg,8]]}
   if(has('northwest')){const bu=new T.Color(0x7e1b20),bu2=new T.Color(0x741a1f),gd=new T.Color(0xa47a26);decks=[[0,0.36,bu,8],[0.36,0.41,glassCol,1],[0.41,0.56,gd,4],[0.56,0.6,glassCol,1],[0.6,0.66,gd,2],[0.66,1,bu2,7]]}
-  if(has('mtbank')){const pu=new T.Color(0x3d50c8),wh=new T.Color(0xe7e7e2);decks=[[0,0.28,pu,7],[0.28,0.3,wh,1],[0.3,0.35,glassCol,1],[0.35,0.37,wh,1],[0.37,0.52,pu,4],[0.52,0.54,wh,1],[0.54,0.6,glassCol,1],[0.6,0.62,wh,1],[0.62,1,pu,10]]}
   if(has('sofi')){const d1=new T.Color(0x34393e),d2=new T.Color(0x2b2f34),blu=new T.Color(0x2a8bd8);decks=[[0,0.36,d1,8],[0.36,0.38,blu,1],[0.38,0.44,glassCol,1],[0.44,0.62,d2,4],[0.62,0.64,blu,1],[0.64,0.68,glassCol,1],[0.68,1,d1,7]]}
   if(has('lambeau')){const al=new T.Color(0x8e99a3);decks=[[0,0.03,LGOLD,1],[0.03,0.72,al,14],[0.72,0.74,LGOLD,1],[0.74,0.86,al,3],[0.86,0.92,glassCol,1],[0.92,1,LGREEN,2]]}
   const rows=[];for(const [f0,f1,c,n] of decks)for(let r=0;r<n;r++){const shade=c===glassCol?c:c.clone().multiplyScalar(r%2?0.9:1.04);rows.push([f0+(f1-f0)*r/n,f0+(f1-f0)*(r+1)/n,shade,c===glassCol])}
   const pos=[],col=[];
   const push=(p,c)=>{pos.push(p[0],p[1],p[2]);col.push(c.r,c.g,c.b)};
   const quad=(a0,b0,a1,b1,c)=>{push(a0,c);push(b0,c);push(a1,c);push(a1,c);push(b0,c);push(b1,c)};
-  const at=(p,f)=>{const D=p.D??((p.hd??p.h)*1.55+3),fy=has('arrowhead')?Math.pow(f,1.7):has('mtbank')?Math.pow(f,1.25):f;return[p.x+p.nx*D*f,fieldY+1+(p.h-fieldY)*fy*(p.h>0?1:0),p.z+p.nz*D*f]};
+  const at=(p,f)=>{const D=p.D??((p.hd??p.h)*1.55+3),fy=has('arrowhead')?Math.pow(f,1.7):f;return[p.x+p.nx*D*f,fieldY+1+(p.h-fieldY)*fy*(p.h>0?1:0),p.z+p.nz*D*f]};
   const lerp=(u,v,t)=>[u[0]+(v[0]-u[0])*t,u[1]+(v[1]-u[1])*t,u[2]+(v[2]-u[2])*t];
   /* facade bands from the top edge down: parapet, upper window band, wall, concourse openings, wall to the ground */
   let face=[[0,0.08,wallCol],[0.08,0.2,glassCol],[0.2,0.5,wallCol],[0.5,0.6,glassCol.clone().multiplyScalar(1.4)],[0.6,1,wallCol.clone().multiplyScalar(0.92)]];
@@ -1002,35 +1105,26 @@ function stadiumGroup(T,a){
   if(has('paycor'))face=[[0,0.06,new T.Color(0xf0f0ec)],[0.06,0.4,new T.Color(0x6d7276)],[0.4,0.5,new T.Color(0xf0f0ec)],[0.5,0.62,new T.Color(0x3f4c55)],[0.62,1,new T.Color(0xe6e6e1)]];
   if(has('metlife')){face=[[0,0.05,new T.Color(0x3b4248)]];for(let k=0;k<16;k++){const a0=0.05+k*0.05;face.push([a0,a0+0.05,new T.Color(k%2?0xc5c9cd:0xdfe2e5)])}face.push([0.85,1,new T.Color(0x6b7075)])}
   if(has('northwest'))face=[[0,0.05,new T.Color(0x8e2328)],[0.05,0.16,new T.Color(0xe6e6e2)],[0.16,0.24,new T.Color(0x2c3338)],[0.24,0.42,new T.Color(0xdcdcd7)],[0.42,0.5,new T.Color(0x2c3338)],[0.5,0.56,new T.Color(0xf2f2ef)],[0.56,1,new T.Color(0xcfd0cb)]];
-  if(has('mtbank'))face=[[0,0.06,new T.Color(0xd9dad6)],[0.06,0.18,new T.Color(0x8d9a9f)],[0.18,0.62,new T.Color(0x9b4a36)],[0.62,0.7,new T.Color(0xd2d0c8)],[0.7,1,new T.Color(0x8a4232)]];
   if(has('sofi'))face=[[0,0.06,new T.Color(0xeceeee)],[0.06,0.3,new T.Color(0x2b3a46)],[0.3,0.58,new T.Color(0x9ca3a8)],[0.58,0.7,new T.Color(0x34424d)],[0.7,1,new T.Color(0x8f969b)]];
   if(has('lambeau'))face=[[0,0.06,new T.Color(0xf1f1ee)],[0.06,0.22,new T.Color(0x2f5a45)],[0.22,0.32,new T.Color(0x1f3a32)],[0.32,0.46,new T.Color(0x2f5a45)],[0.46,0.5,new T.Color(0xe9e6dc)],[0.5,1,new T.Color(0x9a4a35)]];
-  let faceAlt=face;if(has('mtbank')){faceAlt=[[0,0.05,new T.Color(0xd9dad6)]];for(let k=0;k<14;k++){const a0=0.05+k*0.05;faceAlt.push([a0,a0+0.05,new T.Color(k%2?0x7b7f82:0xa9aba8)])}faceAlt.push([0.75,1,new T.Color(0x9b4a36)])}
   for(let i=0;i<N;i++){const p=pts[i],q=pts[(i+1)%N];if(p.h<1&&q.h<1)continue;const aisle=i%9===0;
-    const cfm=Math.min(p.cf,q.cf);
-    for(const [f0,f1,c,isGlass] of rows){if(f1>cfm+1e-6)continue;const a0=at(p,f0),a1=at(p,f1),b0=at(q,f0),b1=at(q,f1);
+    for(const [f0,f1,c,isGlass] of rows){const a0=at(p,f0),a1=at(p,f1),b0=at(q,f0),b1=at(q,f1);
       /* a short riser on each row makes the stands step up instead of forming a smooth ramp */
       const rise=[a1[0],a1[1]-0.5,a1[2]],riseB=[b1[0],b1[1]-0.5,b1[2]];
       quad(a0,b0,rise,riseB,aisle&&!isGlass?aisleCol:c);quad(rise,riseB,a1,b1,(aisle&&!isGlass?aisleCol:c).clone().multiplyScalar(0.78))}
-    if(cfm<1){/* where the upper deck stops: a flat concourse roof out to the outer wall, and a wall closing off the end of the deck */
-      const yc=at(p,cfm)[1],ca=at(p,cfm),cb=at(q,cfm),oa=at(p,1),ob=at(q,1),rf=new T.Color(0xbdb9b0);quad(ca,cb,[oa[0],yc,oa[2]],[ob[0],yc,ob[2]],rf);
-      if(p.cf!==q.cf){const e=p.cf>q.cf?p:q,wc=new T.Color(0xcfccc3);for(const [f0,f1] of rows){if(f0<cfm-1e-6)continue;const u=at(e,f0),v=at(e,f1);quad([u[0],yc,u[2]],[v[0],yc,v[2]],u,v,wc)}
-        const v=at(e,1);quad([v[0],yc,v[2]],[v[0],v[1],v[2]],[v[0],yc,v[2]],[v[0],v[1],v[2]],wc)}}
     const t1=at(p,1),t2=at(q,1),g1=[t1[0],-0.3,t1[2]],g2=[t2[0],-0.3,t2[2]];
-    if(Math.max(p.cf,q.cf)<1){const yc=at(p,p.cf)[1];t1[1]=yc;t2[1]=yc}
-    const fc=has('mtbank')&&Math.floor(i/7)%3===1?faceAlt:face;
-    for(const [h0,h1,c] of fc)quad(lerp(t1,g1,h0),lerp(t2,g2,h0),lerp(t1,g1,h1),lerp(t2,g2,h1),c)}
+    for(const [h0,h1,c] of face)quad(lerp(t1,g1,h0),lerp(t2,g2,h0),lerp(t1,g1,h1),lerp(t2,g2,h1),c)}
   const bg=new T.BufferGeometry();bg.setAttribute('position',new T.Float32BufferAttribute(pos,3));bg.setAttribute('color',new T.Float32BufferAttribute(col,3));bg.computeVertexNormals();
   g.add(new T.Mesh(bg,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})));
   const top=Math.max(...pts.map(p=>p.h))+1,outer=pts.map(p=>at(p,1)),ox=Math.max(...outer.map(o=>Math.abs(o[0]))),oz=Math.max(...outer.map(o=>Math.abs(o[2])));
   base.scale.set(ox+2,oz+2,1);
   /* facade columns all the way around */
-  const pil=M(has('lambeau')||has('mtbank')?0x9a4a35:wallCol.clone().multiplyScalar(1.12));
-  for(let i=0;i<N;i+=has('lambeau')?5:6){const p=pts[i];if(p.h<1||has('metlife')||has('mtbank'))continue;const o=outer[i],hgt=o[1]+0.3;const b=new T.Mesh(new T.BoxGeometry(has('lambeau')?2.4:1.4,hgt,has('lambeau')?2:1.4),pil);b.position.set(o[0]+p.nx*0.6,hgt/2-0.3,o[2]+p.nz*0.6);b.rotation.y=-Math.atan2(p.nz,p.nx);g.add(b)}
+  const pil=M(has('lambeau')?0x9a4a35:wallCol.clone().multiplyScalar(1.12));
+  for(let i=0;i<N;i+=has('lambeau')?5:6){const p=pts[i];if(p.h<1||has('metlife'))continue;const o=outer[i],hgt=o[1]+0.3;const b=new T.Mesh(new T.BoxGeometry(has('lambeau')?2.4:1.4,hgt,has('lambeau')?2:1.4),pil);b.position.set(o[0]+p.nx*0.6,hgt/2-0.3,o[2]+p.nz*0.6);b.rotation.y=-Math.atan2(p.nz,p.nx);g.add(b)}
   /* press box at the top of the west sideline */
-  {const w=pts.reduce((m,p)=>p.nz<-0.95&&p.h>m.h?p:m,{h:0});if(w.h>1&&!has('metlife')&&!has('mtbank')){const o=at(w,0.92),pb=new T.Mesh(new T.BoxGeometry(46,5,6),M(0x2b3238));pb.position.set(0,o[1]+2.5,o[2]-1);g.add(pb);const gl=new T.Mesh(new T.BoxGeometry(46.2,2.2,6.2),M(0x6f9bbd));gl.position.set(0,o[1]+2.4,o[2]-1);g.add(gl)}}
+  {const w=pts.reduce((m,p)=>p.nz<-0.95&&p.h>m.h?p:m,{h:0});if(w.h>1&&!has('metlife')){const o=at(w,0.92),pb=new T.Mesh(new T.BoxGeometry(46,5,6),M(0x2b3238));pb.position.set(0,o[1]+2.5,o[2]-1);g.add(pb);const gl=new T.Mesh(new T.BoxGeometry(46.2,2.2,6.2),M(0x6f9bbd));gl.position.set(0,o[1]+2.4,o[2]-1);g.add(gl)}}
   /* open-air stadiums: spiral ramp towers at the corners */
-  if(P.roof==='none'&&!has('singleBowl')&&!has('lambeau')&&!has('mtbank')&&!has('northwest')&&!has('metlife')&&!has('paycor')&&!has('arrowhead'))for(const s1 of [-1,1])for(const s2 of [-1,1]){const k=pts.reduce((m,p)=>(p.nx*s1>0&&p.nz*s2>0&&Math.abs(Math.abs(p.nx)-Math.abs(p.nz))<Math.abs(Math.abs(m.nx||0)-Math.abs(m.nz||0)))?p:m,{nx:9,nz:0});
+  if(P.roof==='none'&&!has('singleBowl')&&!has('lambeau')&&!has('northwest')&&!has('metlife')&&!has('paycor')&&!has('arrowhead'))for(const s1 of [-1,1])for(const s2 of [-1,1]){const k=pts.reduce((m,p)=>(p.nx*s1>0&&p.nz*s2>0&&Math.abs(Math.abs(p.nx)-Math.abs(p.nz))<Math.abs(Math.abs(m.nx||0)-Math.abs(m.nz||0)))?p:m,{nx:9,nz:0});
     if(!k.x)continue;const o=at(k,1),tw=new T.Group();for(let r=0;r<5;r++){const ring=new T.Mesh(new T.CylinderGeometry(5,5,1.2,20,1,true),M(0x8d9290,{side:T.DoubleSide}));ring.position.y=r*o[1]/5+2;tw.add(ring)}
     const core=new T.Mesh(new T.CylinderGeometry(1.2,1.2,o[1],8),M(0x8d9290));core.position.y=o[1]/2;tw.add(core);tw.position.set(o[0]+k.nx*7,0,o[2]+k.nz*7);g.add(tw)}
   /* roofs: every roof surface is see-through so the seats and field show underneath */
@@ -1151,43 +1245,7 @@ function stadiumGroup(T,a){
     for(const sx of [-1,1]){const p=pts.reduce((m,q)=>q.nx*sx>m.v?{v:q.nx*sx,q}:m,{v:-9}).q,o=outer[pts.indexOf(p)],b=new T.Mesh(new T.BoxGeometry(2,12,44),M(0x111111));b.position.set(o[0]-sx*3,o[1]+8,0);g.add(b)}
     for(const an of [0.4,2.0,3.6,5.3]){const p=pts[Math.floor(an/(Math.PI*2)*N)%N],o=outer[Math.floor(an/(Math.PI*2)*N)%N],hgt=o[1]+6,tw=new T.Mesh(new T.BoxGeometry(12,hgt,12),M(0xe4dccb));tw.position.set(o[0]+p.nx*7,hgt/2,o[2]+p.nz*7);tw.rotation.y=-Math.atan2(p.nz,p.nx);g.add(tw)}
   }
-  if(has('mtbank')){
-    /* M&T Bank Stadium, from Ryan's photos. The seats are one continuous bowl: the lower tier, a suite band and the
-       middle tier run all the way round. Above that, only the top rows (the upper decks) are cut away at the four
-       corners and the south end, leaving three upper decks: both sidelines, which bend round the north corners,
-       and the north end. White light rigs top the upper decks; brick towers stand at the corners; the low south end
-       backs onto the brick building with its green glass middle and the sign. */
-    const WHT=M(0xf3f3f1),BRK=M(0x9b4a36),CON=M(0xcfccc3),BLK=M(0x111111);
-    const tx=(w,h,bg,txt,fg,font)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle=bg;x.fillRect(0,0,w,h);if(txt){x.fillStyle=fg;x.font=font;x.textAlign='center';x.textBaseline='middle';x.fillText(txt,w/2,h/2+2)}return new T.CanvasTexture(c)};
-    const beam=(A,B,th)=>{const d=B.clone().sub(A),L=d.length();if(L<0.01)return;const m=new T.Mesh(new T.BoxGeometry(th,L,th),WHT);m.position.copy(A).add(B).multiplyScalar(0.5);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());g.add(m)};
-    const V=(a,dy=0)=>new T.Vector3(a[0],a[1]+dy,a[2]);
-    /* light rigs along the back of each upper deck: a top rail, a middle rail, posts and braces */
-    for(let i=0;i<N;i++){const p=pts[i],q=pts[(i+1)%N];if(p.cf<1||q.cf<1)continue;const a=outer[i],b=outer[(i+1)%N];
-      beam(V(a,9),V(b,9),1.1);beam(V(a,4.5),V(b,4.5),0.6);if(i%3===0){beam(V(a,0),V(a,9),0.7);beam(V(a,0),V(b,9),0.45)}}
-    /* the cap height of the inner bowl, and where its top edge sits at the south end */
-    const yc=at(pts[0],CAPF)[1],south=pts.reduce((m,p)=>p.nx<m.nx?p:m,{nx:9}),sIn=at(south,CAPF),sOut=at(south,1);
-    /* square brick towers with concrete caps at the four corners of the shell */
-    for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const k=pts.reduce((m,p)=>{const d=Math.abs(p.nx*sx-0.72)+Math.abs(p.nz*sz-0.69);return d<m.d?{d,p}:m},{d:9}).p,o=at(k,1),
-        hgt=sx>0?Math.max(...pts.map(p=>p.hd))+10:yc+16,px=o[0]+k.nx*5,pz=o[2]+k.nz*5;
-      const tw=new T.Mesh(new T.BoxGeometry(12,hgt,12),BRK);tw.position.set(px,hgt/2,pz);tw.rotation.y=-Math.atan2(k.nz,k.nx);g.add(tw);
-      const cp=new T.Mesh(new T.BoxGeometry(13,2,13),CON);cp.position.set(px,hgt+1,pz);cp.rotation.y=tw.rotation.y;g.add(cp);
-      /* a black video board on each north tower, facing the field */
-      if(sx>0){const cb=new T.Mesh(new T.BoxGeometry(1.6,9,18),BLK);cb.position.set(px,hgt+7,pz);cb.rotation.y=-Math.atan2(k.nz,k.nx);g.add(cb)}}
-    /* the main board above the north upper deck */
-    {const n=pts.reduce((m,p)=>p.nx>m.nx?p:m,{nx:-9}),o=at(n,1),b=new T.Mesh(new T.BoxGeometry(2,14,56),[BLK,M(0xffffff,{map:tx(512,128,'#3b2a8f','RAVENS','#ffffff','bold 64px Arial')}),BLK,BLK,BLK,BLK]);b.position.set(o[0]+2,o[1]+18,0);g.add(b)}
-    /* a white light rig standing on the south rim of the inner bowl */
-    {const xr=sIn[0]-2,W2=oz*0.5,n=12;for(let k=0;k<=n;k++){const z=-W2+2*W2*k/n;beam(new T.Vector3(xr,yc,z),new T.Vector3(xr,yc+10,z),0.8);if(k<n)beam(new T.Vector3(xr,yc,z),new T.Vector3(xr,yc+10,z+2*W2/n),0.5)}
-      beam(new T.Vector3(xr,yc+10,-W2),new T.Vector3(xr,yc+10,W2),1.2);beam(new T.Vector3(xr,yc+5,-W2),new T.Vector3(xr,yc+5,W2),0.7)}
-    /* the south building: brick, a green glass middle, a white top floor, the sign, and two boards with white backs */
-    {const W=oz*1.55,H=yc+12,D=Math.max(20,sIn[0]-sOut[0]+6),sb=new T.Group();
-      const body=new T.Mesh(new T.BoxGeometry(D,H,W),BRK);body.position.y=H/2;sb.add(body);
-      const gl=new T.Mesh(new T.BoxGeometry(D+0.6,H*0.45,W*0.3),M(0x3f8f6a));gl.position.y=H*0.5;sb.add(gl);
-      const tf=new T.Mesh(new T.BoxGeometry(D+0.4,3,W),M(0xe3e3df));tf.position.y=H-1.5;sb.add(tf);const cap=new T.Mesh(new T.BoxGeometry(D+1,1,W+1),CON);cap.position.y=H+0.5;sb.add(cap);
-      for(const sz of [-1,1]){const b=new T.Mesh(new T.BoxGeometry(5,11,20),[BLK,WHT,WHT,WHT,WHT,WHT]);b.position.set(D/2-4,H+6,sz*W*0.18);sb.add(b)}
-      for(const sz of [-1,0.33,-0.33,1]){const tw=new T.Mesh(new T.BoxGeometry(10,H+5,10),BRK);tw.position.set(-D/2+3,(H+5)/2,sz*(W/2-5));sb.add(tw);const tc=new T.Mesh(new T.BoxGeometry(11,1.6,11),CON);tc.position.set(-D/2+3,H+5.8,sz*(W/2-5));sb.add(tc)}
-      const sign=new T.Mesh(new T.BoxGeometry(0.6,4,30),[BLK,M(0xffffff,{map:tx(512,80,'#0b6b3a','M&T Bank Stadium','#ffffff','bold 46px Arial')}),BLK,BLK,BLK,BLK]);sign.position.set(-D/2-1.4,H-5,W*0.2);sb.add(sign);
-      sb.position.set(sIn[0]-D/2-2,0,0);g.add(sb)}
-  }
+
 
 
   if(has('lambeau')){
@@ -1225,15 +1283,15 @@ function stadiumGroup(T,a){
   if(has('bigBoards'))for(const s of [-1,1]){const b=new T.Mesh(new T.BoxGeometry(2,16,40),M(0x111111));b.position.set(ox+2,top+4,s*24);g.add(b)}
   if(has('lanai')){const ln=new T.Mesh(new T.BoxGeometry(1,top*0.7,oz),glass(0.5,0x8fc0e6));ln.position.set(ox+1,top*0.4,0);g.add(ln)}
   if(has('wings'))for(const s of [-1,1]){const w=new T.Mesh(new T.BoxGeometry(ox*1.2,1,10),M(0xc5ccd0));w.position.set(0,top+6,s*(oz-6));w.rotation.x=s*0.35;g.add(w)}
-  if(R==='none'&&!has('colonnades')&&!has('lambeau')&&!has('mtbank')&&!has('northwest')&&!has('metlife')&&!has('paycor')&&!has('arrowhead'))for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const pole=new T.Mesh(new T.CylinderGeometry(0.8,1,top+20,8),M(0x9a9f9b));pole.position.set(sx*(ox*0.8),(top+20)/2,sz*(oz+1));g.add(pole)}
+  if(R==='none'&&!has('colonnades')&&!has('lambeau')&&!has('northwest')&&!has('metlife')&&!has('paycor')&&!has('arrowhead'))for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const pole=new T.Mesh(new T.CylinderGeometry(0.8,1,top+20,8),M(0x9a9f9b));pole.position.set(sx*(ox*0.8),(top+20)/2,sz*(oz+1));g.add(pole)}
   /* scoreboards */
-  if(!has('halo')&&!has('bigBoards')&&!has('lambeau')&&!has('mtbank')&&!has('northwest')&&!has('metlife')&&!has('paycor')&&!has('arrowhead'))for(const s of [-1,1]){if((s>0?hN:hS)<1)continue;const b=new T.Mesh(new T.BoxGeometry(2,10,26),M(0x111111));b.position.set(s*(ox-4),top+5,0);g.add(b)}
+  if(!has('halo')&&!has('bigBoards')&&!has('lambeau')&&!has('northwest')&&!has('metlife')&&!has('paycor')&&!has('arrowhead'))for(const s of [-1,1]){if((s>0?hN:hS)<1)continue;const b=new T.Mesh(new T.BoxGeometry(2,10,26),M(0x111111));b.position.set(s*(ox-4),top+5,0);g.add(b)}
   if(fit){for(const ch of g.children)ch.position.x+=fit.shift;return{g,top,ox:fit.fx*0.78,oz:fit.fz*0.78}}
   return{g,top,ox,oz};
 }
 
 async function stadiumThumb(a){
-  const k='thumb36.'+a,c=store.get(k);if(c)return c;
+  const k='thumb37.'+a,c=store.get(k);if(c)return c;
   await loadThree();const T=window.THREE,W=360,H=250;
   const ren=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});ren.setPixelRatio(1);ren.setSize(W,H);ren.setClearColor(0xcfe6f3);
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(38,W/H,1,3000);
