@@ -1,8 +1,8 @@
 # Two Minute: project handoff
 
-A FotMob-style live NFL app. Owner: Ryan (GitHub `Rpaluch08`). Live at **https://rpaluch08.github.io/Two-Minute/** via GitHub Pages from `main`. Pushing to `main` deploys within a minute or two.
+A FotMob-style live NFL app. Owner: Ryan (GitHub `Rpaluch08`). Live at **https://two-minute.paluchryan.workers.dev** (Cloudflare Worker with static assets, deployed by Cloudflare's Git integration on every push to `main`, within a minute or two). The old GitHub Pages link (https://rpaluch08.github.io/Two-Minute/) still builds from `main`, but a script at the top of `<head>` forwards it to the Cloudflare link, keeping the `#hash`.
 
-Ryan uses the app on his **phone** and has no external browser, so the GitHub Pages link is how he sees every change. Design for a ~390px-wide screen first.
+Ryan uses the app on his **phone** and has no external browser, so the Cloudflare link is how he sees every change. Design for a ~390px-wide screen first.
 
 ## How the code is laid out
 
@@ -115,6 +115,6 @@ Check that the script parses after editing:
   3. Paths: the site moves from `/Two-Minute/` to the root. Asset paths are already relative, so nothing breaks. Re-check `manifest.webmanifest` `start_url`/`scope`.
   4. Push alerts (optional, later): Web Push with VAPID keys as secrets, a service worker in the repo root, subscriptions in Workers KV, and a Cron Trigger that polls live games. On iPhone this needs the app added to the home screen (iOS 16.4+).
   5. Cut over: test on the `*.pages.dev` URL first, then tell Ryan the new link. Leave GitHub Pages up with a one-line redirect page for a while, so his home-screen shortcut keeps working until he re-adds it.
-- **Cloudflare status (Dec 2026):** live at https://two-minute.paluchryan.workers.dev, a Worker with static assets (`wrangler.jsonc`, `worker.js`, `.assetsignore`; Cloudflare's Git integration runs `npx wrangler deploy` on every push to `main`). `worker.js` forwards `/api/hl/(matches|highlights|odds|standings)` to Highlightly with secret `HL_KEY`. In `index.html`, `SERVER` is true off github.io: it calls `api/hl/...` and hides the key form. GitHub Pages still works with the Settings key. Still to do: ESPN proxy (optional), redirect page on GitHub Pages at cut-over. Note `caches.default` does nothing on workers.dev; it only works on a custom domain.
+- **Cloudflare status (Dec 2026):** live at https://two-minute.paluchryan.workers.dev, a Worker with static assets (`wrangler.jsonc`, `worker.js`, `.assetsignore`; Cloudflare's Git integration runs `npx wrangler deploy` on every push to `main`). `worker.js` forwards `/api/hl/(matches|highlights|odds|standings)` to Highlightly with secret `HL_KEY`. In `index.html`, `SERVER` is true off github.io: it calls `api/hl/...` and hides the key form. Cut-over done: GitHub Pages forwards to Cloudflare (Settings-key code stays as a fallback). Still to do: ESPN proxy (optional), push alerts (optional). Note `caches.default` does nothing on workers.dev; it only works on a custom domain.
 - **Stadiums:** rebuild the remaining stadium models from Ryan's photos.
 - **First real test of the newest features:** the Live tab, team heat map and player heat maps were tested with mock data only. Watch for real-data surprises, especially player-name matching in play text.
