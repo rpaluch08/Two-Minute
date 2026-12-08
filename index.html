@@ -1045,8 +1045,11 @@ function mtbankModel(T){
    One closed bowl round a rounded-rectangle edge, three tiers all the way round with no gaps: Level 100, a band of
    suites, Level 200 with a blue ribbon on its front, two more suite levels, then the tall Level 300. A grey ring of
    light panels sits over the top rim on dark steel arches. Outside, the whole building is wrapped in silver vertical
-   louvers up to a dark band with METLIFE STADIUM in white. Four video boards sit in the upper-deck corners. ---------- */
-function metlifeModel(T){
+   louvers up to a dark band with METLIFE STADIUM in white. Four video boards sit in the upper-deck corners.
+   The Giants' page shows it in blue, the Jets' page in green. ---------- */
+function metlifeModel(T,team){
+  /* the Giants and the Jets each get their own version: same building, the home team's colors on the field, ribbons and boards */
+  const TM={NYG:{name:'GIANTS',ez:'#0b2265',rib:0x2a5bd7,scr:['#0b2265','#3b6fe0'],mid:'#0b2265'},NYJ:{name:'JETS',ez:'#125740',rib:0x1f9a5e,scr:['#0c4a35','#2fa36b'],mid:'#125740'}}[team]||{name:'GIANTS',ez:'#0b2265',rib:0x2a5bd7,scr:['#0b2265','#3b6fe0'],mid:'#0b2265'};
   const g=new T.Group(),M=(c,o={})=>new T.MeshLambertMaterial(Object.assign({color:c},o)),C=h=>new T.Color(h);
   const HX=66,HZ=36,R0=14,cx=HX-R0,cz=HZ-R0;
   /* the path round the bowl: straights and corner arcs sampled by angle, so the outer rows round off smoothly */
@@ -1055,7 +1058,7 @@ function metlifeModel(T){
     line(-cx,-HZ,cx,-HZ,0,-1,16);arc(cx,-cz,-Math.PI/2);line(HX,-cz,HX,cz,1,0,6);arc(cx,cz,0);line(cx,HZ,-cx,HZ,0,1,16);arc(-cx,cz,Math.PI/2);line(-HX,cz,-HX,-cz,-1,0,6);arc(-cx,-cz,Math.PI)}
   const N=S.length,P=(s,e,y)=>[s.x+s.nx*e,y,s.z+s.nz*e],lp=(p,q,t)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,p[2]+(q[2]-p[2])*t];
   const pos=[],col=[],put=(p,c)=>{pos.push(p[0],p[1],p[2]);col.push(c.r,c.g,c.b)},quad=(a,b,c2,d,c)=>{put(a,c);put(b,c);put(c2,c);put(c2,c);put(b,c);put(d,c)};
-  const SEAT=C(0x5f666d),SEAT2=C(0x575e65),AIS=C(0xa8adb2),WH=C(0xe9ebec),GL=C(0x1a2026),BLU=C(0x2f6fd6),DK=C(0x2b3036);
+  const SEAT=C(0x5f666d),SEAT2=C(0x575e65),AIS=C(0xa8adb2),WH=C(0xe9ebec),GL=C(0x1a2026),BLU=C(TM.rib),DK=C(0x2b3036);
   const tier=(e0,y0,e1,y1,rows)=>{for(let i=0;i<N;i++){const a=S[i],b=S[(i+1)%N];
     for(let r=0;r<rows;r++){const eA=e0+(e1-e0)*r/rows,eB=e0+(e1-e0)*(r+1)/rows,yA=y0+(y1-y0)*r/rows,yB=y0+(y1-y0)*(r+1)/rows,c=r%2?SEAT2:SEAT;
       const R1=P(a,eA,yA),R2=P(b,eA,yA),R3=P(a,eA,yB),R4=P(b,eA,yB),T3=P(a,eB,yB),T4=P(b,eB,yB);
@@ -1110,16 +1113,17 @@ function metlifeModel(T){
       const cv=new T.QuadraticBezierCurve3(A,Mi.clone().multiplyScalar(2).sub(A.clone().add(B).multiplyScalar(0.5)),B);
       g.add(new T.Mesh(new T.TubeGeometry(cv,12,0.45,5,false),DK2))}}
   /* four video boards set into the upper-deck corners, facing the field */
-  {const bt=(()=>{const c=document.createElement('canvas');c.width=256;c.height=96;const x=c.getContext('2d');const gr=x.createLinearGradient(0,0,256,96);gr.addColorStop(0,'#1d4fb8');gr.addColorStop(1,'#5aa8ef');x.fillStyle=gr;x.fillRect(0,0,256,96);x.fillStyle='rgba(255,255,255,.85)';x.fillRect(30,38,196,20);return new T.CanvasTexture(c)})();
+  {const bt=(()=>{const c=document.createElement('canvas');c.width=256;c.height=96;const x=c.getContext('2d');const gr=x.createLinearGradient(0,0,256,96);gr.addColorStop(0,TM.scr[0]);gr.addColorStop(1,TM.scr[1]);x.fillStyle=gr;x.fillRect(0,0,256,96);x.fillStyle='#fff';x.font='bold 54px Arial';x.textAlign='center';x.textBaseline='middle';x.fillText(TM.name,128,50);return new T.CanvasTexture(c)})();
     const scr=M(0xffffff,{map:bt}),BK=M(0x111316);
     for(const k of [16+7,16+14+6+7,2*16+2*14+6+7,2*16+3*14+2*6+7]){const s=S[k],p=P(s,85,51),b=new T.Mesh(new T.BoxGeometry(2,12,34),[BK,scr,BK,BK,BK,BK]);b.position.set(...p);b.rotation.y=-Math.atan2(s.nz,s.nx);g.add(b)}}
-  /* the field: turf, GIANTS end zone in blue at one end and JETS in green at the other, goalposts */
+  /* the field: turf, both end zones in the home team's color with its name, a team-colored circle at midfield, goalposts */
   {const c=document.createElement('canvas');c.width=1200;c.height=533;const x=c.getContext('2d');
     for(let k=0;k<20;k++){x.fillStyle=k%2?'#3c7f3a':'#438b40';x.fillRect(100+k*50,0,50,533)}
-    x.fillStyle='#125740';x.fillRect(0,0,100,533);x.fillStyle='#0b2265';x.fillRect(1100,0,100,533);
+    x.fillStyle=TM.ez;x.fillRect(0,0,100,533);x.fillRect(1100,0,100,533);
     x.strokeStyle='#fff';x.lineWidth=4;x.strokeRect(2,2,1196,529);for(let k=0;k<=20;k++){x.beginPath();x.moveTo(100+k*50,0);x.lineTo(100+k*50,533);x.stroke()}
     x.fillStyle='#fff';x.font='bold 72px Arial';x.textAlign='center';x.textBaseline='middle';
-    for(const [cxp,rot,t] of [[1150,-Math.PI/2,'GIANTS'],[50,Math.PI/2,'JETS']]){x.save();x.translate(cxp,266);x.rotate(rot);x.fillText(t,0,0);x.restore()}
+    for(const [cxp,rot] of [[1150,-Math.PI/2],[50,Math.PI/2]]){x.save();x.translate(cxp,266);x.rotate(rot);x.fillText(TM.name,0,0);x.restore()}
+    x.fillStyle=TM.mid;x.beginPath();x.arc(600,266,34,0,7);x.fill();x.strokeStyle='#fff';x.lineWidth=4;x.stroke();x.fillStyle='#fff';x.font='bold 34px Arial';x.fillText('NY',600,268);
     const f=new T.Mesh(new T.PlaneGeometry(120,53.3),M(0xffffff,{map:new T.CanvasTexture(c)}));f.rotation.x=-Math.PI/2;f.position.y=0.05;g.add(f);
     const ap=new T.Mesh(new T.PlaneGeometry(2*HX+8,2*HZ+8),M(0x2f6a35));ap.rotation.x=-Math.PI/2;g.add(ap);
     const GO=M(0xf2c12e);for(const s of [-1,1]){const up=new T.Mesh(new T.CylinderGeometry(0.35,0.35,4,6),GO);up.position.set(s*60.5,2,0);g.add(up);
@@ -1129,7 +1133,7 @@ function metlifeModel(T){
 }
 function stadiumGroup(T,a){
   if(a==='BAL')return mtbankModel(T);
-  if(a==='NYG'||a==='NYJ')return metlifeModel(T);
+  if(a==='NYG'||a==='NYJ')return metlifeModel(T,a);
   const P=S3D[a]||{shape:'oval',h:[30,30,24,24],roof:'none',f:[]},has=k=>P.f.includes(k);
   const d=STAD[a],surf=d[3],grass=/grass|bluegrass|bermuda/i.test(surf)&&!/artificial|turf/i.test(surf);
   const g=new T.Group(),teamCol=new T.Color('#'+(COL[a]||'3b4a41'));
@@ -1364,8 +1368,11 @@ function stadiumGroup(T,a){
   return{g,top,ox,oz};
 }
 
+/* stadium thumbnail cache: bump THUMB whenever a 3D model changes; pictures saved under an older name are cleared out */
+const THUMB='thumb41.';
+try{for(const k of Object.keys(localStorage))if(/^snap\.thumb\d+\./.test(k)&&!k.startsWith('snap.'+THUMB))localStorage.removeItem(k)}catch(e){}
 async function stadiumThumb(a){
-  const k='thumb40.'+a,c=store.get(k);if(c)return c;
+  const k=THUMB+a,c=store.get(k);if(c)return c;
   await loadThree();const T=window.THREE,W=360,H=250;
   const ren=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});ren.setPixelRatio(1);ren.setSize(W,H);ren.setClearColor(0xcfe6f3);
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(38,W/H,1,3000);
@@ -1413,7 +1420,7 @@ function stadiumPage(a){
   const row=g=>{const s2=sc(g),st=status(g);return `<a class="srow" href="#game-${esc(g.id)}"><span class="muted">${esc(wkName(wk(g)))}</span><span>${chip(g.awayTeam)} ${esc(g.awayTeam?.abbreviation)} @ ${esc(g.homeTeam?.abbreviation)}</span><span>${done(g)&&s2?esc(s2.a+'–'+s2.h):g.state.description==='Scheduled'?esc(new Date(g.date).toLocaleDateString([],{month:'short',day:'numeric'})):esc(st.t)}</span></a>`};
   $('view').innerHTML=`<section class="thero" style="background:linear-gradient(135deg,${col},#0b2216)"><div>${chip({abbreviation:a},1)}</div><div><h1>${esc(nm)}</h1>
     <p>Home of ${tenants.map(t=>`<a href="#team-${esc(t)}" style="color:#fff">${esc(t)}</a>`).join(' and ')}</p><p class="hst"><a href="${esc(mapsUrl(a))}" target="_blank" rel="noopener" class="hloc">${esc(d[2])} · Open in Google Maps</a></p></div></section>
-    <section class="sec"><h2>3D Model</h2><a class="thumbwide" href="#model-${esc(a)}"><img id="thumbw" alt="${esc(nm)} model" ${store.get('thumb28.'+a)?`src="${store.get('thumb28.'+a)}"`:''}><span>Spin it in 3D ›</span></a></section>
+    <section class="sec"><h2>3D Model</h2><a class="thumbwide" href="#model-${esc(a)}"><img id="thumbw" alt="${esc(nm)} model" ${store.get(THUMB+a)?`src="${store.get(THUMB+a)}"`:''}><span>Spin it in 3D ›</span></a></section>
     ${stadiumHTML(a)}
     ${home.length?`<section class="sec"><h2>Games Here This Season</h2>${home.map(row).join('')}</section>`:''}`;
   const im=$('thumbw');if(im&&!im.src)stadiumThumb(a).then(u=>{if($('thumbw'))$('thumbw').src=u}).catch(()=>{});
@@ -1636,7 +1643,7 @@ async function teamPage(a,view){
    <div class="tb-top">${chip(team,1)}<h1>${esc(team.displayName||a)}</h1></div>
    <p class="tb-meta">${esc(rec)} · ${esc(place)}${seedRow?.seed?`<br>*No. ${seedRow.seed} seed in the ${conf} Playoffs`:''}</p><div class="tb-mid">${lombardis(a)}${FOUNDED[a]?`<p class="tb-found">Founded ${FOUNDED[a]}</p>`:''}</div>
    ${STAD[a]?`<div class="tb-foot"><p class="hst"><a href="#stadium-${esc(a)}">${esc(stadiumName(a))} ›</a><br><a href="${esc(mapsUrl(a))}" target="_blank" rel="noopener" class="hloc">${esc(STAD[a][2])} · Map</a></p>
-   <a class="thumb" href="#model-${esc(a)}" aria-label="${esc(stadiumName(a))} in 3D"><img id="thumb-${esc(a)}" alt="" ${store.get('thumb28.'+a)?`src="${store.get('thumb28.'+a)}"`:''}><span>3D ›</span></a></div>`:''}</section>`;
+   <a class="thumb" href="#model-${esc(a)}" aria-label="${esc(stadiumName(a))} in 3D"><img id="thumb-${esc(a)}" alt="" ${store.get(THUMB+a)?`src="${store.get(THUMB+a)}"`:''}><span>3D ›</span></a></div>`:''}</section>`;
   const formH=form.length?`<section class="sec"><h2>Last ${form.length} games</h2><div class="form">${form.map(g=>{const x=res(g);return `<a href="#game-${esc(g.id)}" class="fg ${x.r}"><b>${x.r}</b><span>${x.home?'vs':'@'} ${esc(x.opp?.abbreviation)}</span><span>${esc(x.mine)}–${esc(x.their)}</span></a>`}).join('')}</div></section>`:'';
   /* next 5: upcoming games in kickoff order, with the official date or Flex/TBD */
   const next5=games.filter(g=>g.state?.description==='Scheduled').slice(0,5);
@@ -1677,7 +1684,9 @@ async function teamPage(a,view){
   const seg=`<div class="seg2 tseg seg3"><a href="#team-${esc(a)}" class="${view==='overview'?'on':''}">Overview</a><a href="#team-${esc(a)}-roster" class="${view==='roster'?'on':''}">Roster</a><a href="#team-${esc(a)}-history" class="${view==='history'?'on':''}">History</a></div>`;
   const paint=(all,msg)=>{if(location.hash!==myHash)return;
     $('view').innerHTML=head+seg+(view==='history'?historyHTML(a):view==='roster'?(S.roster?.[a]?rosterHTML(a,S.roster[a]):S.rosterFail?.[a]?'<p class="empty">Couldn’t load the roster right now.</p>':'<p class="empty">Loading roster…</p>')
-      :formH+nextH+heatHTML(a,games,S.pbpMsg?.[a])+(msg?`<p class="muted">${esc(msg)}</p>`:'')+statsHTML(all)+splits+schedF()+`<p class="muted">Ranks are out of all 32 teams.</p>`)};
+      :formH+nextH+heatHTML(a,games,S.pbpMsg?.[a])+(msg?`<p class="muted">${esc(msg)}</p>`:'')+statsHTML(all)+splits+schedF()+`<p class="muted">Ranks are out of all 32 teams.</p>`);
+    /* the banner HTML is built once, before the 3D picture may exist: fill the picture in on every paint */
+    const im=$('thumb-'+a),u=store.get(THUMB+a);if(im&&u&&!im.getAttribute('src'))im.src=u};
   paint(null,'Loading season stats…');
   let allStats=null,stMsg='Loading season stats…';
   if(!S.roster?.[a])rosterData(a).then(R=>{S.roster=S.roster||{};S.roster[a]=R;teamPageRepaint&&teamPageRepaint()}).catch(()=>{S.rosterFail=S.rosterFail||{};S.rosterFail[a]=1;teamPageRepaint&&teamPageRepaint()});
@@ -1686,7 +1695,7 @@ async function teamPage(a,view){
   S.pbpMsg=S.pbpMsg||{};
   {const nd=games.filter(done).length;if(nd&&!games.filter(done).every(g=>pbGet(g.id))){let last=0;
     teamPbp(a,games,(n,t,f)=>{S.pbpMsg[a]=n<t?`Loading play-by-play ${n}/${t}…`:f?`${f} game${f>1?'s':''} couldn’t load`:'';if(n===t||Date.now()-last>600){last=Date.now();location.hash===myHash&&teamPageRepaint()}})}}
-  if(STAD[a]&&!store.get('thumb28.'+a))stadiumThumb(a).then(()=>teamPageRepaint&&location.hash===myHash&&teamPageRepaint()).catch(()=>{});
+  if(STAD[a]&&!store.get(THUMB+a))stadiumThumb(a).then(()=>teamPageRepaint&&location.hash===myHash&&teamPageRepaint()).catch(()=>{});
   try{Object.assign(me,await espnTeamStats(a));stMsg='Ranking against the league…';paint(null,stMsg);allStats=await espnAll();stMsg='';paint(allStats,'')}
   catch(e){stMsg='Couldn’t load season stats right now.';paint(null,stMsg)}
 }
