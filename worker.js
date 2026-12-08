@@ -106,8 +106,10 @@ export class Hub {
     const prev = await this.s.get('games');
     const same = JSON.stringify(prev) === JSON.stringify(cur);
     if (!same) await this.s.put('games', cur);
-    if (!prev || same) return { events: 0 };
-    const events = diffGames(prev, cur);
+    const pend = (await this.s.get('pend')) || {};
+    if (!prev || (same && !Object.keys(pend).length)) return { events: 0 };
+    const { events, pend: next } = diffGames(prev, cur, pend);
+    if (JSON.stringify(next) !== JSON.stringify(pend)) await this.s.put('pend', next);
     if (!events.length) return { events: 0 };
     const subs = (await this.s.get('subs')) || {}, vapid = await this.vapid();
     let sent = 0, gone = 0;
