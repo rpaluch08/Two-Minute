@@ -28,7 +28,7 @@ const KIND = { 2: 'Safety', 3: 'Field Goal', 6: 'Touchdown', 7: 'Touchdown', 8: 
 
 const PAT = /extra point|two-point|2-point|two point|conversion/i;
 const clip = (t) => (t.length > 140 ? t.slice(0, 137) + '…' : t);
-const tdAlert = (base, g, nm, q, play) => ({ ...base, kind: 'score', title: `Touchdown ${nm}`, body: `${line(g)} · ${q}${play ? `\n${clip(play)}` : ''}` });
+const tdAlert = (base, g, nm, q, play, ab) => ({ ...base, kind: 'score', what: 'TD', team: ab, sc: [g.as, g.hs], head: `${line(g)} · ${q}`, title: `Touchdown ${nm}`, body: `${line(g)} · ${q}${play && /touchdown/i.test(play) ? `\n${clip(play)}` : ''}` });
 
 /* What changed between two snapshots. Only games present in both are compared.
    A touchdown waits for its extra point or two-point try, so the alert shows the full score:
@@ -45,21 +45,21 @@ export function diffGames(prev, cur, pend = {}, now = Date.now()) {
     if (g.s !== 'pre') {
       for (const [side, nm] of [['as', g.an], ['hs', g.hn]]) {
         const d = g[side] - p[side];
-        if (w && w.side === side && (d === 1 || d === 2)) { out.push(tdAlert(base, g, w.nm, w.q, w.lp)); w = null; continue; }
+        if (w && w.side === side && (d === 1 || d === 2)) { out.push(tdAlert(base, g, w.nm, w.q, w.lp, w.ab)); w = null; continue; }
         if (d >= 6) {
-          if (w) { out.push(tdAlert(base, p, w.nm, w.q, w.lp)); w = null; }
-          if (d === 6 && !PAT.test(g.lp) && g.s !== 'post') w = { side, nm, q: qtr(g), lp: g.lp !== p.lp ? g.lp : '', t: now };
-          else out.push(tdAlert(base, g, nm, qtr(g), g.lp !== p.lp && !PAT.test(g.lp) ? g.lp : ''));
+          if (w) { out.push(tdAlert(base, p, w.nm, w.q, w.lp, w.ab)); w = null; }
+          if (d === 6 && !PAT.test(g.lp) && g.s !== 'post') w = { side, nm, ab: side === 'as' ? g.a : g.h, q: qtr(g), lp: g.lp !== p.lp ? g.lp : '', t: now };
+          else out.push(tdAlert(base, g, nm, qtr(g), g.lp !== p.lp && !PAT.test(g.lp) ? g.lp : '', side === 'as' ? g.a : g.h));
           continue;
         }
         if (d === 2 && PAT.test(g.lp)) continue;              // a two-point try with no touchdown waiting
         if (d === 2 || d === 3) {
-          if (w) { out.push(tdAlert(base, p, w.nm, w.q, w.lp)); w = null; }
-          out.push({ ...base, kind: 'score', title: `${KIND[d]} ${nm}`, body: `${line(g)} · ${qtr(g)}${g.lp && g.lp !== p.lp ? `\n${clip(g.lp)}` : ''}` });
+          if (w) { out.push(tdAlert(base, p, w.nm, w.q, w.lp, w.ab)); w = null; }
+          out.push({ ...base, kind: 'score', what: d === 3 ? 'FG' : 'SF', team: side === 'as' ? g.a : g.h, sc: [g.as, g.hs], head: `${line(g)} · ${qtr(g)}`, title: `${KIND[d]} ${nm}`, body: `${line(g)} · ${qtr(g)}${g.lp && g.lp !== p.lp ? `\n${clip(g.lp)}` : ''}` });
         }
       }
     }
-    if (w && (g.s === 'post' || now - w.t > 4 * 60e3 || (g.lp && g.lp !== w.lp && g.lp !== p.lp))) { out.push(tdAlert(base, g, w.nm, w.q, w.lp)); w = null; }
+    if (w && (g.s === 'post' || now - w.t > 4 * 60e3 || (g.lp && g.lp !== w.lp && g.lp !== p.lp))) { out.push(tdAlert(base, g, w.nm, w.q, w.lp, w.ab)); w = null; }
     if (w) next[id] = w;
     if (p.s !== 'post' && g.s === 'post') {
       const v = g.hs > g.as ? [g.hn, g.hs, g.an, g.as] : [g.an, g.as, g.hn, g.hs];
@@ -68,6 +68,28 @@ export function diffGames(prev, cur, pend = {}, now = Date.now()) {
     }
   }
   return { events: out, pend: next };
+}
+
+/* Rewrite a scoring alert's body from the game summary's scoring plays, which name the play cleanly
+   ("CeeDee Lamb 67 Yd pass from Dak Prescott (Brandon Aubrey Kick)") and say how the try went.
+   Only a play with exactly the alert's score is used; otherwise null, and the alert keeps its scoreboard text. */
+export function scoringBody(summary, e) {
+  const ab = (t) => ALIAS[t] || t;
+  const plays = (summary?.scoringPlays || []).filter((p) => ab(p.team?.abbreviation) === e.team && (p.type?.abbreviation === e.what || (e.what === 'SF' && /safety/i.test(p.type?.text || p.text || ''))));
+  if (!plays.length) return null;
+  const sp = plays.find((p) => +p.awayScore === e.sc[0] && +p.homeScore === e.sc[1]);
+  if (!sp) return null;
+  const m = (sp.text || '').trim().match(/^(.*?)\s*\(([^()]*)\)\s*$/);
+  const play = (m ? m[1] : sp.text || '').trim();
+  if (!play) return null;
+  let tryLine = '';
+  if (e.what === 'TD' && m) {
+    const t = m[2];
+    if (/two|2[- ]?pt|2-point|conversion/i.test(t)) tryLine = /fail|no good/i.test(t) ? 'Two-point try failed' : 'Two-point try good';
+    else if (/block/i.test(t)) tryLine = 'Kick blocked';
+    else if (/kick|pat/i.test(t)) tryLine = /fail|no good|miss/i.test(t) ? 'Kick missed' : 'Kick is good';
+  }
+  return `${e.head}\n${clip(play)}${tryLine ? `\n${tryLine}` : ''}`;
 }
 
 /* Does this subscriber want this alert? */

@@ -4,11 +4,12 @@
 // - /api/push/... and the once-a-minute cron run push alerts through the Hub Durable Object, which keeps the
 //   subscriptions, the VAPID keys (made on first use, never leave the server) and the last scoreboard it saw.
 import { makeVapid, sendPush } from './push.js';
-import { parseScoreboard, diffGames, wants } from './alerts.js';
+import { parseScoreboard, diffGames, wants, scoringBody } from './alerts.js';
 
 const HL = 'https://american-football.highlightly.net';
 const HL_OK = /^\/(matches|highlights|odds|standings)(\/[\w-]+)?$/;
 const SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
+const SUMMARY = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary';
 const SUBJECT = 'https://twominuteapp.download';
 const PUSH_HOSTS = /^https:\/\/([a-z0-9-]+\.)*(googleapis\.com|mozilla\.com|mozaws\.net|windows\.com|apple\.com)\//;
 const MAX_SUBS = 200;
@@ -98,6 +99,19 @@ export class Hub {
     return json({ error: 'Not found' }, 404);
   }
 
+  /* Scoring alerts: take the play (and how the try went) from the game summary when it's there. */
+  async cleanPlays(events) {
+    const sums = {};
+    for (const e of events) {
+      if (!e.what) continue;
+      try {
+        sums[e.gid] ??= await fetch(`${SUMMARY}?event=${e.gid}`, { cf: { cacheTtl: 0 } }).then((r) => (r.ok ? r.json() : null));
+        const b = scoringBody(sums[e.gid], e);
+        if (b) e.body = b;
+      } catch {}
+    }
+  }
+
   /* Once a minute: compare the scoreboard with the last one and send alerts for what changed. */
   async tick() {
     const r = await fetch(SCOREBOARD, { cf: { cacheTtl: 0 } });
@@ -111,6 +125,7 @@ export class Hub {
     const { events, pend: next } = diffGames(prev, cur, pend);
     if (JSON.stringify(next) !== JSON.stringify(pend)) await this.s.put('pend', next);
     if (!events.length) return { events: 0 };
+    await this.cleanPlays(events);
     const subs = (await this.s.get('subs')) || {}, vapid = await this.vapid();
     let sent = 0, gone = 0;
     for (const [id, s] of Object.entries(subs)) {
