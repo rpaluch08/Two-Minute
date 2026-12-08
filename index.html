@@ -1,7 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<script>/* the app lives at twominuteapp.download: send old links (GitHub Pages, workers.dev) there, keeping the page */if(/github\.io$|workers\.dev$/.test(location.hostname))location.replace('https://twominuteapp.download/'+location.hash)</script>
+<script>/* the app lives at twominuteapp.download: send old links (GitHub Pages, workers.dev) there, keeping the page */if(/github\.io$|workers\.dev$/.test(location.hostname)){const go=()=>location.replace('https://twominuteapp.download/'+location.hash);setTimeout(go,3000);
+/* turn off this old address's alerts first, so alerts don't arrive twice once they're on at the new one */
+(navigator.serviceWorker?navigator.serviceWorker.getRegistration():Promise.resolve()).then(r=>r&&r.pushManager.getSubscription()).then(s=>s&&fetch('api/push/unsub',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({endpoint:s.endpoint})}).then(()=>s.unsubscribe())).catch(()=>{}).finally(go)}</script>
 <title>Two Minute NFL Scores</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
