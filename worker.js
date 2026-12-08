@@ -9,7 +9,7 @@ import { parseScoreboard, diffGames, wants } from './alerts.js';
 const HL = 'https://american-football.highlightly.net';
 const HL_OK = /^\/(matches|highlights|odds|standings)(\/[\w-]+)?$/;
 const SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
-const SUBJECT = 'https://two-minute.paluchryan.workers.dev';
+const SUBJECT = 'https://twominuteapp.download';
 const PUSH_HOSTS = /^https:\/\/([a-z0-9-]+\.)*(googleapis\.com|mozilla\.com|mozaws\.net|windows\.com|apple\.com)\//;
 const MAX_SUBS = 200;
 
