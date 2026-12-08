@@ -1,4 +1,4 @@
-// Turns two ESPN scoreboard snapshots into alert messages (kickoff, scoring plays, final).
+// Turns two ESPN scoreboard snapshots into alert messages (kickoff, scoring plays, two-minute warning, final).
 const ALIAS = { WAS: 'WSH', LA: 'LAR', JAC: 'JAX', LVR: 'LV', OAK: 'LV', SD: 'LAC', STL: 'LAR' };
 
 /* Compact game state from an ESPN scoreboard: { id: { s, a, h, an, hn, as, hs, q, clk, lp } } */
@@ -24,6 +24,7 @@ export function parseScoreboard(j) {
 
 const qtr = (g) => (g.q > 4 ? (g.q === 5 ? 'OT' : `${g.q - 4}OT`) : `Q${g.q}`) + (g.clk ? ` ${g.clk}` : '');
 const line = (g) => `${g.a} ${g.as}, ${g.h} ${g.hs}`;
+const secs = (c) => { const m = /^(\d+):(\d+)/.exec(c || ''); return m ? +m[1] * 60 + +m[2] : NaN; };
 const KIND = { 2: 'Safety', 3: 'Field Goal', 6: 'Touchdown', 7: 'Touchdown', 8: 'Touchdown' };
 
 const PAT = /extra point|two-point|2-point|two point|conversion/i;
@@ -41,6 +42,8 @@ export function diffGames(prev, cur, pend = {}, now = Date.now()) {
     if (!p) continue;
     const base = { gid: id, teams: [g.a, g.h], url: `#game-${id}` };
     if (p.s === 'pre' && g.s === 'in') out.push({ ...base, kind: 'start', title: `Kickoff: ${g.an} at ${g.hn}`, body: 'Tap to follow it live.' });
+    if (g.s === 'in' && p.s === 'in' && p.q === g.q && (g.q === 2 || g.q >= 4) && secs(p.clk) > 120 && secs(g.clk) <= 120)
+      out.push({ ...base, kind: 'two', title: 'Two-Minute Warning', body: `${line(g)} · ${qtr(g)}` });
     let w = pend[id];
     if (g.s !== 'pre') {
       for (const [side, nm] of [['as', g.an], ['hs', g.hn]]) {
@@ -93,4 +96,5 @@ export function scoringBody(summary, e) {
 }
 
 /* Does this subscriber want this alert? */
-export const wants = (sub, e) => !!sub.ev?.[e.kind] && (sub.all || e.teams.some((t) => sub.teams?.includes(t)));
+export const wants = (sub, e) => !!(sub.ev?.[e.kind] ?? (e.kind === 'two')) &&   // older subscriptions predate 'two': on by default
+  (sub.all || e.teams.some((t) => sub.teams?.includes(t)));

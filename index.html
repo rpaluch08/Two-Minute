@@ -1855,7 +1855,7 @@ async function standings(){
 }
 
 /* ---------- push alerts (Cloudflare only): sw.js shows them, worker.js sends them ---------- */
-const AL=Object.assign({on:false,all:false,teams:[],ev:{score:true,start:true,final:true}},store.get('alerts')||{});if(AL.all)AL.teams=[];
+const AL=Object.assign({on:false,all:false,teams:[]},store.get('alerts')||{});AL.ev={score:true,start:true,two:true,final:true,...AL.ev};if(AL.all)AL.teams=[];
 const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 const iosBrowser=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches;
 const b64bytes=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');s+='='.repeat((4-s.length%4)%4);return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
@@ -1868,7 +1868,7 @@ function alertsHTML(){
   const ck=(k,l)=>`<label class="alck"><input type="checkbox" data-ev="${k}"${AL.ev[k]?' checked':''}> ${l}</label>`;
   return `<section class="sec"><h2>Alerts</h2><p class="muted" style="margin-top:-4px">Pick your teams and what you want to hear about.</p>
    <div class="alteams"><button type="button" class="altm altall${AL.all?' on':''}" data-t="ALL">All Teams</button>${teams.map(tb).join('')}</div>
-   <div class="alevs">${ck('score','Scores (touchdowns, field goals, safeties)')}${ck('start','Kickoffs')}${ck('final','Final scores')}</div>
+   <div class="alevs">${ck('score','Scores (touchdowns, field goals, safeties)')}${ck('start','Kickoffs')}${ck('two','Two-minute warnings')}${ck('final','Final scores')}</div>
    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button type="button" class="btn" id="alsave">${AL.on?'Save Changes':'Turn On Alerts'}</button>${AL.on?'<button type="button" class="btn ghost" id="altest">Send Test Alert</button><button type="button" class="btn ghost" id="aloff">Turn Off Alerts</button>':''}</div>
    <p class="muted" id="alst">${AL.on?'Alerts are on for this phone.':''}</p></section>`;
 }

@@ -81,7 +81,7 @@ export class Hub {
       if (typeof k?.p256dh !== 'string' || typeof k?.auth !== 'string') return json({ error: 'Bad subscription' }, 400);
       if (!subs[id] && Object.keys(subs).length >= MAX_SUBS) return json({ error: 'Too many subscriptions' }, 429);
       const teams = (Array.isArray(b.teams) ? b.teams : []).filter((t) => typeof t === 'string' && /^[A-Z]{2,3}$/.test(t)).slice(0, 32);
-      const ev = { score: !!b.ev?.score, start: !!b.ev?.start, final: !!b.ev?.final };
+      const ev = { score: !!b.ev?.score, start: !!b.ev?.start, two: !!b.ev?.two, final: !!b.ev?.final };
       subs[id] = { sub: { endpoint: ep, keys: { p256dh: k.p256dh, auth: k.auth } }, teams, all: !!b.all, ev };
       await this.s.put('subs', subs);
       return json({ ok: true });
