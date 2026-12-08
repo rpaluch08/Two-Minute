@@ -2221,7 +2221,7 @@ function settings(){
   tabs('settings');
   const tzP=`<p class="muted">Game times show in your time zone: ${esc(Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g,' '))} (${esc(tzLabel(Date.now()))}). They follow your phone’s setting automatically.</p>`;
   /* legal notice for the public release: this is not a source credit */
-  const about=`<section class="sec"><h2>About</h2><p class="muted">Two Minute is an independent app. It isn’t affiliated with, endorsed by or sponsored by the National Football League or any of its teams. Team names and colors are used only to identify the teams.</p></section>`;
+  const about=`<section class="sec"><h2>About</h2><p class="muted">Two Minute is an independent app. It isn’t affiliated with, endorsed by or sponsored by the National Football League or any of its teams. Team names and colors are used only to identify the teams.</p><p class="muted"><a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Use</a></p></section>`;
   if(SERVER){$('view').innerHTML=alertsHTML()+`<section class="sec"><h2>Settings</h2><p class="muted">Win probability, highlights and odds are built in. There’s no key to add.</p>${tzP}</section>`+about;wireAlerts();return}
   $('view').innerHTML=`<section class="sec"><h2>Highlightly API key (optional)</h2><p class="muted" style="margin-top:-4px">Adds win probability, video highlights and odds.</p><form class="form" id="f">
    <label>API key<input id="k" type="password" autocomplete="off" value="${esc(cfg.key)}" placeholder="Paste your key"></label>
