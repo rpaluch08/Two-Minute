@@ -840,7 +840,7 @@ function fieldTexture(T,a,grass){
 const S3D={
  ARI:{shape:'oval',h:[30,30,24,24],roof:'retract-long',f:['curvedShell','metalFacade']},
  ATL:{shape:'round',h:[36,36,30,30],roof:'oculus',f:['windowWall']},
- BAL:{shape:'rect',h:[16,16,16,16],roof:'none',f:['mtbank','brick']},
+ BAL:{shape:'rect',h:[26,26,26,26],roof:'none',f:['mtbank','brick']},
  BUF:{shape:'rect',h:[30,30,24,24],roof:'canopyRing',f:[]},
  CAR:{shape:'oval',h:[32,32,24,14],roof:'none',f:['openCorners']},
  CHI:{shape:'rect',h:[22,38,14,14],roof:'none',f:['colonnades']},
@@ -983,7 +983,7 @@ function stadiumGroup(T,a){
   if(has('paycor')){const gr=new T.Color(0x2e463d),gr2=new T.Color(0x3a5248);decks=[[0,0.45,gr,9],[0.45,0.48,new T.Color(0xfb4f14),1],[0.48,0.53,glassCol,1],[0.53,1,gr2,9]]}
   if(has('metlife')){const sg=new T.Color(0x4b5157),blu=new T.Color(0x2f6fd6);decks=[[0,0.36,sg,8],[0.36,0.38,blu,1],[0.38,0.43,glassCol,1],[0.43,0.6,sg,4],[0.6,0.62,blu,1],[0.62,1,sg,8]]}
   if(has('northwest')){const bu=new T.Color(0x7e1b20),bu2=new T.Color(0x741a1f),gd=new T.Color(0xa47a26);decks=[[0,0.36,bu,8],[0.36,0.41,glassCol,1],[0.41,0.56,gd,4],[0.56,0.6,glassCol,1],[0.6,0.66,gd,2],[0.66,1,bu2,7]]}
-  if(has('mtbank')){const pu=new T.Color(0x3d50c8);decks=[[0,0.86,pu,12],[0.86,0.92,new T.Color(0xe7e7e2),1],[0.92,1,glassCol,1]]}
+  if(has('mtbank')){const pu=new T.Color(0x3d50c8),wh=new T.Color(0xe7e7e2);decks=[[0,0.5,pu,9],[0.5,0.53,wh,1],[0.53,0.6,glassCol,1],[0.6,0.63,wh,1],[0.63,0.96,pu,6],[0.96,1,wh,1]]}
   if(has('sofi')){const d1=new T.Color(0x34393e),d2=new T.Color(0x2b2f34),blu=new T.Color(0x2a8bd8);decks=[[0,0.36,d1,8],[0.36,0.38,blu,1],[0.38,0.44,glassCol,1],[0.44,0.62,d2,4],[0.62,0.64,blu,1],[0.64,0.68,glassCol,1],[0.68,1,d1,7]]}
   if(has('lambeau')){const al=new T.Color(0x8e99a3);decks=[[0,0.03,LGOLD,1],[0.03,0.72,al,14],[0.72,0.74,LGOLD,1],[0.74,0.86,al,3],[0.86,0.92,glassCol,1],[0.92,1,LGREEN,2]]}
   const rows=[];for(const [f0,f1,c,n] of decks)for(let r=0;r<n;r++){const shade=c===glassCol?c:c.clone().multiplyScalar(r%2?0.9:1.04);rows.push([f0+(f1-f0)*r/n,f0+(f1-f0)*(r+1)/n,shade,c===glassCol])}
@@ -1185,18 +1185,12 @@ function stadiumGroup(T,a){
     /* sideline decks: straight down the sideline, then bending round the north corner along a rounded rectangle */
     const side=s=>(u,e,y)=>{if(u<=cx)return new T.Vector3(u,y,s*(iz+e));const th=(u-cx)/rc,r=rc+e;return new T.Vector3(cx+r*Math.sin(th),y,s*(cz+r*Math.cos(th)))};
     const north=(u,e,y)=>new T.Vector3(ix+e,y,u);
-    const E0=16,E1=54,Y0=LB+9,Y1=LB+40;
+    const E0=36,E1=72,Y0=LB+8,Y1=LB+36;
     for(const s of [-1,1])deck(side(s),-80,cx+rc*0.85,E0,Y0,E1,Y1,14);
     deck(north,-30,30,E0,Y0,E1,Y1,14);
     const bkS=iz+E1+1,bkN=ix+E1+1;
-    /* the suite ring: a white-edged band of dark glass round the top of the lower bowl, all but the south end */
-    {const pos=[],col=[],put=(p,c)=>{pos.push(...p);col.push(c.r,c.g,c.b)},G=new T.Color(0x1f2b33),Wc=new T.Color(0xe7e7e2);
-      for(let i=0;i<N;i++){const p=pts[i],q2=pts[(i+1)%N];if(p.nx<-0.6||q2.nx<-0.6)continue;const a=outer[i],b=outer[(i+1)%N];
-        for(const [y0,y1,c] of [[LB,LB+5,G],[LB+5,LB+6.5,Wc]]){const A0=[a[0],y0,a[2]],B0=[b[0],y0,b[2]],A1=[a[0],y1,a[2]],B1=[b[0],y1,b[2]];put(A0,c);put(B0,c);put(A1,c);put(A1,c);put(B0,c);put(B1,c)}}
-      const ge=new T.BufferGeometry();ge.setAttribute('position',new T.Float32BufferAttribute(pos,3));ge.setAttribute('color',new T.Float32BufferAttribute(col,3));ge.computeVertexNormals();
-      g.add(new T.Mesh(ge,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})))}
     /* the rectangular shell: a flat concourse roof between the bowl and the outer walls, with brick walls round the outside */
-    const X0=-(ix+30),X1=bkN,Z=bkS;
+    const X0=Math.min(...outer.map(o=>o[0]))-4,X1=bkN,Z=bkS;
     const sh=new T.Shape([new T.Vector2(X0,-Z),new T.Vector2(X1,-Z),new T.Vector2(X1,Z),new T.Vector2(X0,Z)]);sh.holes.push(new T.Path(outer.map(o=>new T.Vector2(o[0],o[2]))));
     const pl=new T.Mesh(new T.ShapeGeometry(sh),M(0xb9b6ad,{side:T.DoubleSide}));pl.rotation.x=Math.PI/2;pl.position.y=LB+0.2;g.add(pl);
     const wall=(x,z,w,d,h,m)=>{const b=new T.Mesh(new T.BoxGeometry(w,h,d),m);b.position.set(x,h/2,z);g.add(b);return b};
@@ -1205,6 +1199,10 @@ function stadiumGroup(T,a){
     /* square brick towers with concrete caps at the four corners and halfway down each sideline */
     const TW=[[X1-6,Z-6,LB+44],[X1-6,-(Z-6),LB+44],[X0+8,Z-6,LB+22],[X0+8,-(Z-6),LB+22],[0,Z+5,LB+14],[0,-(Z+5),LB+14]];
     for(const [x,z,h] of TW){wall(x,z,12,12,h,BRK);const c=wall(x,z,13,13,2,CON);c.position.y=h+1}
+    /* white light rig standing along the south rim, over the south building, as in the photo from the south */
+    {const xr=X0+3,yb=LB+1,n=12,W2=Z*0.75,bm=(A,B,th)=>{const d=B.clone().sub(A),L=d.length(),m=new T.Mesh(new T.BoxGeometry(th,L,th),WHT);m.position.copy(A).add(B).multiplyScalar(0.5);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());g.add(m)};
+      for(let k=0;k<=n;k++){const z=-W2+2*W2*k/n;bm(new T.Vector3(xr,yb,z),new T.Vector3(xr,yb+10,z),0.8);if(k<n){const z2=z+2*W2/n;bm(new T.Vector3(xr,yb,z),new T.Vector3(xr,yb+10,z2),0.5)}}
+      bm(new T.Vector3(xr,yb+10,-W2),new T.Vector3(xr,yb+10,W2),1.2);bm(new T.Vector3(xr,yb+5,-W2),new T.Vector3(xr,yb+5,W2),0.7)}
     /* black video boards on the two north corner towers, facing the field */
     for(const s of [-1,1]){const b=new T.Mesh(new T.BoxGeometry(1.6,9,18),BLK);b.position.set(X1-6,LB+51,s*(Z-6));b.rotation.y=-s*0.75;g.add(b)}
     /* the main north board above the north upper deck */
@@ -1263,7 +1261,7 @@ function stadiumGroup(T,a){
 }
 
 async function stadiumThumb(a){
-  const k='thumb34.'+a,c=store.get(k);if(c)return c;
+  const k='thumb35.'+a,c=store.get(k);if(c)return c;
   await loadThree();const T=window.THREE,W=360,H=250;
   const ren=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});ren.setPixelRatio(1);ren.setSize(W,H);ren.setClearColor(0xcfe6f3);
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(38,W/H,1,3000);
