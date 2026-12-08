@@ -2220,12 +2220,14 @@ function wireAlerts(){
 function settings(){
   tabs('settings');
   const tzP=`<p class="muted">Game times show in your time zone: ${esc(Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g,' '))} (${esc(tzLabel(Date.now()))}). They follow your phone’s setting automatically.</p>`;
-  if(SERVER){$('view').innerHTML=alertsHTML()+`<section class="sec"><h2>Settings</h2><p class="muted">Win probability, highlights and odds are built in. There’s no key to add.</p>${tzP}</section>`;wireAlerts();return}
+  /* legal notice for the public release: this is not a source credit */
+  const about=`<section class="sec"><h2>About</h2><p class="muted">Two Minute is an independent app. It isn’t affiliated with, endorsed by or sponsored by the National Football League or any of its teams. Team names and colors are used only to identify the teams.</p></section>`;
+  if(SERVER){$('view').innerHTML=alertsHTML()+`<section class="sec"><h2>Settings</h2><p class="muted">Win probability, highlights and odds are built in. There’s no key to add.</p>${tzP}</section>`+about;wireAlerts();return}
   $('view').innerHTML=`<section class="sec"><h2>Highlightly API key (optional)</h2><p class="muted" style="margin-top:-4px">Adds win probability, video highlights and odds.</p><form class="form" id="f">
    <label>API key<input id="k" type="password" autocomplete="off" value="${esc(cfg.key)}" placeholder="Paste your key"></label>
    <label>Bought through<select id="v"><option value="direct">Highlightly directly</option><option value="rapid">RapidAPI</option></select></label>
    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn">Save and load</button><button type="button" class="btn ghost" id="clr">Clear key</button></div>
-   <p class="muted">Game times show in your time zone: ${esc(Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g,' '))} (${esc(tzLabel(Date.now()))}). They follow your phone’s setting automatically.</p><p class="muted">The key is saved only in this browser. Get a free one at highlightly.net. The free plan allows about 100 requests a day; each game page uses 2–4, and finished games are only looked up once. Odds aren’t included in Highlightly’s free plan.</p></form></section>`;
+   <p class="muted">Game times show in your time zone: ${esc(Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g,' '))} (${esc(tzLabel(Date.now()))}). They follow your phone’s setting automatically.</p><p class="muted">The key is saved only in this browser. Get a free one at highlightly.net. The free plan allows about 100 requests a day; each game page uses 2–4, and finished games are only looked up once. Odds aren’t included in Highlightly’s free plan.</p></form></section>`+about;
   $('v').value=cfg.via;
   $('f').onsubmit=e=>{e.preventDefault();cfg.key=$('k').value.trim();cfg.via=$('v').value;store.set('cfg',cfg);S.detail={};location.hash='#scores';route()};
   $('clr').onclick=()=>{cfg.key='';store.set('cfg',cfg);S.detail={};location.hash='#scores';route()};
