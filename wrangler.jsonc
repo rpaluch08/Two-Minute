@@ -1,0 +1,8 @@
+{
+  // Cloudflare config: serves the repo root as a static site.
+  "name": "two-minute",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./"
+  }
+}
