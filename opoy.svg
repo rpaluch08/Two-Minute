@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 42">
+<defs>
+<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".3" stop-color="#ecc257"/><stop offset=".65" stop-color="#b8852a"/><stop offset="1" stop-color="#f0cc70"/></linearGradient>
+<radialGradient id="f" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#ffe9a6"/><stop offset=".6" stop-color="#dcae47"/><stop offset="1" stop-color="#a77722"/></radialGradient>
+<linearGradient id="r1" x1="0" x2="1"><stop offset="0" stop-color="#23934a"/><stop offset="1" stop-color="#126630"/></linearGradient>
+<linearGradient id="r2" x1="0" x2="1"><stop offset="0" stop-color="#0f5a29"/><stop offset="1" stop-color="#1d8341"/></linearGradient>
+</defs>
+<path d="M26 .5H17.4L12.6 16.5H21.2Z" fill="url(#r2)"/>
+<path d="M21.6 .5L16.9 16.5" stroke="#f2cc6a" stroke-width="1"/>
+<path d="M6 .5H14.6L19.4 16.5H10.8Z" fill="url(#r1)"/>
+<path d="M10.4 .5L15.1 16.5" stroke="#f2cc6a" stroke-width="1"/>
+<circle cx="16" cy="28.4" r="12.8" fill="url(#g)" stroke="#6e4c10" stroke-width=".6"/>
+<circle cx="16" cy="28.4" r="11.4" fill="none" stroke="#8a6116" stroke-width="1.2" stroke-dasharray=".55 .55"/>
+<circle cx="16" cy="28.4" r="9.8" fill="url(#f)" stroke="#8a6116" stroke-width=".5"/>
+<g transform="rotate(-24 16 23.1)"><path d="M11.6 23.1Q16 19.5 20.4 23.1Q16 26.7 11.6 23.1Z" fill="#8a6116"/><path d="M14.6 23.1H17.4M15.1 22.4V23.8M15.8 22.4V23.8M16.5 22.4V23.8M17.2 22.4V23.8" stroke="#f6dc8c" stroke-width=".38" stroke-linecap="round"/></g>
+<text x="16.35" y="33.65" text-anchor="middle" font-family="Arial Black,Arial,Helvetica,sans-serif" font-weight="900" font-size="6.7" textLength="15.6" lengthAdjust="spacingAndGlyphs" fill="#fff6d6" opacity=".7">OPOY</text>
+<text x="16" y="33.3" text-anchor="middle" font-family="Arial Black,Arial,Helvetica,sans-serif" font-weight="900" font-size="6.7" textLength="15.6" lengthAdjust="spacingAndGlyphs" fill="#6b4a10">OPOY</text>
+</svg>
