@@ -861,8 +861,8 @@ const S3D={
  MIN:{shape:'rect',h:[34,34,28,28],roof:'asym-glass',f:['prow']},
  NE:{shape:'rect',h:[30,30,22,0],roof:'none',f:['lighthouse','bridge']},
  NO:{shape:'round',h:[36,36,32,32],roof:'dome-round',f:['domeRings']},
- NYG:{shape:'oval',h:[40,40,40,40],roof:'none',f:['metlife']},
- NYJ:{shape:'oval',h:[40,40,40,40],roof:'none',f:['metlife']},
+ NYG:{custom:'metlife'},
+ NYJ:{custom:'metlife'},
  PHI:{shape:'rect',h:[34,34,16,16],roof:'sideCanopies',f:['wings']},
  PIT:{shape:'rect',h:[32,32,24,0],roof:'none',f:['openSouth']},
  SEA:{shape:'rect',h:[32,32,14,24],roof:'arcRoofs',f:[]},
@@ -1040,8 +1040,96 @@ function mtbankModel(T){
       for(const z of [-3.1,3.1]){const st=new T.Mesh(new T.CylinderGeometry(0.25,0.25,10,6),GO);st.position.set(s*60.5,9,z);g.add(st)}}}
   return{g,top:64,ox:HX+82,oz:HZ+82};
 }
+/* ---------- MetLife Stadium (Giants and Jets): its own model, built only from Ryan's MetLife photos (three aerials and
+   the seating chart). It shares nothing with the other stadiums' template.
+   One closed bowl round a rounded-rectangle edge, three tiers all the way round with no gaps: Level 100, a band of
+   suites, Level 200 with a blue ribbon on its front, two more suite levels, then the tall Level 300. A grey ring of
+   light panels sits over the top rim on dark steel arches. Outside, the whole building is wrapped in silver vertical
+   louvers up to a dark band with METLIFE STADIUM in white. Four video boards sit in the upper-deck corners. ---------- */
+function metlifeModel(T){
+  const g=new T.Group(),M=(c,o={})=>new T.MeshLambertMaterial(Object.assign({color:c},o)),C=h=>new T.Color(h);
+  const HX=66,HZ=36,R0=14,cx=HX-R0,cz=HZ-R0;
+  /* the path round the bowl: straights and corner arcs sampled by angle, so the outer rows round off smoothly */
+  const S=[];{const NA=14,arc=(ox,oz,a0)=>{for(let k=0;k<NA;k++){const a=a0+k/NA*Math.PI/2;S.push({x:ox+R0*Math.cos(a),z:oz+R0*Math.sin(a),nx:Math.cos(a),nz:Math.sin(a)})}},
+    line=(x0,z0,x1,z1,nx,nz,n)=>{for(let k=0;k<n;k++){const t=k/n;S.push({x:x0+(x1-x0)*t,z:z0+(z1-z0)*t,nx,nz})}};
+    line(-cx,-HZ,cx,-HZ,0,-1,16);arc(cx,-cz,-Math.PI/2);line(HX,-cz,HX,cz,1,0,6);arc(cx,cz,0);line(cx,HZ,-cx,HZ,0,1,16);arc(-cx,cz,Math.PI/2);line(-HX,cz,-HX,-cz,-1,0,6);arc(-cx,-cz,Math.PI)}
+  const N=S.length,P=(s,e,y)=>[s.x+s.nx*e,y,s.z+s.nz*e],lp=(p,q,t)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,p[2]+(q[2]-p[2])*t];
+  const pos=[],col=[],put=(p,c)=>{pos.push(p[0],p[1],p[2]);col.push(c.r,c.g,c.b)},quad=(a,b,c2,d,c)=>{put(a,c);put(b,c);put(c2,c);put(c2,c);put(b,c);put(d,c)};
+  const SEAT=C(0x5f666d),SEAT2=C(0x575e65),AIS=C(0xa8adb2),WH=C(0xe9ebec),GL=C(0x1a2026),BLU=C(0x2f6fd6),DK=C(0x2b3036);
+  const tier=(e0,y0,e1,y1,rows)=>{for(let i=0;i<N;i++){const a=S[i],b=S[(i+1)%N];
+    for(let r=0;r<rows;r++){const eA=e0+(e1-e0)*r/rows,eB=e0+(e1-e0)*(r+1)/rows,yA=y0+(y1-y0)*r/rows,yB=y0+(y1-y0)*(r+1)/rows,c=r%2?SEAT2:SEAT;
+      const R1=P(a,eA,yA),R2=P(b,eA,yA),R3=P(a,eA,yB),R4=P(b,eA,yB),T3=P(a,eB,yB),T4=P(b,eB,yB);
+      if(i%4===0){const k=0.16;quad(R1,lp(R1,R2,k),R3,lp(R3,R4,k),AIS);quad(R3,lp(R3,R4,k),T3,lp(T3,T4,k),AIS);
+        quad(lp(R1,R2,k),R2,lp(R3,R4,k),R4,c.clone().multiplyScalar(0.72));quad(lp(R3,R4,k),R4,lp(T3,T4,k),T4,c)}
+      else{quad(R1,R2,R3,R4,c.clone().multiplyScalar(0.72));quad(R3,R4,T3,T4,c)}}}};
+  const band=(e,yA,yB,c)=>{for(let i=0;i<N;i++){const a=S[i],b=S[(i+1)%N];quad(P(a,e,yA),P(b,e,yA),P(a,e,yB),P(b,e,yB),c)}};
+  const flat=(eA,eB,y,c)=>{for(let i=0;i<N;i++){const a=S[i],b=S[(i+1)%N];quad(P(a,eA,y),P(b,eA,y),P(a,eB,y),P(b,eB,y),c)}};
+  /* field wall and Level 100 */
+  band(3,0,2.2,C(0x1d3b2a));flat(3,4.5,2.2,C(0x1d3b2a));
+  tier(4.5,2.2,34,12.5,14);
+  /* first suite level, then Level 200 with the blue ribbon along its front */
+  band(34,12.5,13.2,WH);band(34,13.2,16,GL);band(34,16,16.7,WH);flat(34,36,16.7,WH);
+  band(36,16.7,17.4,BLU);flat(36,36.4,17.4,DK);
+  tier(36.4,17.4,52,23,7);
+  /* two more suite levels, then the tall Level 300 */
+  band(52,23,23.6,WH);band(52,23.6,25.8,GL);band(52,25.8,26.3,WH);band(52,26.3,28.5,GL);band(52,28.5,29.1,WH);flat(52,54,29.1,WH);
+  band(54,29.1,29.7,BLU);flat(54,54.4,29.7,DK);
+  tier(54.4,29.7,94,50,18);
+  /* the top rim: a dark band round the back of the top row */
+  flat(94,98,50,DK);band(94.2,50,52.5,DK);flat(94.2,98,52.5,DK);
+  const ge=new T.BufferGeometry();ge.setAttribute('position',new T.Float32BufferAttribute(pos,3));ge.setAttribute('color',new T.Float32BufferAttribute(col,3));ge.computeVertexNormals();
+  g.add(new T.Mesh(ge,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})));
+  /* the outer wall, drawn to scale from the ground to the top (52.5 yd units): silver vertical louvers with two dark
+     window bands, and the dark band along the top */
+  const HW=52.5;
+  {const c=document.createElement('canvas');c.width=1024;c.height=512;const x=c.getContext('2d'),Y=y=>512-y/HW*512;
+    x.fillStyle='#c9ced3';x.fillRect(0,0,1024,512);
+    for(let k=0;k<1024;k+=16){x.fillStyle=(k/16)%2?'#a9b0b7':'#e2e6ea';x.fillRect(k,Y(45),10,Y(0)-Y(45))}
+    x.fillStyle='rgba(40,48,56,.45)';x.fillRect(0,Y(21),1024,Y(19.5)-Y(21));x.fillRect(0,Y(34),1024,Y(32.5)-Y(34));
+    x.fillStyle='#2b3036';x.fillRect(0,0,1024,Y(45));x.fillStyle='#4a5158';x.fillRect(0,Y(45.6),1024,Y(45)-Y(45.6));
+    const tex=new T.CanvasTexture(c);tex.wrapS=T.RepeatWrapping;tex.anisotropy=4;
+    const fp=[],fu=[],fi=[];let L=0;
+    for(let i=0;i<=N;i++){const p=P(S[i%N],98,0);if(i){const q=P(S[i-1],98,0);L+=Math.hypot(p[0]-q[0],p[2]-q[2])}
+      fp.push(p[0],HW,p[2],p[0],0,p[2]);fu.push(L/60,1,L/60,0);if(i<N)fi.push(2*i,2*i+1,2*i+2,2*i+2,2*i+1,2*i+3)}
+    const fg=new T.BufferGeometry();fg.setAttribute('position',new T.Float32BufferAttribute(fp,3));fg.setAttribute('uv',new T.Float32BufferAttribute(fu,2));fg.setIndex(fi);fg.computeVertexNormals();
+    g.add(new T.Mesh(fg,M(0xffffff,{map:tex,side:T.DoubleSide})))}
+  const tx=(w,h,bg,txt,fg,font)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');if(bg){x.fillStyle=bg;x.fillRect(0,0,w,h)}x.fillStyle=fg;x.font=font;x.textAlign='center';x.textBaseline='middle';x.fillText(txt,w/2,h/2+2);return new T.CanvasTexture(c)};
+  /* METLIFE STADIUM in white on the dark top band, outside on both long sides and inside on the rim */
+  {const lt=tx(1024,96,null,'METLIFE STADIUM','#ffffff','bold 78px Arial'),mat=M(0xffffff,{map:lt,transparent:true,side:T.FrontSide});
+    for(const sz of [-1,1]){const out=new T.Mesh(new T.PlaneGeometry(84,7.6),mat);out.position.set(-sz*34,48.8,sz*(HZ+98.3));if(sz<0)out.rotation.y=Math.PI;g.add(out);
+      const inn=new T.Mesh(new T.PlaneGeometry(30,2.4),mat);inn.position.set(0,51.2,sz*(HZ+94));if(sz>0)inn.rotation.y=Math.PI;g.add(inn)}}
+  /* the ring of light panels over the top rim: separate grey panels on dark steel arches */
+  {const DK2=M(0x2a2e33),rp=[],rc=[],e0=86,e1=100,yT=56.2,yB=55,TOPC=C(0x5a6168),UND=C(0xc9d0d6),EDG=C(0x50575d);
+    const pq=(a,b,c2,d,c)=>{for(const v of [a,b,c2,c2,b,d]){rp.push(...v);rc.push(c.r,c.g,c.b)}};
+    for(let i=0;i<N;i++){const a=S[i],b=S[(i+1)%N],k=0.1,A=t=>lp(P(a,t[0],t[1]),P(b,t[0],t[1]),k),B=t=>lp(P(a,t[0],t[1]),P(b,t[0],t[1]),1-k);
+      const it=[e0,yT-0.5],ot=[e1,yT],ib=[e0,yB-0.5],ob=[e1,yB];
+      pq(A(it),B(it),A(ot),B(ot),TOPC);pq(A(ib),B(ib),A(ob),B(ob),UND);pq(A(it),B(it),A(ib),B(ib),EDG);pq(A(ot),B(ot),A(ob),B(ob),EDG)}
+    const rg=new T.BufferGeometry();rg.setAttribute('position',new T.Float32BufferAttribute(rp,3));rg.setAttribute('color',new T.Float32BufferAttribute(rc,3));rg.computeVertexNormals();
+    g.add(new T.Mesh(rg,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})));
+    for(let i=0;i<N;i+=4){const a=S[i],b=S[(i+4)%N],m=S[(i+2)%N],A=new T.Vector3(...P(a,97,52.5)),B=new T.Vector3(...P(b,97,52.5)),Mi=new T.Vector3(...P(m,97,yB-0.4));
+      const cv=new T.QuadraticBezierCurve3(A,Mi.clone().multiplyScalar(2).sub(A.clone().add(B).multiplyScalar(0.5)),B);
+      g.add(new T.Mesh(new T.TubeGeometry(cv,12,0.45,5,false),DK2))}}
+  /* four video boards set into the upper-deck corners, facing the field */
+  {const bt=(()=>{const c=document.createElement('canvas');c.width=256;c.height=96;const x=c.getContext('2d');const gr=x.createLinearGradient(0,0,256,96);gr.addColorStop(0,'#1d4fb8');gr.addColorStop(1,'#5aa8ef');x.fillStyle=gr;x.fillRect(0,0,256,96);x.fillStyle='rgba(255,255,255,.85)';x.fillRect(30,38,196,20);return new T.CanvasTexture(c)})();
+    const scr=M(0xffffff,{map:bt}),BK=M(0x111316);
+    for(const k of [16+7,16+14+6+7,2*16+2*14+6+7,2*16+3*14+2*6+7]){const s=S[k],p=P(s,85,51),b=new T.Mesh(new T.BoxGeometry(2,12,34),[BK,scr,BK,BK,BK,BK]);b.position.set(...p);b.rotation.y=-Math.atan2(s.nz,s.nx);g.add(b)}}
+  /* the field: turf, GIANTS end zone in blue at one end and JETS in green at the other, goalposts */
+  {const c=document.createElement('canvas');c.width=1200;c.height=533;const x=c.getContext('2d');
+    for(let k=0;k<20;k++){x.fillStyle=k%2?'#3c7f3a':'#438b40';x.fillRect(100+k*50,0,50,533)}
+    x.fillStyle='#125740';x.fillRect(0,0,100,533);x.fillStyle='#0b2265';x.fillRect(1100,0,100,533);
+    x.strokeStyle='#fff';x.lineWidth=4;x.strokeRect(2,2,1196,529);for(let k=0;k<=20;k++){x.beginPath();x.moveTo(100+k*50,0);x.lineTo(100+k*50,533);x.stroke()}
+    x.fillStyle='#fff';x.font='bold 72px Arial';x.textAlign='center';x.textBaseline='middle';
+    for(const [cxp,rot,t] of [[1150,-Math.PI/2,'GIANTS'],[50,Math.PI/2,'JETS']]){x.save();x.translate(cxp,266);x.rotate(rot);x.fillText(t,0,0);x.restore()}
+    const f=new T.Mesh(new T.PlaneGeometry(120,53.3),M(0xffffff,{map:new T.CanvasTexture(c)}));f.rotation.x=-Math.PI/2;f.position.y=0.05;g.add(f);
+    const ap=new T.Mesh(new T.PlaneGeometry(2*HX+8,2*HZ+8),M(0x2f6a35));ap.rotation.x=-Math.PI/2;g.add(ap);
+    const GO=M(0xf2c12e);for(const s of [-1,1]){const up=new T.Mesh(new T.CylinderGeometry(0.35,0.35,4,6),GO);up.position.set(s*60.5,2,0);g.add(up);
+      const cb=new T.Mesh(new T.CylinderGeometry(0.3,0.3,6.2,6),GO);cb.rotation.x=Math.PI/2;cb.position.set(s*60.5,4,0);g.add(cb);
+      for(const z of [-3.1,3.1]){const st=new T.Mesh(new T.CylinderGeometry(0.25,0.25,10,6),GO);st.position.set(s*60.5,9,z);g.add(st)}}}
+  return{g,top:52,ox:HX+96,oz:HZ+96};
+}
 function stadiumGroup(T,a){
   if(a==='BAL')return mtbankModel(T);
+  if(a==='NYG'||a==='NYJ')return metlifeModel(T);
   const P=S3D[a]||{shape:'oval',h:[30,30,24,24],roof:'none',f:[]},has=k=>P.f.includes(k);
   const d=STAD[a],surf=d[3],grass=/grass|bluegrass|bermuda/i.test(surf)&&!/artificial|turf/i.test(surf);
   const g=new T.Group(),teamCol=new T.Color('#'+(COL[a]||'3b4a41'));
@@ -1086,7 +1174,6 @@ function stadiumGroup(T,a){
   const LGREEN=new T.Color(0x203731),LGOLD=new T.Color(0xffb612);
   if(has('arrowhead'))decks=[[0,0.46,new T.Color(0xd2312a),9],[0.46,0.49,new T.Color(0xd8a73a),1],[0.49,0.53,glassCol,1],[0.53,1,new T.Color(0xc42b25),9]];
   if(has('paycor')){const gr=new T.Color(0x2e463d),gr2=new T.Color(0x3a5248);decks=[[0,0.45,gr,9],[0.45,0.48,new T.Color(0xfb4f14),1],[0.48,0.53,glassCol,1],[0.53,1,gr2,9]]}
-  if(has('metlife')){const sg=new T.Color(0x4b5157),blu=new T.Color(0x2f6fd6);decks=[[0,0.36,sg,8],[0.36,0.38,blu,1],[0.38,0.43,glassCol,1],[0.43,0.6,sg,4],[0.6,0.62,blu,1],[0.62,1,sg,8]]}
   if(has('northwest')){const bu=new T.Color(0x7e1b20),bu2=new T.Color(0x741a1f),gd=new T.Color(0xa47a26);decks=[[0,0.36,bu,8],[0.36,0.41,glassCol,1],[0.41,0.56,gd,4],[0.56,0.6,glassCol,1],[0.6,0.66,gd,2],[0.66,1,bu2,7]]}
   if(has('sofi')){const d1=new T.Color(0x34393e),d2=new T.Color(0x2b2f34),blu=new T.Color(0x2a8bd8);decks=[[0,0.36,d1,8],[0.36,0.38,blu,1],[0.38,0.44,glassCol,1],[0.44,0.62,d2,4],[0.62,0.64,blu,1],[0.64,0.68,glassCol,1],[0.68,1,d1,7]]}
   if(has('lambeau')){const al=new T.Color(0x8e99a3);decks=[[0,0.03,LGOLD,1],[0.03,0.72,al,14],[0.72,0.74,LGOLD,1],[0.74,0.86,al,3],[0.86,0.92,glassCol,1],[0.92,1,LGREEN,2]]}
@@ -1100,7 +1187,6 @@ function stadiumGroup(T,a){
   let face=[[0,0.08,wallCol],[0.08,0.2,glassCol],[0.2,0.5,wallCol],[0.5,0.6,glassCol.clone().multiplyScalar(1.4)],[0.6,1,wallCol.clone().multiplyScalar(0.92)]];
   if(has('arrowhead'))face=[[0,0.06,new T.Color(0xdcdcd6)],[0.06,0.2,new T.Color(0x7d8286)],[0.2,0.62,new T.Color(0xb9bab4)],[0.62,0.72,new T.Color(0x4a5258)],[0.72,1,new T.Color(0xa9aaa4)]];
   if(has('paycor'))face=[[0,0.06,new T.Color(0xf0f0ec)],[0.06,0.4,new T.Color(0x6d7276)],[0.4,0.5,new T.Color(0xf0f0ec)],[0.5,0.62,new T.Color(0x3f4c55)],[0.62,1,new T.Color(0xe6e6e1)]];
-  if(has('metlife')){face=[[0,0.05,new T.Color(0x3b4248)]];for(let k=0;k<16;k++){const a0=0.05+k*0.05;face.push([a0,a0+0.05,new T.Color(k%2?0xc5c9cd:0xdfe2e5)])}face.push([0.85,1,new T.Color(0x6b7075)])}
   if(has('northwest'))face=[[0,0.05,new T.Color(0x8e2328)],[0.05,0.16,new T.Color(0xe6e6e2)],[0.16,0.24,new T.Color(0x2c3338)],[0.24,0.42,new T.Color(0xdcdcd7)],[0.42,0.5,new T.Color(0x2c3338)],[0.5,0.56,new T.Color(0xf2f2ef)],[0.56,1,new T.Color(0xcfd0cb)]];
   if(has('sofi'))face=[[0,0.06,new T.Color(0xeceeee)],[0.06,0.3,new T.Color(0x2b3a46)],[0.3,0.58,new T.Color(0x9ca3a8)],[0.58,0.7,new T.Color(0x34424d)],[0.7,1,new T.Color(0x8f969b)]];
   if(has('lambeau'))face=[[0,0.06,new T.Color(0xf1f1ee)],[0.06,0.22,new T.Color(0x2f5a45)],[0.22,0.32,new T.Color(0x1f3a32)],[0.32,0.46,new T.Color(0x2f5a45)],[0.46,0.5,new T.Color(0xe9e6dc)],[0.5,1,new T.Color(0x9a4a35)]];
@@ -1117,11 +1203,11 @@ function stadiumGroup(T,a){
   base.scale.set(ox+2,oz+2,1);
   /* facade columns all the way around */
   const pil=M(has('lambeau')?0x9a4a35:wallCol.clone().multiplyScalar(1.12));
-  for(let i=0;i<N;i+=has('lambeau')?5:6){const p=pts[i];if(p.h<1||has('metlife'))continue;const o=outer[i],hgt=o[1]+0.3;const b=new T.Mesh(new T.BoxGeometry(has('lambeau')?2.4:1.4,hgt,has('lambeau')?2:1.4),pil);b.position.set(o[0]+p.nx*0.6,hgt/2-0.3,o[2]+p.nz*0.6);b.rotation.y=-Math.atan2(p.nz,p.nx);g.add(b)}
+  for(let i=0;i<N;i+=has('lambeau')?5:6){const p=pts[i];if(p.h<1)continue;const o=outer[i],hgt=o[1]+0.3;const b=new T.Mesh(new T.BoxGeometry(has('lambeau')?2.4:1.4,hgt,has('lambeau')?2:1.4),pil);b.position.set(o[0]+p.nx*0.6,hgt/2-0.3,o[2]+p.nz*0.6);b.rotation.y=-Math.atan2(p.nz,p.nx);g.add(b)}
   /* press box at the top of the west sideline */
-  {const w=pts.reduce((m,p)=>p.nz<-0.95&&p.h>m.h?p:m,{h:0});if(w.h>1&&!has('metlife')){const o=at(w,0.92),pb=new T.Mesh(new T.BoxGeometry(46,5,6),M(0x2b3238));pb.position.set(0,o[1]+2.5,o[2]-1);g.add(pb);const gl=new T.Mesh(new T.BoxGeometry(46.2,2.2,6.2),M(0x6f9bbd));gl.position.set(0,o[1]+2.4,o[2]-1);g.add(gl)}}
+  {const w=pts.reduce((m,p)=>p.nz<-0.95&&p.h>m.h?p:m,{h:0});if(w.h>1){const o=at(w,0.92),pb=new T.Mesh(new T.BoxGeometry(46,5,6),M(0x2b3238));pb.position.set(0,o[1]+2.5,o[2]-1);g.add(pb);const gl=new T.Mesh(new T.BoxGeometry(46.2,2.2,6.2),M(0x6f9bbd));gl.position.set(0,o[1]+2.4,o[2]-1);g.add(gl)}}
   /* open-air stadiums: spiral ramp towers at the corners */
-  if(P.roof==='none'&&!has('singleBowl')&&!has('lambeau')&&!has('northwest')&&!has('metlife')&&!has('paycor')&&!has('arrowhead'))for(const s1 of [-1,1])for(const s2 of [-1,1]){const k=pts.reduce((m,p)=>(p.nx*s1>0&&p.nz*s2>0&&Math.abs(Math.abs(p.nx)-Math.abs(p.nz))<Math.abs(Math.abs(m.nx||0)-Math.abs(m.nz||0)))?p:m,{nx:9,nz:0});
+  if(P.roof==='none'&&!has('singleBowl')&&!has('lambeau')&&!has('northwest')&&!has('paycor')&&!has('arrowhead'))for(const s1 of [-1,1])for(const s2 of [-1,1]){const k=pts.reduce((m,p)=>(p.nx*s1>0&&p.nz*s2>0&&Math.abs(Math.abs(p.nx)-Math.abs(p.nz))<Math.abs(Math.abs(m.nx||0)-Math.abs(m.nz||0)))?p:m,{nx:9,nz:0});
     if(!k.x)continue;const o=at(k,1),tw=new T.Group();for(let r=0;r<5;r++){const ring=new T.Mesh(new T.CylinderGeometry(5,5,1.2,20,1,true),M(0x8d9290,{side:T.DoubleSide}));ring.position.y=r*o[1]/5+2;tw.add(ring)}
     const core=new T.Mesh(new T.CylinderGeometry(1.2,1.2,o[1],8),M(0x8d9290));core.position.y=o[1]/2;tw.add(core);tw.position.set(o[0]+k.nx*7,0,o[2]+k.nz*7);g.add(tw)}
   /* roofs: every roof surface is see-through so the seats and field show underneath */
@@ -1218,16 +1304,7 @@ function stadiumGroup(T,a){
     const blk=new T.Mesh(new T.BoxGeometry(14,10,44),WHT);blk.position.set(o[0]-6,o[1]+5,0);g.add(blk);
     const vb=new T.Mesh(new T.BoxGeometry(2,12,40),M(0x111111));vb.position.set(o[0]-13,o[1]+12,0);g.add(vb);
   }
-  if(has('metlife')){
-    /* the ring of dark solar panels on a steel frame around the top */
-    const ptx=panelTexture(T,'#8796a3','#55636f');ptx.wrapS=ptx.wrapT=T.RepeatWrapping;ptx.repeat.set(0.05,0.05);const sol=new T.MeshLambertMaterial({color:0x7a8896,map:ptx,side:T.DoubleSide,transparent:true,opacity:0.9});
-    const rad=Math.min(ox,oz)*0.78;const rgS=rr(T,ox+0.5,oz+0.5,rad);rgS.holes.push(rrPath(T,ox-9,oz-9,rad-8));
-    const sgeo=new T.ExtrudeGeometry(rgS,{depth:0.8,bevelEnabled:false,curveSegments:24});sgeo.rotateX(-Math.PI/2);const sm=new T.Mesh(sgeo,sol);sm.position.y=top+5;g.add(sm);
-    for(let i=0;i<N;i+=8){const p=pts[i],o=outer[i];const post=new T.Mesh(new T.BoxGeometry(0.8,5,0.8),M(0x6f777e));post.position.set(o[0]-p.nx*4.5,top+2.5,o[2]-p.nz*4.5);g.add(post)}
-    /* video boards in all four corners, angled toward the field */
-    for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const b=new T.Mesh(new T.BoxGeometry(2,12,26),M(0x101215));const an=Math.atan2(sz*oz,sx*ox);
-      b.position.set(Math.cos(an)*ox*0.83,top+3,Math.sin(an)*oz*0.83);b.rotation.y=-an;g.add(b)}
-  }
+
   if(has('northwest')){
     const WHT=M(0xf6f6f4),GRY=M(0xb3b6b2);
     /* the white steel truss crown: two rails around the whole top rim, joined by a zigzag of braces */
@@ -1280,15 +1357,15 @@ function stadiumGroup(T,a){
   if(has('bigBoards'))for(const s of [-1,1]){const b=new T.Mesh(new T.BoxGeometry(2,16,40),M(0x111111));b.position.set(ox+2,top+4,s*24);g.add(b)}
   if(has('lanai')){const ln=new T.Mesh(new T.BoxGeometry(1,top*0.7,oz),glass(0.5,0x8fc0e6));ln.position.set(ox+1,top*0.4,0);g.add(ln)}
   if(has('wings'))for(const s of [-1,1]){const w=new T.Mesh(new T.BoxGeometry(ox*1.2,1,10),M(0xc5ccd0));w.position.set(0,top+6,s*(oz-6));w.rotation.x=s*0.35;g.add(w)}
-  if(R==='none'&&!has('colonnades')&&!has('lambeau')&&!has('northwest')&&!has('metlife')&&!has('paycor')&&!has('arrowhead'))for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const pole=new T.Mesh(new T.CylinderGeometry(0.8,1,top+20,8),M(0x9a9f9b));pole.position.set(sx*(ox*0.8),(top+20)/2,sz*(oz+1));g.add(pole)}
+  if(R==='none'&&!has('colonnades')&&!has('lambeau')&&!has('northwest')&&!has('paycor')&&!has('arrowhead'))for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const pole=new T.Mesh(new T.CylinderGeometry(0.8,1,top+20,8),M(0x9a9f9b));pole.position.set(sx*(ox*0.8),(top+20)/2,sz*(oz+1));g.add(pole)}
   /* scoreboards */
-  if(!has('halo')&&!has('bigBoards')&&!has('lambeau')&&!has('northwest')&&!has('metlife')&&!has('paycor')&&!has('arrowhead'))for(const s of [-1,1]){if((s>0?hN:hS)<1)continue;const b=new T.Mesh(new T.BoxGeometry(2,10,26),M(0x111111));b.position.set(s*(ox-4),top+5,0);g.add(b)}
+  if(!has('halo')&&!has('bigBoards')&&!has('lambeau')&&!has('northwest')&&!has('paycor')&&!has('arrowhead'))for(const s of [-1,1]){if((s>0?hN:hS)<1)continue;const b=new T.Mesh(new T.BoxGeometry(2,10,26),M(0x111111));b.position.set(s*(ox-4),top+5,0);g.add(b)}
   if(fit){for(const ch of g.children)ch.position.x+=fit.shift;return{g,top,ox:fit.fx*0.78,oz:fit.fz*0.78}}
   return{g,top,ox,oz};
 }
 
 async function stadiumThumb(a){
-  const k='thumb38.'+a,c=store.get(k);if(c)return c;
+  const k='thumb40.'+a,c=store.get(k);if(c)return c;
   await loadThree();const T=window.THREE,W=360,H=250;
   const ren=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});ren.setPixelRatio(1);ren.setSize(W,H);ren.setClearColor(0xcfe6f3);
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(38,W/H,1,3000);
