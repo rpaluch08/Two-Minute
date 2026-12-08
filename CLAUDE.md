@@ -31,6 +31,8 @@ Ryan uses the app on his **phone** and has no external browser, so https://twomi
 | Live scores, box scores, standings, team season stats, schedules, rosters, players, play-by-play | **ESPN** (no key) |
 | Win probability, highlights, odds | **Highlightly** (optional key in Settings, direct or via RapidAPI) |
 
+**Public release (decided Dec 2026):** Ryan is launching Two Minute as a business, on the App Store and Google Play as well as the web. ESPN's feed can't be used in a public app, so it's being replaced by **Highlightly** (scores, box scores, standings, highlights, odds, win probability) plus **BALLDONTLIE**'s NFL API (play-by-play, rosters, injuries; GOAT tier). Plan to move to **Sportradar** once the app succeeds. `worker.js` proxies BALLDONTLIE at `/api/bdl/<endpoint>` → `api.balldontlie.io/nfl/v1/<endpoint>` with secret `BDL_KEY`, cached 15s. Before wiring it in, check that its plays carry the yard line, down and distance that the mini field and heat maps need. Still to do for launch: an "is not affiliated with the NFL" line, replacing the Lombardi picture (an NFL trademark), a privacy policy and terms, and a Capacitor wrap with cloud Mac builds (Ryan has no computer).
+
 **ESPN endpoints** (`ESPN` = `site.api.espn.com/apis/site/v2/sports/football/nfl`, `ESPNW` = `site.web.api.espn.com/apis/common/v3/sports/football/nfl`):
 
 - **Scoreboard:** `scoreboard?seasontype=2&week=N&dates=2026`. The postseason uses seasontype 3, weeks 1, 2, 3 and 5.

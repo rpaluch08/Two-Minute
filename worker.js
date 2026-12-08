@@ -1,6 +1,7 @@
 // Two Minute server.
 // - Serves the app's files.
 // - /api/hl/... forwards to Highlightly with the key kept on Cloudflare (secret HL_KEY). The key never reaches the browser.
+// - /api/bdl/... forwards to BALLDONTLIE's NFL API (play-by-play, rosters, injuries) the same way (secret BDL_KEY), cached 15s.
 // - /api/push/... and the once-a-minute cron run push alerts through the Hub Durable Object, which keeps the
 //   subscriptions, the VAPID keys (made on first use, never leave the server) and the last scoreboard it saw.
 import { makeVapid, sendPush } from './push.js';
@@ -8,6 +9,8 @@ import { parseScoreboard, diffGames, wants, scoringBody } from './alerts.js';
 
 const HL = 'https://american-football.highlightly.net';
 const HL_OK = /^\/(matches|highlights|odds|standings)(\/[\w-]+)?$/;
+const BDL = 'https://api.balldontlie.io/nfl/v1';
+const BDL_OK = /^\/[a-z_]+(\/[\w-]+)?$/;
 const SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
 const SUMMARY = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary';
 const SUBJECT = 'https://twominuteapp.download';
@@ -19,6 +22,7 @@ export default {
     const url = new URL(req.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     if (url.pathname.startsWith('/api/hl/')) return highlightly(req, url, env, ctx);
+    if (url.pathname.startsWith('/api/bdl/')) return balldontlie(req, url, env, ctx);
     if (url.pathname.startsWith('/api/push/')) {
       const path = url.pathname.slice('/api/push'.length);
       if (!['/key', '/sub', '/unsub', '/test'].includes(path)) return json({ error: 'Not found' }, 404);
@@ -47,6 +51,24 @@ async function highlightly(req, url, env, ctx) {
   const res = new Response(up.body, { status: up.status, headers: { 'content-type': up.headers.get('content-type') || 'application/json' } });
   if (up.ok) {
     res.headers.set('cache-control', 'public, max-age=60');
+    ctx.waitUntil(cache.put(key, res.clone()));
+  }
+  return res;
+}
+
+async function balldontlie(req, url, env, ctx) {
+  if (req.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
+  if (!env.BDL_KEY) return json({ error: 'Not set up' }, 503);
+  const path = url.pathname.slice('/api/bdl'.length);
+  if (!BDL_OK.test(path)) return json({ error: 'Not found' }, 404);
+  const target = BDL + path + url.search;
+  const cache = caches.default, key = new Request(target);
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const up = await fetch(target, { headers: { Authorization: env.BDL_KEY } });
+  const res = new Response(up.body, { status: up.status, headers: { 'content-type': up.headers.get('content-type') || 'application/json' } });
+  if (up.ok) {
+    res.headers.set('cache-control', 'public, max-age=15');
     ctx.waitUntil(cache.put(key, res.clone()));
   }
   return res;
