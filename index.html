@@ -983,7 +983,7 @@ function stadiumGroup(T,a){
   if(has('arrowhead'))decks=[[0,0.46,new T.Color(0xd2312a),9],[0.46,0.49,new T.Color(0xd8a73a),1],[0.49,0.53,glassCol,1],[0.53,1,new T.Color(0xc42b25),9]];
   if(has('paycor')){const gr=new T.Color(0x2e463d),gr2=new T.Color(0x3a5248);decks=[[0,0.45,gr,9],[0.45,0.48,new T.Color(0xfb4f14),1],[0.48,0.53,glassCol,1],[0.53,1,gr2,9]]}
   if(has('metlife')){const sg=new T.Color(0x4b5157),blu=new T.Color(0x2f6fd6);decks=[[0,0.36,sg,8],[0.36,0.38,blu,1],[0.38,0.43,glassCol,1],[0.43,0.6,sg,4],[0.6,0.62,blu,1],[0.62,1,sg,8]]}
-  if(has('northwest'))decks=[[0,0.36,new T.Color(0xc8352b),8],[0.36,0.41,glassCol,1],[0.41,0.56,new T.Color(0xf0b323),4],[0.56,0.62,glassCol,1],[0.62,1,new T.Color(0xb8312a),8]];
+  if(has('northwest')){const bu=new T.Color(0x7e1b20),bu2=new T.Color(0x741a1f),gd=new T.Color(0xa47a26);decks=[[0,0.36,bu,8],[0.36,0.41,glassCol,1],[0.41,0.56,gd,4],[0.56,0.6,glassCol,1],[0.6,0.66,gd,2],[0.66,1,bu2,7]]}
   if(has('mtbank')){const pu=new T.Color(0x4d4bc4);decks=[[0,0.4,pu,8],[0.4,0.45,glassCol,1],[0.45,0.58,new T.Color(0xd9dbdf),3],[0.58,0.63,glassCol,1],[0.63,1,pu,8]]}
   if(has('sofi')){const d1=new T.Color(0x34393e),d2=new T.Color(0x2b2f34),blu=new T.Color(0x2a8bd8);decks=[[0,0.36,d1,8],[0.36,0.38,blu,1],[0.38,0.44,glassCol,1],[0.44,0.62,d2,4],[0.62,0.64,blu,1],[0.64,0.68,glassCol,1],[0.68,1,d1,7]]}
   if(has('lambeau')){const al=new T.Color(0x8e99a3);decks=[[0,0.03,LGOLD,1],[0.03,0.72,al,14],[0.72,0.74,LGOLD,1],[0.74,0.86,al,3],[0.86,0.92,glassCol,1],[0.92,1,LGREEN,2]]}
@@ -998,7 +998,7 @@ function stadiumGroup(T,a){
   if(has('arrowhead'))face=[[0,0.06,new T.Color(0xdcdcd6)],[0.06,0.2,new T.Color(0x7d8286)],[0.2,0.62,new T.Color(0xb9bab4)],[0.62,0.72,new T.Color(0x4a5258)],[0.72,1,new T.Color(0xa9aaa4)]];
   if(has('paycor'))face=[[0,0.06,new T.Color(0xf0f0ec)],[0.06,0.4,new T.Color(0x6d7276)],[0.4,0.5,new T.Color(0xf0f0ec)],[0.5,0.62,new T.Color(0x3f4c55)],[0.62,1,new T.Color(0xe6e6e1)]];
   if(has('metlife')){face=[[0,0.05,new T.Color(0x3b4248)]];for(let k=0;k<16;k++){const a0=0.05+k*0.05;face.push([a0,a0+0.05,new T.Color(k%2?0xc5c9cd:0xdfe2e5)])}face.push([0.85,1,new T.Color(0x6b7075)])}
-  if(has('northwest'))face=[[0,0.05,new T.Color(0xf2f2ef)],[0.05,0.2,new T.Color(0xc9cbc7)],[0.2,0.48,new T.Color(0x5f8f86)],[0.48,0.56,new T.Color(0xf2f2ef)],[0.56,1,new T.Color(0xb9bbb7)]];
+  if(has('northwest'))face=[[0,0.05,new T.Color(0x8e2328)],[0.05,0.16,new T.Color(0xe6e6e2)],[0.16,0.24,new T.Color(0x2c3338)],[0.24,0.42,new T.Color(0xdcdcd7)],[0.42,0.5,new T.Color(0x2c3338)],[0.5,0.56,new T.Color(0xf2f2ef)],[0.56,1,new T.Color(0xcfd0cb)]];
   if(has('mtbank'))face=[[0,0.06,new T.Color(0xd9dad6)],[0.06,0.18,new T.Color(0x8d9a9f)],[0.18,0.62,new T.Color(0x9b4a36)],[0.62,0.7,new T.Color(0xd2d0c8)],[0.7,1,new T.Color(0x8a4232)]];
   if(has('sofi'))face=[[0,0.06,new T.Color(0xeceeee)],[0.06,0.3,new T.Color(0x2b3a46)],[0.3,0.58,new T.Color(0x9ca3a8)],[0.58,0.7,new T.Color(0x34424d)],[0.7,1,new T.Color(0x8f969b)]];
   if(has('lambeau'))face=[[0,0.06,new T.Color(0xf1f1ee)],[0.06,0.22,new T.Color(0x2f5a45)],[0.22,0.32,new T.Color(0x1f3a32)],[0.32,0.46,new T.Color(0x2f5a45)],[0.46,0.5,new T.Color(0xe9e6dc)],[0.5,1,new T.Color(0x9a4a35)]];
@@ -1136,7 +1136,9 @@ function stadiumGroup(T,a){
       const lowA=[a[0],a[1],a[2]],lowB=[b[0],b[1],b[2]],hiA=[a[0]+a[3]*3,a[1]+11,a[2]+a[4]*3],hiB=[b[0]+b[3]*3,b[1]+11,b[2]+b[4]*3];
       beam(lowA,lowB,0.9);beam(hiA,hiB,1.1);beam(lowA,hiA,0.9);beam(k%2?lowA:hiA,k%2?hiB:lowB,0.6)}
     /* tall stair and elevator towers around the outside */
-    for(const an of [0.4,2.0,3.6,5.3]){const p=pts[Math.floor(an/(Math.PI*2)*N)%N],o=outer[Math.floor(an/(Math.PI*2)*N)%N],hgt=o[1]+6,tw=new T.Mesh(new T.BoxGeometry(12,hgt,12),GRY);tw.position.set(o[0]+p.nx*7,hgt/2,o[2]+p.nz*7);tw.rotation.y=-Math.atan2(p.nz,p.nx);g.add(tw)}
+    /* black video boards above both end zones, on the truss */
+    for(const sx of [-1,1]){const p=pts.reduce((m,q)=>q.nx*sx>m.v?{v:q.nx*sx,q}:m,{v:-9}).q,o=outer[pts.indexOf(p)],b=new T.Mesh(new T.BoxGeometry(2,12,44),M(0x111111));b.position.set(o[0]-sx*3,o[1]+8,0);g.add(b)}
+    for(const an of [0.4,2.0,3.6,5.3]){const p=pts[Math.floor(an/(Math.PI*2)*N)%N],o=outer[Math.floor(an/(Math.PI*2)*N)%N],hgt=o[1]+6,tw=new T.Mesh(new T.BoxGeometry(12,hgt,12),M(0xe4dccb));tw.position.set(o[0]+p.nx*7,hgt/2,o[2]+p.nz*7);tw.rotation.y=-Math.atan2(p.nz,p.nx);g.add(tw)}
   }
   if(has('mtbank')){
     const WHT=M(0xf3f3f1),BRK=M(0x9b4a36),CON=M(0xd2d0c8),BLK=M(0x111111);
@@ -1207,7 +1209,7 @@ function stadiumGroup(T,a){
 }
 
 async function stadiumThumb(a){
-  const k='thumb31.'+a,c=store.get(k);if(c)return c;
+  const k='thumb32.'+a,c=store.get(k);if(c)return c;
   await loadThree();const T=window.THREE,W=360,H=250;
   const ren=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});ren.setPixelRatio(1);ren.setSize(W,H);ren.setClearColor(0xcfe6f3);
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(38,W/H,1,3000);
