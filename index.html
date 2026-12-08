@@ -1111,28 +1111,46 @@ function paycorModel(T){
     const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');x.fillStyle='#7d8287';x.fillRect(0,0,256,128);x.fillStyle='#fb4f14';
     x.beginPath();x.moveTo(70,34);x.lineTo(190,64);x.lineTo(70,94);x.lineTo(100,64);x.closePath();x.fill();
     const ar=new T.Mesh(new T.PlaneGeometry(16,8),M(0xffffff,{map:new T.CanvasTexture(c)}));ar.position.set(sz*20,43,sz*(HZ+78.5));if(sz<0)ar.rotation.y=Math.PI;g.add(ar)}
-  /* the canopies: a broad white sheet over each sideline's upper deck, flat along the middle and sweeping down
-     toward the field at both tips */
-  const Lc=70,NU=48,NV=8;
-  const cp=(sz,u,v)=>{const t=Math.abs(u),tip=Math.pow(t,3.2),eIn=50-10*tip,eOut=86-8*t*t,e=eIn+(eOut-eIn)*v,y=66-20*tip+2.5*(1-v)-1.5*v;
-    return[u*Lc*(1-0.1*tip),y,sz*(HZ+e)]};
-  for(const sz of [-1,1]){const tp=[],bp=[],ix=[];
-    for(let i=0;i<=NU;i++)for(let j=0;j<=NV;j++){const u=-1+2*i/NU,v=j/NV,p=cp(sz,u,v);tp.push(...p);bp.push(p[0],p[1]-1.3,p[2])}
-    for(let i=0;i<NU;i++)for(let j=0;j<NV;j++){const a=i*(NV+1)+j,b=a+NV+1;ix.push(a,b,a+1,a+1,b,b+1)}
-    const top=new T.BufferGeometry();top.setAttribute('position',new T.Float32BufferAttribute(tp,3));top.setIndex(ix);top.computeVertexNormals();
-    g.add(new T.Mesh(top,M(0xf6f6f4,{side:T.DoubleSide})));
-    const bot=new T.BufferGeometry();bot.setAttribute('position',new T.Float32BufferAttribute(bp,3));bot.setIndex(ix);bot.computeVertexNormals();g.add(new T.Mesh(bot,M(0xcfd2d4,{side:T.DoubleSide})));
-    /* edges of the sheet */
-    const edge=v=>new T.CatmullRomCurve3(Array.from({length:NU+1},(_,i)=>new T.Vector3(...cp(sz,-1+2*i/NU,v))));
-    for(const v of [0,1])g.add(new T.Mesh(new T.TubeGeometry(edge(v),80,0.7,6,false),WHT));
-    /* the white steel truss under the outer edge: a lower chord, zigzag braces, and posts down to the facade */
-    const beam=(A,B,th)=>{const a=new T.Vector3(...A),d=new T.Vector3(...B).sub(a),L=d.length();if(L<0.01)return;const m=new T.Mesh(new T.CylinderGeometry(th,th,L,6),WHT);m.position.copy(a).add(d.clone().multiplyScalar(0.5));m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());g.add(m)};
-    const NS=20,low=u=>{const p=cp(sz,u,0.85);return[p[0],Math.max(55,p[1]-9),sz*(HZ+80)]};
-    for(let k=0;k<NS;k++){const u0=-1+2*k/NS,u1=-1+2*(k+1)/NS,t0=cp(sz,u0,1),t1=cp(sz,u1,1),l0=low(u0),l1=low(u1);
-      beam(l0,l1,0.55);beam(k%2?t0:l0,k%2?l1:t1,0.4);beam(t0,l0,0.45);
-      if(k%2===0&&Math.abs(u0)<0.9)beam(l0,[l0[0],54,sz*(HZ+78)],0.6)}
-    /* ribs across the sheet, from the back of the upper deck up to the canopy */
-    for(let k=1;k<NS;k+=2){const u=-1+2*k/NS;if(Math.abs(u)>0.85)continue;const p=cp(sz,u,0.55);beam([p[0],54,sz*(HZ+77)],[p[0],p[1]-1.3,p[2]],0.5)}}
+  /* the canopies, the same on both sidelines (from the photos): each follows its upper deck round the corners,
+     overhangs the outer wall at the back and slopes gently down over the seats, its front edge arching up along the
+     middle; both ends round down. A row of white steel arches holds the back edge up off the top of the outer wall. */
+  {const SUB=3,NV=10,rB=13,DROP=5,beam=(A,B,th,m=WHT)=>{const a=new T.Vector3(...A),d=new T.Vector3(...B).sub(a),L=d.length();if(L<0.01)return;const o=new T.Mesh(new T.CylinderGeometry(th,th,L,6),m);o.position.copy(a).add(d.clone().multiplyScalar(0.5));o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());g.add(o)};
+    /* the runs of path points that carry an upper deck, one per sideline */
+    const runs=[];{const st=S.findIndex(s=>!s.up);let cur=null;for(let k=1;k<=N;k++){const s=S[(st+k)%N];if(s.up)(cur=cur||[]).push(s);else if(cur){runs.push(cur);cur=null}}if(cur)runs.push(cur)}
+    const RIB=M(0xdfe2e3);
+    for(const R of runs){
+      /* finer points along the run */
+      const pts=[];for(let j=0;j<R.length-1;j++)for(let q=0;q<SUB;q++){const t=q/SUB,a=R[j],b=R[j+1],nx=a.nx+(b.nx-a.nx)*t,nz=a.nz+(b.nz-a.nz)*t,l=Math.hypot(nx,nz);pts.push({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,nx:nx/l,nz:nz/l})}pts.push(R[R.length-1]);
+      const n=pts.length-1;
+      /* the cross-section at a point: from the back edge, which overhangs the outer wall (e 86), to the front edge over
+         the seats (e 50); gently crowned, and arching up along the run, more at the front edge than the back */
+      const sec=(p,f)=>{const arch=Math.sin(Math.PI*f),out=[];for(let j=0;j<=NV;j++){const v=j/NV,e=86-36*v,y=68-4*v+1.5*Math.sin(Math.PI*v)+arch*(3+4*v);out.push([p.x+p.nx*e,y,p.z+p.nz*e])}return out};
+      const cols=pts.map((p,i)=>sec(p,i/n));
+      /* the sails: carry the end sections on past the deck, bending down through a quarter circle, then straight down */
+      const sail=(end,prev)=>{const tx=end[0][0]-prev[0][0],tz=end[0][2]-prev[0][2],tl=Math.hypot(tx,tz),ux=tx/tl,uz=tz/tl,c=[];
+        for(let k=1;k<=6;k++){const th=k/6*Math.PI/2,h=rB*Math.sin(th),d=rB*(1-Math.cos(th));c.push(end.map(q=>[q[0]+ux*h,q[1]-d,q[2]+uz*h]))}
+        c.push(end.map(q=>[q[0]+ux*rB,q[1]-rB-DROP,q[2]+uz*rB]));return c};
+      const all=[...sail(cols[0],cols[1]).reverse(),...cols,...sail(cols[n],cols[n-1])];
+      /* one white sheet over all the columns */
+      const vp=[],ix=[];for(const c of all)for(const q of c)vp.push(...q);
+      for(let i=0;i<all.length-1;i++)for(let j=0;j<NV;j++){const a=i*(NV+1)+j,b=a+NV+1;ix.push(a,b,a+1,a+1,b,b+1)}
+      const sg=new T.BufferGeometry();sg.setAttribute('position',new T.Float32BufferAttribute(vp,3));sg.setIndex(ix);sg.computeVertexNormals();
+      g.add(new T.Mesh(sg,M(0xf6f6f4,{side:T.DoubleSide})));
+      /* rounded edges along the front and back of the sheet */
+      for(const j of [0,NV])g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(all.map(c=>new T.Vector3(...c[j]))),all.length*3,0.6,6,false),WHT));
+      /* ribs across the underside */
+      for(let i=0;i<=n;i+=3){const c=cols[i].map(q=>new T.Vector3(q[0],q[1]-0.7,q[2]));g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(c),16,0.35,5,false),RIB))}
+      /* the truss under the overhanging back edge, as in the photo from outside: a bottom chord along the top of the
+         outer wall, and in every bay a white arch rising from it plus a pair of braces up to the canopy's edge */
+      const bot=pts.map(p=>[p.x+p.nx*79,54.5,p.z+p.nz*79]),BAY=3;
+      for(let i=0;i<n;i++)beam(bot[i],bot[i+1],0.8);
+      for(let i=0;i+BAY<=n;i+=BAY){const A=bot[i],B=bot[i+BAY],mid=cols[i+(BAY>>1)+1][0];
+        beam(A,mid,0.6);beam(mid,B,0.6);beam(A,cols[i][0],0.7);
+        const top=cols[i+(BAY>>1)+1][1],ctl=new T.Vector3((A[0]+B[0])/2,(A[1]+top[1])/2+5,(A[2]+B[2])/2);
+        const arc=new T.QuadraticBezierCurve3(new T.Vector3(...A),ctl.lerp(new T.Vector3(...mid),0.35),new T.Vector3(...B));g.add(new T.Mesh(new T.TubeGeometry(arc,10,0.65,6,false),WHT))}
+      beam(bot[n],cols[n][0],0.7);
+      /* struts from the back of the upper deck up under the sheet */
+      for(let i=1;i<n;i+=4){const p=pts[i],c=cols[i][6];beam([p.x+p.nx*74,54.5,p.z+p.nz*74],[c[0],c[1]-0.8,c[2]],0.45)}}}
   const tx=(w,h,bg,txt,fg,font)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle=bg;x.fillRect(0,0,w,h);x.fillStyle=fg;x.font=font;x.textAlign='center';x.textBaseline='middle';x.fillText(txt,w/2,h/2+2);return new T.CanvasTexture(c)};
   /* video boards: one on top of the south stands, one on legs behind the low north end, both facing the field */
   const scr=M(0xffffff,{map:tx(512,128,'#fb4f14','BENGALS','#111111','bold 80px Arial')});
@@ -1461,7 +1479,7 @@ function stadiumGroup(T,a){
 }
 
 /* stadium thumbnail cache: bump THUMB whenever a 3D model changes; pictures saved under an older name are cleared out */
-const THUMB='thumb42.';
+const THUMB='thumb43.';
 try{for(const k of Object.keys(localStorage))if(/^snap\.thumb\d+\./.test(k)&&!k.startsWith('snap.'+THUMB))localStorage.removeItem(k)}catch(e){}
 async function stadiumThumb(a){
   const k=THUMB+a,c=store.get(k);if(c)return c;
