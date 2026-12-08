@@ -8,3 +8,4 @@ CLAUDE.md
 README.md
 wrangler.jsonc
 .assetsignore
+worker.js

@@ -238,6 +238,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const $=id=>document.getElementById(id);
 const store={get(k){try{return JSON.parse(localStorage.getItem('snap.'+k))}catch(e){return null}},set(k,v){try{localStorage.setItem('snap.'+k,JSON.stringify(v))}catch(e){}}};
 const cfg=Object.assign({key:'',via:'direct'},store.get('cfg')||{});
+/* On Cloudflare the server holds the Highlightly key and the app calls api/hl/...; on GitHub Pages the key comes from Settings. */
+const SERVER=/^https?:$/.test(location.protocol)&&!/github\.io$/.test(location.hostname)&&location.hostname!=='localhost',hasKey=()=>SERVER||!!cfg.key;
 const ESPN='https://site.api.espn.com/apis/site/v2/sports/football/nfl',ESPN_ABB={};
 async function ej(u){const r=await fetch(u);if(!r.ok)throw new Error('Couldn’t load data right now (error '+r.status+').');return r.json()}
 const HOSTS={direct:'https://american-football.highlightly.net',rapid:'https://nfl-ncaa-highlights-api.p.rapidapi.com'};
@@ -271,7 +273,8 @@ stand:[{leagueName:'American Football Conference',abbreviation:'AFC',data:[['BUF
    Highlightly: win probability, video highlights and odds (needs your key; free plan allows about 100 requests a day). */
 async function api(path){
   const h={'x-rapidapi-key':cfg.key};if(cfg.via==='rapid')h['x-rapidapi-host']='nfl-ncaa-highlights-api.p.rapidapi.com';
-  const r=await fetch(HOSTS[cfg.via]+path,{headers:h});
+  const r=SERVER?await fetch('api/hl'+path):await fetch(HOSTS[cfg.via]+path,{headers:h});
+  if(SERVER&&r.status===503)throw Object.assign(new Error('Win probability, highlights and odds aren’t set up yet.'),{code:503});
   if(r.status===401||r.status===403)throw Object.assign(new Error('Your API key was rejected (check the key or plan in Settings).'),{code:r.status});
   if(r.status===429)throw Object.assign(new Error('Daily request limit reached for your API key.'),{code:429});
   if(!r.ok)throw new Error('Win probability, highlights and odds couldn’t load (error '+r.status+').');
@@ -481,7 +484,7 @@ async function espnGame(id){
 }
 /* Highlightly: find the same game, then its predictions, highlights and odds. Results for finished games are kept. */
 async function hlGame(g){
-  if(!cfg.key)return null;
+  if(!hasKey())return null;
   const ck='hl.g.'+g.id,c=store.get(ck);if(c&&(done(g)||Date.now()-c.t<5*60e3))return c.d;
   const tz='America/New_York',day=new Date(g.date).toLocaleDateString('en-CA',{timeZone:tz});
   let mid=store.get('hl.id.'+g.id);
@@ -548,7 +551,7 @@ function head(g,d){
   if(E.scoring?.length)h+=`<section class="sec"><h2>Scoring plays</h2>${E.scoring.map(p=>`<div class="sp">${chip(tt(p.team))}<span><strong>${esc(p.type||'Score')}</strong> · ${esc(qn(p.q))} ${esc(p.clock||'')}<br><span class="muted">${esc(p.text)}</span></span><b>${esc(p.as)}–${esc(p.hs)}</b></div>`).join('')}</section>`;
   if(E.drives?.length)h+=`<section class="sec"><h2>Drives</h2>${E.drives.map(e=>`<details><summary>${chip(tt(e.team))}<span><strong>${esc(e.result||'Drive')}</strong><br><span class="muted">${esc(e.desc)}</span></span>${e.score?'<span class="tag">Score</span>':''}</summary><ol>${(e.plays||[]).map(p=>`<li>${esc(p)}</li>`).join('')}</ol></details>`).join('')}</section>`;
   if(E.weather)h+=`<p class="muted">Weather: ${esc(E.weather)}</p>`;
-  if(S.mode==='live'&&!cfg.key)h+=`<p class="muted">Add your API key in Settings for win probability, highlights and odds.</p>`;
+  if(S.mode==='live'&&!hasKey())h+=`<p class="muted">Add your API key in Settings for win probability, highlights and odds.</p>`;
   else if(d.hlErr)h+=`<p class="muted">${esc(d.hlErr)}</p>`;
   if(d.thin)h+=`<p class="empty">Game details aren’t available right now.</p>`;
   $('view').innerHTML=h;
@@ -1837,6 +1840,8 @@ async function standings(){
 /* ---------- settings ---------- */
 function settings(){
   tabs('settings');
+  const tzP=`<p class="muted">Game times show in your time zone: ${esc(Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g,' '))} (${esc(tzLabel(Date.now()))}). They follow your phone’s setting automatically.</p>`;
+  if(SERVER){$('view').innerHTML=`<section class="sec"><h2>Settings</h2><p class="muted">Win probability, highlights and odds are built in. There’s no key to add.</p>${tzP}</section>`;return}
   $('view').innerHTML=`<section class="sec"><h2>Highlightly API key (optional)</h2><p class="muted" style="margin-top:-4px">Adds win probability, video highlights and odds.</p><form class="form" id="f">
    <label>API key<input id="k" type="password" autocomplete="off" value="${esc(cfg.key)}" placeholder="Paste your key"></label>
    <label>Bought through<select id="v"><option value="direct">Highlightly directly</option><option value="rapid">RapidAPI</option></select></label>
