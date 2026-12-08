@@ -17,7 +17,7 @@
 /* VOICE: a fan's scoreboard, quick and confident, like a FotMob for football.
    IDEA: the header is a strip of turf with yard lines; cards read like a stadium scoreboard.
    PICTURE: the live scoreboard itself, at the top.
-   COLOUR and TYPE: turf green, chalk white, one hot orange for live; Saira Condensed numerals, Inter text.
+   COLOR and TYPE: turf green, chalk white, one hot orange for live; Saira Condensed numerals, Inter text.
    LAYOUT: sticky turf header with tabs, a week bar, then cards in one or two columns. */
 :root{color-scheme:light dark;--bg:light-dark(#f2f5f0,#08130d);--card:light-dark(#fff,#10211a);--ink:light-dark(#0c1a12,#ecf3ee);--mut:light-dark(#5a6b60,#93a89b);--line:light-dark(#dde5df,#1d3328);--turf:#0e4d2f;--hot:#ff4f1a;--num:"Saira Condensed",Impact,sans-serif}
 .heat{width:100%;max-width:560px;display:block;margin:6px 0}.heat .hq{font:800 13px var(--num);fill:var(--ink)}.heat .hf{fill:#0e4d2f}.heat .hez{fill:#0a3a23}.heat .hez.opp{fill:#3a1a12}
@@ -291,7 +291,7 @@ function fromESPN(ev){
   const c=ev.competitions?.[0]||{},st=ev.status||c.status||{},ty=st.type||{},nm=ty.name||'';
   const side=h=>(c.competitors||[]).find(x=>x.homeAway===h)||{},H=side('home'),A=side('away');
   const team=x=>{const t=x.team||{},a=ALIAS[t.abbreviation]||t.abbreviation;return{id:t.id,abbreviation:a,displayName:t.displayName,name:t.shortDisplayName||t.name,logo:t.logo,record:x.records?.[0]?.summary}};
-  const desc=/POSTPONED/.test(nm)?'Postponed':/CANCEL/.test(nm)?'Cancelled':ty.state==='pre'?'Scheduled':ty.state==='in'?(/HALFTIME/.test(nm)?'Half time':/END_PERIOD/.test(nm)?'End period':'In progress'):'Finished';
+  const desc=/POSTPONED/.test(nm)?'Postponed':/CANCEL/.test(nm)?'Canceled':ty.state==='pre'?'Scheduled':ty.state==='in'?(/HALFTIME/.test(nm)?'Half time':/END_PERIOD/.test(nm)?'End period':'In progress'):'Finished';
   const score={current:ty.state==='pre'?'':`${H.score??0} - ${A.score??0}`};
   ['firstPeriod','secondPeriod','thirdPeriod','fourthPeriod','firstOvertimePeriod'].forEach((k,i)=>{const h=H.linescores?.[i]?.value,a=A.linescores?.[i]?.value;if(h!=null||a!=null)score[k]=`${h??0} - ${a??0}`});
   const type=ev.season?.type,n=ev.week?.number,w=type===2?n:type===3?(n<=3?18+n:n===5?22:null):null;
@@ -367,7 +367,7 @@ function status(g){
   if(d==='Half time')return{live:1,t:'Half'};
   if(d==='End period')return{live:1,t:'End '+qn(s.period)};
   if(d==='Finished')return{t:/^final/i.test(s.report||'')?s.report:'Final'};
-  if(d==='Postponed'||d==='Cancelled')return{t:d};
+  if(d==='Postponed'||d==='Canceled'||d==='Cancelled')return{t:d==='Cancelled'?'Canceled':d};
   if(d==='Scheduled')return{t:(g.tbd??tbdTime(g.date))?'TBD':new Date(g.date).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
   return{t:d||''};
 }
@@ -375,7 +375,7 @@ function status(g){
 /* the viewer's own time zone label, like EST or PST, for the given date */
 const tzLabel=d=>{try{return new Intl.DateTimeFormat([],{timeZoneName:'short'}).formatToParts(new Date(d)).find(p=>p.type==='timeZoneName')?.value||''}catch(e){return''}};
 function tbdTime(d){try{const p=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(new Date(d));const h=+p.find(x=>x.type==='hour').value,m=+p.find(x=>x.type==='minute').value;return h===0&&m===0}catch(e){return false}}
-/* team abbreviations in another club colour instead of white: yellow/gold (WSH too), black (CIN, CAR, ATL), orange (CHI, CLE), silver (NE, LV, DAL), red (HOU, BUF), action green (SEA), navy (DEN, so it differs from CIN's black on the same orange) */
+/* team abbreviations in another club color instead of white: yellow/gold (WSH too), black (CIN, CAR, ATL), orange (CHI, CLE), silver (NE, LV, DAL), red (HOU, BUF), action green (SEA), navy (DEN, so it differs from CIN's black on the same orange) */
 const CHIP_INK={GB:'#ffb612',LAC:'#ffc20e',LAR:'#ffd100',CIN:'#000',CAR:'#000',CHI:'#c83803',WSH:'#ffb612',ATL:'#000',CLE:'#ff3c00',NE:'#b0b7bc',HOU:'#e31837',LV:'#a5acaf',SEA:'#69be28',BUF:'#e0102f',DEN:'#002244',DAL:'#b0b7bc'};
 function chip(t,big){
   const a=t?.abbreviation||'',c=COL[a]||'3b4a41',dark=['NO','PIT'].includes(a),ink=CHIP_INK[a]||(dark?'#111':'#fff');
@@ -1607,7 +1607,7 @@ async function teamPbp(a,games,tick){
 const pbGet=id=>{S.pbp=S.pbp||{};if(!S.pbp[id]){const c=store.get('pbp3.'+id);if(c)S.pbp[id]=c}return S.pbp[id]};
 window.setHeat=m=>{S.heatMode=m;teamPageRepaint&&teamPageRepaint()};
 const QN=q=>q<=4?'Q'+q:'OT';
-/* heat colour for 0..1: field green → yellow → orange → red */
+/* heat color for 0..1: field green → yellow → orange → red */
 function heatCol(t){const S=[[0,[14,77,47,0]],[.15,[60,140,60,.45]],[.4,[240,214,60,.8]],[.7,[255,140,26,.92]],[1,[230,40,30,1]]];
   for(let i=1;i<S.length;i++)if(t<=S[i][0]){const [a,x]=S[i-1],[b,y]=S[i],f=(t-a)/(b-a||1),m=k=>x[k]+(y[k]-x[k])*f;return `rgba(${m(0)|0},${m(1)|0},${m(2)|0},${m(3).toFixed(2)})`}
   return 'rgba(230,40,30,1)'}
@@ -1723,7 +1723,8 @@ function histRows(a){const H=(HIST[a]||[]).slice();if(H.some(r=>r[0]===SEASON))r
   if(won&&st!=='SB')return H;const opp=home?g.awayTeam:g.homeTeam,conf=DIVS[a]?.slice(0,3);
   H.push([SEASON,st,won?1:0,st==='SB'?'Super Bowl':st==='CC'?conf+' Championship':st==='DIV'?'Divisional Round':'Wild Card Round',(st==='SB'?'vs ':home?'vs ':'at ')+(opp.name||opp.abbreviation),mine+'–'+their]);return H}
 const sbWins=a=>histRows(a).filter(r=>r[1]==='SB'&&r[2]).length;
-const trophy=h=>`<img class="lomb" src="lombardi.png" height="${h}" width="${Math.round(h*69/204)}" alt="">`;
+/* one gold championship ring per Super Bowl win (ring.svg; replaced the Lombardi picture, an NFL trademark) */
+const trophy=h=>`<img class="lomb" src="ring.svg" height="${h}" width="${Math.round(h*28/36)}" alt="">`;
 function lombardis(a){const n=sbWins(a);return n?`<p class="lombs" title="${n} Super Bowl title${n>1?'s':''}" aria-label="${n} Super Bowl title${n>1?'s':''}">${trophy(36).repeat(n)}</p>`:''}
 const STAGE={WC:'Wild Card',DIV:'Divisional',CC:'Conference',SB:'Super Bowl',LC:'League Title',PO:'Playoff'};
 const FOUNDED={ARI:1898,ATL:1965,BAL:1996,BUF:1959,CAR:1993,CHI:1920,CIN:1967,CLE:1944,DAL:1960,DEN:1959,DET:1928,GB:1919,HOU:1999,IND:1953,JAX:1993,KC:1959,LV:1960,LAC:1959,LAR:1936,MIA:1965,MIN:1960,NE:1959,NO:1966,NYG:1925,NYJ:1959,PHI:1933,PIT:1933,SF:1944,SEA:1974,TB:1974,TEN:1959,WSH:1932};
