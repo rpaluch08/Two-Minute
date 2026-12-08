@@ -130,6 +130,7 @@ details ol{margin:6px 0 4px;padding-left:22px;font-size:14px;color:var(--mut)}
 .btn{min-height:46px;border:0;border-radius:10px;padding:0 18px;font-weight:600;background:var(--turf);color:#fff}
 .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
 .muted{color:var(--mut);font-size:14px}
+.alteams{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 4px}.altm{min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;font-size:14px}.altm.on{border-color:transparent}.altall{grid-column:1/-1}.altall.on{background:var(--turf);color:#fff}.alevs{display:grid;gap:8px;margin-top:12px}.alck{display:flex;gap:10px;align-items:center;font-size:15px}.alck input{width:20px;height:20px;accent-color:var(--turf)}
 .scroll{overflow-x:auto}
 .tvs{display:block;font-size:11px;color:var(--mut);font-weight:600;margin-top:3px;white-space:normal}
 .wg{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px;align-items:start;padding:6px 0;border-top:1px solid var(--line)}.wg:first-of-type{border-top:0}
@@ -1838,11 +1839,51 @@ async function standings(){
   for(const c of document.querySelectorAll('td .chip'))Object.assign(c.style,{width:'26px',height:'26px',fontSize:'10px',display:'inline-grid',verticalAlign:'middle',marginRight:'6px'});
 }
 
+/* ---------- push alerts (Cloudflare only): sw.js shows them, worker.js sends them ---------- */
+const AL=Object.assign({on:false,all:false,teams:[],ev:{score:true,start:true,final:true}},store.get('alerts')||{});
+const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const iosBrowser=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches;
+const b64bytes=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');s+='='.repeat((4-s.length%4)%4);return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+async function postJSON(u,b){const r=await fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error==='Not subscribed'?'Alerts aren’t on for this phone yet.':'Alerts couldn’t be saved right now. Try again in a minute.');return j}
+async function pushReg(){const reg=await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;return reg}
+function alertsHTML(){
+  if(!pushOK())return `<section class="sec"><h2>Alerts</h2><p class="muted">${iosBrowser()?'To get alerts on iPhone, add Two Minute to your Home Screen (tap Share, then Add to Home Screen), then open it from there and come back to Settings.':'This browser can’t show alerts.'}</p></section>`;
+  const teams=Object.keys(DIVS).sort();
+  const tb=a=>{const on=AL.teams.includes(a);return `<button type="button" class="altm${on?' on':''}" data-t="${a}"${on?` style="background:#${COL[a]||'3b4a41'};color:${CHIP_INK[a]||(['NO','PIT'].includes(a)?'#111':'#fff')}"`:''}>${a}</button>`};
+  const ck=(k,l)=>`<label class="alck"><input type="checkbox" data-ev="${k}"${AL.ev[k]?' checked':''}> ${l}</label>`;
+  return `<section class="sec"><h2>Alerts</h2><p class="muted" style="margin-top:-4px">Pick your teams and what you want to hear about.</p>
+   <div class="alteams"><button type="button" class="altm altall${AL.all?' on':''}" data-t="ALL">All Teams</button>${teams.map(tb).join('')}</div>
+   <div class="alevs">${ck('score','Scores (touchdowns, field goals, safeties)')}${ck('start','Kickoffs')}${ck('final','Final scores')}</div>
+   <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button type="button" class="btn" id="alsave">${AL.on?'Save Changes':'Turn On Alerts'}</button>${AL.on?'<button type="button" class="btn ghost" id="altest">Send Test Alert</button><button type="button" class="btn ghost" id="aloff">Turn Off Alerts</button>':''}</div>
+   <p class="muted" id="alst">${AL.on?'Alerts are on for this phone.':''}</p></section>`;
+}
+function wireAlerts(){
+  const st=$('alst');if(!st)return;const say=t=>st.textContent=t;
+  document.querySelectorAll('.altm').forEach(b=>b.onclick=()=>{const t=b.dataset.t;
+    if(t==='ALL')AL.all=!AL.all;else AL.teams=AL.teams.includes(t)?AL.teams.filter(x=>x!==t):AL.teams.concat(t);
+    store.set('alerts',AL);settings()});
+  document.querySelectorAll('[data-ev]').forEach(c=>c.onchange=()=>{AL.ev[c.dataset.ev]=c.checked;store.set('alerts',AL)});
+  $('alsave').onclick=async()=>{
+    if(!AL.all&&!AL.teams.length)return say('Pick at least one team, or All Teams.');
+    if(!Object.values(AL.ev).some(Boolean))return say('Pick at least one kind of alert.');
+    try{say('Turning on…');
+      const perm=Notification.permission==='granted'?'granted':await Notification.requestPermission();
+      if(perm!=='granted')return say('Notifications are blocked. Allow them for Two Minute in your phone’s Settings, then try again.');
+      const reg=await pushReg();let s=await reg.pushManager.getSubscription();
+      if(!s){const {key}=await (await fetch('api/push/key')).json();s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64bytes(key)})}
+      await postJSON('api/push/sub',{sub:s.toJSON(),teams:AL.teams,all:AL.all,ev:AL.ev});
+      AL.on=true;store.set('alerts',AL);settings();$('alst').textContent='Alerts are on for this phone. Saved.';
+    }catch(e){say(e.message||'Alerts couldn’t be turned on.')}};
+  if($('altest'))$('altest').onclick=async()=>{try{say('Sending…');const s=await (await pushReg()).pushManager.getSubscription();if(!s)throw new Error('Alerts aren’t on for this phone yet.');await postJSON('api/push/test',{endpoint:s.endpoint});say('Test alert sent. It should arrive in a few seconds.')}catch(e){say(e.message)}};
+  if($('aloff'))$('aloff').onclick=async()=>{try{const s=await (await pushReg()).pushManager.getSubscription();if(s){await postJSON('api/push/unsub',{endpoint:s.endpoint}).catch(()=>{});await s.unsubscribe()}}catch(e){}
+    AL.on=false;store.set('alerts',AL);settings();$('alst').textContent='Alerts are off.'};
+}
+
 /* ---------- settings ---------- */
 function settings(){
   tabs('settings');
   const tzP=`<p class="muted">Game times show in your time zone: ${esc(Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g,' '))} (${esc(tzLabel(Date.now()))}). They follow your phone’s setting automatically.</p>`;
-  if(SERVER){$('view').innerHTML=`<section class="sec"><h2>Settings</h2><p class="muted">Win probability, highlights and odds are built in. There’s no key to add.</p>${tzP}</section>`;return}
+  if(SERVER){$('view').innerHTML=alertsHTML()+`<section class="sec"><h2>Settings</h2><p class="muted">Win probability, highlights and odds are built in. There’s no key to add.</p>${tzP}</section>`;wireAlerts();return}
   $('view').innerHTML=`<section class="sec"><h2>Highlightly API key (optional)</h2><p class="muted" style="margin-top:-4px">Adds win probability, video highlights and odds.</p><form class="form" id="f">
    <label>API key<input id="k" type="password" autocomplete="off" value="${esc(cfg.key)}" placeholder="Paste your key"></label>
    <label>Bought through<select id="v"><option value="direct">Highlightly directly</option><option value="rapid">RapidAPI</option></select></label>

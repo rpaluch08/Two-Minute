@@ -9,3 +9,5 @@ README.md
 wrangler.jsonc
 .assetsignore
 worker.js
+push.js
+alerts.js

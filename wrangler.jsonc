@@ -1,6 +1,6 @@
 {
-  // Cloudflare config: worker.js handles /api/*, everything else is the repo root served as static files.
-  // The Highlightly key is a secret named HL_KEY, added in the Cloudflare dashboard (never in this repo).
+  // Cloudflare config: worker.js handles /api/* and a once-a-minute alert check; everything else is the repo root
+  // served as static files. Secrets (set in the Cloudflare dashboard, never in this repo): HL_KEY.
   "name": "two-minute",
   "main": "worker.js",
   "compatibility_date": "2026-11-01",
@@ -8,5 +8,10 @@
     "directory": "./",
     "binding": "ASSETS",
     "run_worker_first": ["/api/*"]
-  }
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "HUB", "class_name": "Hub" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }],
+  "triggers": { "crons": ["* * * * *"] }
 }

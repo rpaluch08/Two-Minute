@@ -1,30 +1,125 @@
-// Two Minute server. Serves the app's files, and forwards /api/hl/... to Highlightly with the key kept on Cloudflare
-// (secret HL_KEY, set in the Cloudflare dashboard). The key never reaches the browser.
+// Two Minute server.
+// - Serves the app's files.
+// - /api/hl/... forwards to Highlightly with the key kept on Cloudflare (secret HL_KEY). The key never reaches the browser.
+// - /api/push/... and the once-a-minute cron run push alerts through the Hub Durable Object, which keeps the
+//   subscriptions, the VAPID keys (made on first use, never leave the server) and the last scoreboard it saw.
+import { makeVapid, sendPush } from './push.js';
+import { parseScoreboard, diffGames, wants } from './alerts.js';
+
 const HL = 'https://american-football.highlightly.net';
-const ALLOWED = /^\/(matches|highlights|odds|standings)(\/[\w-]+)?$/;
+const HL_OK = /^\/(matches|highlights|odds|standings)(\/[\w-]+)?$/;
+const SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
+const SUBJECT = 'https://two-minute.paluchryan.workers.dev';
+const PUSH_HOSTS = /^https:\/\/([a-z0-9-]+\.)*(googleapis\.com|mozilla\.com|mozaws\.net|windows\.com|apple\.com)\//;
+const MAX_SUBS = 200;
 
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
-    if (!url.pathname.startsWith('/api/hl/')) return json({ error: 'Not found' }, 404);
-    if (req.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
-    if (!env.HL_KEY) return json({ error: 'Not set up' }, 503);
-    const path = url.pathname.slice('/api/hl'.length);
-    if (!ALLOWED.test(path)) return json({ error: 'Not found' }, 404);
-
-    const target = HL + path + url.search;
-    const cache = caches.default, key = new Request(target);
-    const hit = await cache.match(key);
-    if (hit) return hit;
-    const up = await fetch(target, { headers: { 'x-rapidapi-key': env.HL_KEY } });
-    const res = new Response(up.body, { status: up.status, headers: { 'content-type': up.headers.get('content-type') || 'application/json' } });
-    if (up.ok) {
-      res.headers.set('cache-control', 'public, max-age=60');
-      ctx.waitUntil(cache.put(key, res.clone()));
+    if (url.pathname.startsWith('/api/hl/')) return highlightly(req, url, env, ctx);
+    if (url.pathname.startsWith('/api/push/')) {
+      const path = url.pathname.slice('/api/push'.length);
+      if (!['/key', '/sub', '/unsub', '/test'].includes(path)) return json({ error: 'Not found' }, 404);
+      return hub(env).fetch(new Request('https://hub' + path, req));
     }
-    return res;
+    return json({ error: 'Not found' }, 404);
+  },
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(hub(env).fetch('https://hub/tick'));
   },
 };
 
-const json = (o, status) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
+const hub = (env) => env.HUB.get(env.HUB.idFromName('main'));
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
+
+async function highlightly(req, url, env, ctx) {
+  if (req.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
+  if (!env.HL_KEY) return json({ error: 'Not set up' }, 503);
+  const path = url.pathname.slice('/api/hl'.length);
+  if (!HL_OK.test(path)) return json({ error: 'Not found' }, 404);
+  const target = HL + path + url.search;
+  const cache = caches.default, key = new Request(target);
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const up = await fetch(target, { headers: { 'x-rapidapi-key': env.HL_KEY } });
+  const res = new Response(up.body, { status: up.status, headers: { 'content-type': up.headers.get('content-type') || 'application/json' } });
+  if (up.ok) {
+    res.headers.set('cache-control', 'public, max-age=60');
+    ctx.waitUntil(cache.put(key, res.clone()));
+  }
+  return res;
+}
+
+async function hashId(s) {
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+  return Array.from(d.slice(0, 12), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export class Hub {
+  constructor(ctx, env) { this.s = ctx.storage; this.env = env; }
+
+  async vapid() {
+    let v = await this.s.get('vapid');
+    if (!v) { v = await makeVapid(); await this.s.put('vapid', v); }
+    return v;
+  }
+
+  async fetch(req) {
+    const path = new URL(req.url).pathname;
+    if (path === '/key') return json({ key: (await this.vapid()).pub });
+    if (path === '/tick') return json(await this.tick());
+    if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+    const b = await req.json().catch(() => null);
+    const ep = b?.sub?.endpoint || b?.endpoint;
+    if (typeof ep !== 'string' || !PUSH_HOSTS.test(ep) || ep.length > 1000) return json({ error: 'Bad subscription' }, 400);
+    const id = await hashId(ep), subs = (await this.s.get('subs')) || {};
+
+    if (path === '/sub') {
+      const k = b.sub?.keys;
+      if (typeof k?.p256dh !== 'string' || typeof k?.auth !== 'string') return json({ error: 'Bad subscription' }, 400);
+      if (!subs[id] && Object.keys(subs).length >= MAX_SUBS) return json({ error: 'Too many subscriptions' }, 429);
+      const teams = (Array.isArray(b.teams) ? b.teams : []).filter((t) => typeof t === 'string' && /^[A-Z]{2,3}$/.test(t)).slice(0, 32);
+      const ev = { score: !!b.ev?.score, start: !!b.ev?.start, final: !!b.ev?.final };
+      subs[id] = { sub: { endpoint: ep, keys: { p256dh: k.p256dh, auth: k.auth } }, teams, all: !!b.all, ev };
+      await this.s.put('subs', subs);
+      return json({ ok: true });
+    }
+    if (path === '/unsub') {
+      delete subs[id];
+      await this.s.put('subs', subs);
+      return json({ ok: true });
+    }
+    if (path === '/test') {
+      if (!subs[id]) return json({ error: 'Not subscribed' }, 404);
+      const status = await sendPush(subs[id].sub, { title: 'Two Minute', body: 'Alerts are on. This is what they will look like.', url: '#live' }, await this.vapid(), SUBJECT);
+      return json({ status }, status < 300 ? 200 : 502);
+    }
+    return json({ error: 'Not found' }, 404);
+  }
+
+  /* Once a minute: compare the scoreboard with the last one and send alerts for what changed. */
+  async tick() {
+    const r = await fetch(SCOREBOARD, { cf: { cacheTtl: 0 } });
+    if (!r.ok) return { error: r.status };
+    const cur = parseScoreboard(await r.json());
+    const prev = await this.s.get('games');
+    const same = JSON.stringify(prev) === JSON.stringify(cur);
+    if (!same) await this.s.put('games', cur);
+    if (!prev || same) return { events: 0 };
+    const events = diffGames(prev, cur);
+    if (!events.length) return { events: 0 };
+    const subs = (await this.s.get('subs')) || {}, vapid = await this.vapid();
+    let sent = 0, gone = 0;
+    for (const [id, s] of Object.entries(subs)) {
+      for (const e of events) {
+        if (!wants(s, e)) continue;
+        const status = await sendPush(s.sub, { title: e.title, body: e.body, url: e.url }, vapid, SUBJECT).catch(() => 0);
+        if (status === 404 || status === 410) { delete subs[id]; gone++; break; }
+        if (status && status < 300) sent++;
+      }
+    }
+    if (gone) await this.s.put('subs', subs);
+    return { events: events.length, sent, gone };
+  }
+}
