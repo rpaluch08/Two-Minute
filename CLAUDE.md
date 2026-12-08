@@ -21,7 +21,7 @@ Ryan uses the app on his **phone** and has no external browser, so https://twomi
   - `pbp3.<id>`: compact play-by-play, including player events.
   - `pb2.<id>`: player bio (includes `ln`, ESPN lastName, used for play-text name matching).
   - `pl3.<id>`: player game log.
-  - `thumb27.`: stadium thumbnails. Bump it whenever the 3D models change.
+  - `thumb28.`: stadium thumbnails. Bump it whenever the 3D models change.
 - **Live refresh:** a 15-second timer in `boot()`. It refreshes on every tick while you're on `#live`, and every other tick elsewhere. It only fetches the weeks that have live or imminent games (`refreshLive`).
 
 ## Data sources (Ryan picked these; don't swap without asking)
@@ -84,7 +84,7 @@ Ryan uses the app on his **phone** and has no external browser, so https://twomi
 - **No source credits anywhere in the UI** (no "from ESPN", "From Highlightly", Wikipedia notes; errors don't name a provider). Only Settings names the key provider. TV networks like "ESPN · ABC" are fine.
 - **Stadiums:** a facts page with SURFACE and ROOF in uppercase, facts only (no "new this season" notes), and no extra details for the Titans' stadium.
   - 3D models live in `S3D` profiles plus `stadiumGroup()`.
-  - Custom builds so far, tuned from Ryan's photos: SoFi (oval, `sofiCanopy`), Lambeau, M&T Bank, Northwest, MetLife (Giants and Jets share it), Paycor (canopies curve toward the field) and Arrowhead (an oval with the ends cut off, a bowl inside, fluid bow dips at the end zones, sharp corners).
+  - Custom builds so far, tuned from Ryan's photos: SoFi (oval, `sofiCanopy`), Lambeau, M&T Bank, Northwest, MetLife (Giants and Jets share it), Paycor (canopies curve toward the field) and Arrowhead (an oval with the ends cut off, a bowl inside, fluid bow dips at the end zones, sharp corners, big spiral ramp drums at the four corners, oval boards over each end zone, subtle red aisles).
   - All roofs are translucent.
   - More stadiums get rebuilt as Ryan sends photos.
 

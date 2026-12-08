@@ -957,7 +957,7 @@ function stadiumGroup(T,a){
     for(const p of pts){let lo=0,hi=400;for(let k=0;k<30;k++){const m=(lo+hi)/2;if(inside(p.x+p.nx*m,p.z+p.nz*m))lo=m;else hi=m}p.D=Math.max(8,lo)}}
   /* seating bowl, built row by row: lower deck in team color, a dark band of suite windows, the upper decks above;
      every few sections an aisle runs up the stands, and rows alternate in shade so the steps read */
-  const glassCol=new T.Color(has('lambeau')?0x2c4a3a:0x1f2b33),aisleCol=new T.Color(has('lambeau')?0xd9a92b:0xb7bbb8);
+  const glassCol=new T.Color(has('lambeau')?0x2c4a3a:0x1f2b33),aisleCol=new T.Color(has('lambeau')?0xd9a92b:has('arrowhead')?0xb02a24:0xb7bbb8);
   let decks=[[0,0.42,teamCol,9],[0.42,0.47,glassCol,1],[0.47,0.8,altCol,8],[0.8,0.84,glassCol,1],[0.84,1,upCol,4]];
   if(has('singleBowl'))decks=[[0,1,new T.Color(0xaeb3b7),18]];
   const LGREEN=new T.Color(0x203731),LGOLD=new T.Color(0xffb612);
@@ -1048,18 +1048,31 @@ function stadiumGroup(T,a){
     const rf=new T.Mesh(new T.BoxGeometry(L+2,1,20),LT);rf.position.set(ox*0.05,hb*1.0,eZ);g.add(rf);
     for(let k=0;k<12;k++){const c=new T.Mesh(new T.BoxGeometry(1.6,hb*0.45,1.6),LT);c.position.set(ox*0.05-L/2+4+k*(L-8)/11,hb*0.22,eZ+8);g.add(c)}
     /* white trim along the top rim where it dips down at each end */
-    /* round spiral ramps at the corners */
-    for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const rp=new T.Group(),H=top*0.72;
-      for(let k=0;k<5;k++){const band=new T.Mesh(new T.CylinderGeometry(9,9,H/5-0.6,28),k%2?CON:LT);band.position.y=k*H/5+H/10;rp.add(band)}
-      const cap=new T.Mesh(new T.CylinderGeometry(9.4,9.4,0.8,28),LT);cap.position.y=H;rp.add(cap);const hole=new T.Mesh(new T.CylinderGeometry(3,3,0.9,16),DK);hole.position.y=H+0.1;rp.add(hole);
+    /* the four big spiral ramp drums at the corners, as in the photos: a ramp winds up around a solid core,
+       its white parapet showing as sloping bands, joined to the stadium by a short bridge at the top */
+    const helix=(r0,r1,y0,turns,pitch,steps)=>{const pos=[],idx=[];for(let i=0;i<=steps;i++){const t=i/steps,th=t*turns*2*Math.PI,y=y0+t*turns*pitch;for(const r of [r0,r1])pos.push(Math.cos(th)*r,y,Math.sin(th)*r)}
+      for(let i=0;i<steps;i++){const a=2*i;idx.push(a,a+2,a+1,a+1,a+2,a+3)}const ge=new T.BufferGeometry();ge.setAttribute('position',new T.Float32BufferAttribute(pos,3));ge.setIndex(idx);ge.computeVertexNormals();return ge};
+    const wallHelix=(r,y0,hgt,turns,pitch,steps)=>{const pos=[],idx=[];for(let i=0;i<=steps;i++){const t=i/steps,th=t*turns*2*Math.PI,y=y0+t*turns*pitch;pos.push(Math.cos(th)*r,y,Math.sin(th)*r,Math.cos(th)*r,y+hgt,Math.sin(th)*r)}
+      for(let i=0;i<steps;i++){const a=2*i;idx.push(a,a+2,a+1,a+1,a+2,a+3)}const ge=new T.BufferGeometry();ge.setAttribute('position',new T.Float32BufferAttribute(pos,3));ge.setIndex(idx);ge.computeVertexNormals();return ge};
+    const DS=Object.assign(M(0x6b7075),{side:T.DoubleSide}),WS=Object.assign(WHT.clone(),{side:T.DoubleSide}),RR=15,turns=4;
+    for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const rp=new T.Group(),H=top*0.6,pitch=H/turns;
+      const core=new T.Mesh(new T.CylinderGeometry(7,7,H+1,28),M(0x55595d));core.position.y=(H+1)/2;rp.add(core);
+      rp.add(new T.Mesh(helix(7,RR,0.2,turns,pitch,turns*36),DS));
+      rp.add(new T.Mesh(wallHelix(RR,0.2,pitch*0.42,turns,pitch,turns*36),WS));
+      const cap=new T.Mesh(new T.CylinderGeometry(RR,RR,0.8,32),LT);cap.position.y=H+0.6;rp.add(cap);
       const k2=pts.reduce((m,p)=>(p.nx*sx>0&&p.nz*sz>0&&Math.abs(Math.abs(p.nx)-Math.abs(p.nz))<Math.abs(Math.abs(m.nx||0)-Math.abs(m.nz||0)))?p:m,{nx:9,nz:0}),oc=at(k2,1);
-      rp.position.set(oc[0]+k2.nx*11,0,oc[2]+k2.nz*11);g.add(rp)}
+      const dx=k2.nx,dz=k2.nz,dl=Math.hypot(dx,dz)||1;rp.position.set(oc[0]+dx/dl*(RR*0.75),0,oc[2]+dz/dl*(RR*0.75));g.add(rp);
+      const br=new T.Mesh(new T.BoxGeometry(5,1.2,10),LT);br.position.set(oc[0]+dx/dl*3,H+0.4,oc[2]+dz/dl*3);br.rotation.y=Math.atan2(dx,dz);g.add(br)}
+    /* an oval video board above each end zone: black at one end, the white CHIEFS board at the other */
+    for(const sx of [-1,1]){const ep=pts.reduce((m,p)=>p.nx*sx>m.nx*sx?p:m,pts[0]),o=at(ep,1),bd=new T.Group();
+      const face=new T.Mesh(new T.CylinderGeometry(1,1,2,40),sx<0?M(0x15181b):WHT);face.scale.set(9,1,22);face.rotation.z=Math.PI/2;bd.add(face);
+      if(sx>0){const rim=new T.Mesh(new T.TorusGeometry(1,0.07,8,40),M(0xc8202a));rim.scale.set(22,9,1);rim.rotation.y=Math.PI/2;rim.position.x=-1.1;bd.add(rim)}
+      for(const zz of [-8,8]){const post=new T.Mesh(new T.BoxGeometry(1.4,14,1.4),LT);post.position.set(0,-11,zz);bd.add(post)}
+      bd.position.set(o[0]-sx*2,o[1]+10,0);g.add(bd)}
     /* the white Arrowhead sign arch at the west end: curved fins under a long sign */
     for(let k=-3;k<=3;k++){const fin=new T.Mesh(new T.TorusGeometry(10,0.7,6,16,Math.PI/2),WHT);fin.rotation.y=Math.PI/2;fin.position.set(-(ox+2),2,k*6);g.add(fin);
       const leg=new T.Mesh(new T.BoxGeometry(1.2,top*0.5,1.2),WHT);leg.position.set(-(ox+12),top*0.25,k*6);g.add(leg)}
     const sign=new T.Mesh(new T.BoxGeometry(3,5,42),WHT);sign.position.set(-(ox+8),top*0.55,0);sign.rotation.z=0.25;g.add(sign);
-    /* video board on the far north-west corner */
-    const vb=new T.Mesh(new T.BoxGeometry(3,14,24),M(0x111111));vb.position.set(ox*0.72,top+6,-oz*0.8);vb.rotation.y=0.6;g.add(vb);
   }
   if(has('paycor')){
     const WHT=M(0xf6f6f4);
@@ -1151,7 +1164,7 @@ function stadiumGroup(T,a){
 }
 
 async function stadiumThumb(a){
-  const k='thumb27.'+a,c=store.get(k);if(c)return c;
+  const k='thumb28.'+a,c=store.get(k);if(c)return c;
   await loadThree();const T=window.THREE,W=360,H=250;
   const ren=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});ren.setPixelRatio(1);ren.setSize(W,H);ren.setClearColor(0xcfe6f3);
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(38,W/H,1,3000);
@@ -1199,7 +1212,7 @@ function stadiumPage(a){
   const row=g=>{const s2=sc(g),st=status(g);return `<a class="srow" href="#game-${esc(g.id)}"><span class="muted">${esc(wkName(wk(g)))}</span><span>${chip(g.awayTeam)} ${esc(g.awayTeam?.abbreviation)} @ ${esc(g.homeTeam?.abbreviation)}</span><span>${done(g)&&s2?esc(s2.a+'–'+s2.h):g.state.description==='Scheduled'?esc(new Date(g.date).toLocaleDateString([],{month:'short',day:'numeric'})):esc(st.t)}</span></a>`};
   $('view').innerHTML=`<section class="thero" style="background:linear-gradient(135deg,${col},#0b2216)"><div>${chip({abbreviation:a},1)}</div><div><h1>${esc(nm)}</h1>
     <p>Home of ${tenants.map(t=>`<a href="#team-${esc(t)}" style="color:#fff">${esc(t)}</a>`).join(' and ')}</p><p class="hst"><a href="${esc(mapsUrl(a))}" target="_blank" rel="noopener" class="hloc">${esc(d[2])} · Open in Google Maps</a></p></div></section>
-    <section class="sec"><h2>3D Model</h2><a class="thumbwide" href="#model-${esc(a)}"><img id="thumbw" alt="${esc(nm)} model" ${store.get('thumb27.'+a)?`src="${store.get('thumb27.'+a)}"`:''}><span>Spin it in 3D ›</span></a></section>
+    <section class="sec"><h2>3D Model</h2><a class="thumbwide" href="#model-${esc(a)}"><img id="thumbw" alt="${esc(nm)} model" ${store.get('thumb28.'+a)?`src="${store.get('thumb28.'+a)}"`:''}><span>Spin it in 3D ›</span></a></section>
     ${stadiumHTML(a)}
     ${home.length?`<section class="sec"><h2>Games Here This Season</h2>${home.map(row).join('')}</section>`:''}`;
   const im=$('thumbw');if(im&&!im.src)stadiumThumb(a).then(u=>{if($('thumbw'))$('thumbw').src=u}).catch(()=>{});
@@ -1422,7 +1435,7 @@ async function teamPage(a,view){
    <div class="tb-top">${chip(team,1)}<h1>${esc(team.displayName||a)}</h1></div>
    <p class="tb-meta">${esc(rec)} · ${esc(place)}${seedRow?.seed?`<br>*No. ${seedRow.seed} seed in the ${conf} Playoffs`:''}</p><div class="tb-mid">${lombardis(a)}${FOUNDED[a]?`<p class="tb-found">Founded ${FOUNDED[a]}</p>`:''}</div>
    ${STAD[a]?`<div class="tb-foot"><p class="hst"><a href="#stadium-${esc(a)}">${esc(stadiumName(a))} ›</a><br><a href="${esc(mapsUrl(a))}" target="_blank" rel="noopener" class="hloc">${esc(STAD[a][2])} · Map</a></p>
-   <a class="thumb" href="#model-${esc(a)}" aria-label="${esc(stadiumName(a))} in 3D"><img id="thumb-${esc(a)}" alt="" ${store.get('thumb27.'+a)?`src="${store.get('thumb27.'+a)}"`:''}><span>3D ›</span></a></div>`:''}</section>`;
+   <a class="thumb" href="#model-${esc(a)}" aria-label="${esc(stadiumName(a))} in 3D"><img id="thumb-${esc(a)}" alt="" ${store.get('thumb28.'+a)?`src="${store.get('thumb28.'+a)}"`:''}><span>3D ›</span></a></div>`:''}</section>`;
   const formH=form.length?`<section class="sec"><h2>Last ${form.length} games</h2><div class="form">${form.map(g=>{const x=res(g);return `<a href="#game-${esc(g.id)}" class="fg ${x.r}"><b>${x.r}</b><span>${x.home?'vs':'@'} ${esc(x.opp?.abbreviation)}</span><span>${esc(x.mine)}–${esc(x.their)}</span></a>`}).join('')}</div></section>`:'';
   /* next 5: upcoming games in kickoff order, with the official date or Flex/TBD */
   const next5=games.filter(g=>g.state?.description==='Scheduled').slice(0,5);
@@ -1472,7 +1485,7 @@ async function teamPage(a,view){
   S.pbpMsg=S.pbpMsg||{};
   {const nd=games.filter(done).length;if(nd&&!games.filter(done).every(g=>pbGet(g.id))){let last=0;
     teamPbp(a,games,(n,t,f)=>{S.pbpMsg[a]=n<t?`Loading play-by-play ${n}/${t}…`:f?`${f} game${f>1?'s':''} couldn’t load`:'';if(n===t||Date.now()-last>600){last=Date.now();location.hash===myHash&&teamPageRepaint()}})}}
-  if(STAD[a]&&!store.get('thumb27.'+a))stadiumThumb(a).then(()=>teamPageRepaint&&location.hash===myHash&&teamPageRepaint()).catch(()=>{});
+  if(STAD[a]&&!store.get('thumb28.'+a))stadiumThumb(a).then(()=>teamPageRepaint&&location.hash===myHash&&teamPageRepaint()).catch(()=>{});
   try{Object.assign(me,await espnTeamStats(a));stMsg='Ranking against the league…';paint(null,stMsg);allStats=await espnAll();stMsg='';paint(allStats,'')}
   catch(e){stMsg='Couldn’t load season stats right now.';paint(null,stMsg)}
 }
