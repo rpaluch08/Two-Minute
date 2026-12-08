@@ -92,7 +92,7 @@ export class Hub {
     }
     if (path === '/test') {
       if (!subs[id]) return json({ error: 'Not subscribed' }, 404);
-      const status = await sendPush(subs[id].sub, { title: '✅ Alerts Are On', body: 'You’ll get alerts for the teams you picked.', url: '#live' }, await this.vapid(), SUBJECT);
+      const status = await sendPush(subs[id].sub, { title: 'Alerts Are On', body: 'You’ll get alerts for the teams you picked.', url: '#live' }, await this.vapid(), SUBJECT);
       return json({ status }, status < 300 ? 200 : 502);
     }
     return json({ error: 'Not found' }, 404);
