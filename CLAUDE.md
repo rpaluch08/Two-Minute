@@ -78,6 +78,7 @@ Ryan uses the app on his **phone** and has no external browser, so https://twomi
   - League Leaders (first tab), then position tabs listing all players.
   - Search, plus a site-wide search page.
 - **Player page:**
+  - **MVP medals in the banner:** a gold medal (`mvp.svg`, blue ribbon, star and MVP, no glare) with the year under it for each AP NFL MVP season. Data is `MVP` in `index.html` (ESPN display name → `[position, seasons…]`); `mvpYears()` checks the position so namesakes (CB Lamar Jackson) get none. **Add the new winner each February.**
   - Bio, season and career stats, and a game log.
   - Positive stats are highlighted when the player ranked in that week's NFL top 5, but only once the week's last game is final.
   - **Heat map for QB, RB, WR and TE:** yards by snap location, one strip per quarter.
