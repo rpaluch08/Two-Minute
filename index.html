@@ -1840,7 +1840,7 @@ async function standings(){
 }
 
 /* ---------- push alerts (Cloudflare only): sw.js shows them, worker.js sends them ---------- */
-const AL=Object.assign({on:false,all:false,teams:[],ev:{score:true,start:true,final:true}},store.get('alerts')||{});
+const AL=Object.assign({on:false,all:false,teams:[],ev:{score:true,start:true,final:true}},store.get('alerts')||{});if(AL.all)AL.teams=[];
 const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 const iosBrowser=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches;
 const b64bytes=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');s+='='.repeat((4-s.length%4)%4);return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
@@ -1860,7 +1860,7 @@ function alertsHTML(){
 function wireAlerts(){
   const st=$('alst');if(!st)return;const say=t=>st.textContent=t;
   document.querySelectorAll('.altm').forEach(b=>b.onclick=()=>{const t=b.dataset.t;
-    if(t==='ALL')AL.all=!AL.all;else AL.teams=AL.teams.includes(t)?AL.teams.filter(x=>x!==t):AL.teams.concat(t);
+    if(t==='ALL'){AL.all=!AL.all;if(AL.all)AL.teams=[]}else{AL.teams=AL.teams.includes(t)?AL.teams.filter(x=>x!==t):AL.teams.concat(t);if(AL.teams.length)AL.all=false}
     store.set('alerts',AL);settings()});
   document.querySelectorAll('[data-ev]').forEach(c=>c.onchange=()=>{AL.ev[c.dataset.ev]=c.checked;store.set('alerts',AL)});
   $('alsave').onclick=async()=>{
