@@ -201,7 +201,7 @@ details .lrow{grid-template-columns:auto minmax(0,1fr) auto}
 .thero{display:flex;align-items:center;gap:16px;color:#fff;border-radius:18px;padding:20px 16px}
 .thero h1{font:800 clamp(28px,7vw,40px)/1.05 var(--num);margin:0}.thero p{margin:4px 0 0;opacity:.9;font-size:14px}
 .form{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-.nx3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.nxc{display:grid;justify-items:center;align-content:start;gap:3px;text-align:center;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--fd,var(--line));border-radius:12px;padding:8px 4px 10px;font-size:12px;line-height:1.25}.nxc .chip{width:34px;height:34px;font-size:11px;margin:2px 0}.nxc b{font-size:14px}.nxw{font-size:11px}.nxd{min-height:30px}.fdm{display:flex;gap:3px;margin-top:4px}.fdm i{width:12px;height:6px;border-radius:2px;background:var(--line)}.fdm i.on{background:var(--fd)}.fdl{font-weight:700;color:var(--fd);font-size:12px}.sosl{margin:-4px 0 10px;font-size:13px}
+.nx3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.nxc{display:grid;justify-items:center;align-content:start;gap:3px;text-align:center;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--fd,var(--line));border-radius:12px;padding:8px 4px 10px;font-size:12px;line-height:1.25}.nxc .chip{width:34px;height:34px;font-size:11px;margin:2px 0}.nxc b{font-size:14px}.nxw{font-size:11px}.nxd{min-height:30px}.fdm{display:flex;gap:3px;margin-top:4px}.fdm i{width:12px;height:6px;border-radius:2px;background:var(--line)}.fdm i.on{background:var(--fd)}.fdl{font-weight:700;color:var(--fd);font-size:12px}.wcx{margin-top:4px;font-size:11px;color:var(--mut)}.wcx b{display:block;font-size:16px;color:var(--ink)}.livet{color:#d64545;font-weight:700}.livet .dot{margin-right:4px}.sosl{margin:-4px 0 10px;font-size:13px}
 .fg{display:grid;justify-items:center;gap:2px;text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:8px 2px;font-size:12px}
 .fg b{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--mut);font:800 15px var(--num)}
 .fg.W b{background:#1f9d55}.fg.nx .chip{width:28px;height:28px;font-size:10px}.fg span{white-space:nowrap}.fg.L b{background:#d64545}
@@ -488,14 +488,34 @@ async function espnGame(id){
     weather:j.gameInfo?.weather?.displayValue||'',attendance:j.gameInfo?.attendance||0
   };
 }
+/* Highlightly's id for an ESPN game, found once by date and teams, then kept */
+async function hlMatchId(g){let mid=store.get('hl.id.'+g.id);if(mid)return mid;
+  const tz='America/New_York',day=new Date(g.date).toLocaleDateString('en-CA',{timeZone:tz});
+  const m=list(await api(`/matches?league=NFL&date=${day}&timezone=${encodeURIComponent(tz)}&homeTeamAbbreviation=${encodeURIComponent(g.homeTeam.abbreviation)}`));
+  const hit=m.find(x=>[x.awayTeam?.abbreviation].map(a=>ALIAS[a]||a).includes(g.awayTeam.abbreviation))||m[0];if(!hit)return null;store.set('hl.id.'+g.id,hit.id);return hit.id}
+/* home team's chance to win from the money line: each sportsbook's two prices (decimal like 1.55 or American like -150/+130) turned into chances, the bookmaker's margin taken out, then averaged */
+function oddsProb(L,g){const out=[],nm=(v,t)=>{const x=String(v||'').toLowerCase();return !!x&&[t?.displayName,t?.name,t?.abbreviation].some(y=>y&&x===String(y).toLowerCase())};
+  const pr=v=>{const o=parseFloat(v);if(!isFinite(o))return null;return Math.abs(o)>=100?(o<0?-o/(-o+100):100/(o+100)):o>1?1/o:null};
+  for(const b of L||[])for(const m of (b.markets||b.odds||b.bets||[])){if(!/money|winner|1x2|result|home\/away|full ?time|match/i.test(m.name||m.market||m.type||''))continue;
+    let h=null,a=null;for(const v of (m.values||m.outcomes||[])){const n=v.value??v.name??v.label,q=pr(v.odd??v.price??v.odds);if(q==null)continue;
+      if(/^(home|1)$/i.test(n)||nm(n,g.homeTeam))h=q;else if(/^(away|2)$/i.test(n)||nm(n,g.awayTeam))a=q}
+    if(h&&a){out.push(h/(h+a));break}}
+  return out.length?out.reduce((x,y)=>x+y,0)/out.length:null}
+/* home win chance (0-1) for a team-page card: Highlightly's live prediction once the game starts; before it, the betting odds when posted (checked every 3 hours, only in the last 8 days) */
+const wcLive={};
+async function winChance(g){if(S.mode!=='live'||!hasKey())return null;
+  if(live(g)){const c=wcLive[g.id];if(c&&Date.now()-c.t<60e3)return c.p;const mid=await hlMatchId(g);if(!mid)return null;
+    const j=await api('/matches/'+mid),m=list(j)[0]||j,P=m?.predictions?.live||[],v=parseFloat(P[P.length-1]?.probabilities?.home),p=isNaN(v)?null:v/100;wcLive[g.id]={t:Date.now(),p};return p}
+  const ck='hl.wc.'+g.id,c=store.get(ck);if(c&&Date.now()-c.t<3*36e5)return c.p;
+  if(Date.parse(g.date)-Date.now()>8*DAY||store.get('hl.noOdds')===new Date().toDateString())return null;
+  const mid=await hlMatchId(g);if(!mid)return null;let p=null;
+  try{p=oddsProb(list(await api('/odds?matchId='+mid)),g)}catch(e){if(e.code)store.set('hl.noOdds',new Date().toDateString())}
+  store.set(ck,{t:Date.now(),p});return p}
 /* Highlightly: find the same game, then its predictions, highlights and odds. Results for finished games are kept. */
 async function hlGame(g){
   if(!hasKey())return null;
   const ck='hl.g.'+g.id,c=store.get(ck);if(c&&(done(g)||Date.now()-c.t<5*60e3))return c.d;
-  const tz='America/New_York',day=new Date(g.date).toLocaleDateString('en-CA',{timeZone:tz});
-  let mid=store.get('hl.id.'+g.id);
-  if(!mid){const m=list(await api(`/matches?league=NFL&date=${day}&timezone=${encodeURIComponent(tz)}&homeTeamAbbreviation=${encodeURIComponent(g.homeTeam.abbreviation)}`));
-    const hit=m.find(x=>[x.awayTeam?.abbreviation].map(a=>ALIAS[a]||a).includes(g.awayTeam.abbreviation))||m[0];if(!hit)return null;mid=hit.id;store.set('hl.id.'+g.id,mid)}
+  const mid=await hlMatchId(g);if(!mid)return null;
   const wantOdds=!done(g)&&store.get('hl.noOdds')!==new Date().toDateString();
   const [m,h,o]=await Promise.allSettled([api('/matches/'+mid),api(`/highlights?matchId=${mid}&limit=12`),wantOdds?api(`/odds?matchId=${mid}`):Promise.reject()]);
   if(wantOdds&&o.status==='rejected'&&o.reason?.code)store.set('hl.noOdds',new Date().toDateString());
@@ -1764,6 +1784,9 @@ function teamRatings(N){if(!N)return null;const T=N.T,ks=Object.keys(T);let r={}
 const FDR=['Easy','Favorable','Even','Tough','Very Tough'],FDC=['#1f9d55','#7cb342','#e0a800','#ef7d22','#d64545'];
 function fdr(R,o,home){if(!R||R[o]==null||!N_GP(R))return null;const v=Object.values(R).sort((x,y)=>x-y),cut=[1,2,3,4].map(i=>v[Math.round(i*v.length/5)-1]),d=R[o]+(home?-HFA:HFA);return{l:cut.filter(c=>d>c).length,d}}
 const N_GP=R=>Object.values(R).some(v=>v!==0);
+/* win chance from the ratings: the expected margin (rating gap plus home field) against the usual spread of NFL results, 13.5 points */
+const erf=x=>{const sg=Math.sign(x);x=Math.abs(x);const t=1/(1+.3275911*x);return sg*(1-((((1.061405429*t-1.453152027)*t+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-x*x))};
+const modelWin=(R,a,o,home)=>R&&N_GP(R)&&R[a]!=null&&R[o]!=null?.5*(1+erf((R[a]-R[o]+(home?HFA:-HFA))/13.5/Math.SQRT2)):null;
 /* rest-of-season strength of schedule: opponents' combined record over the regular-season games still to play, ranked 1 = hardest */
 function restSOS(N){if(!N)return null;const T=N.T,o={};
   for(const g of S.games){if(done(g))continue;const w=wk(g);if(w<1||w>18)continue;const h=ALIAS[g.homeTeam?.abbreviation]||g.homeTeam?.abbreviation,aw=ALIAS[g.awayTeam?.abbreviation]||g.awayTeam?.abbreviation;if(!T[h]||!T[aw]||h===aw)continue;
@@ -1800,11 +1823,11 @@ async function teamPage(a,view){
     if(e?.flex)return'Flex · TBD';if(!valid)return'TBD';
     const d=new Date(dt);return [d.toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'}),d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})]};
   /* Next 3 Games: one card per game with a difficulty meter (FotMob-style), plus how hard the rest of the regular season is */
-  const TR=teamRatings(N),next3=games.filter(g=>g.state?.description==='Scheduled').slice(0,3);
-  const nextH=next3.length?(()=>{const so=restSOS(N),me2=so?.[a];
+  const TR=teamRatings(N),next3=games.filter(g=>live(g)||g.state?.description==='Scheduled').slice(0,3);
+  const nextH=()=>next3.length?(()=>{const so=restSOS(N),me2=so?.[a];
     const sosL=me2?`<p class="sosl">Remaining Schedule: <b>${me2.r<=16?`${ord(me2.r)} hardest`:`${ord(me2.n+1-me2.r)} easiest`}</b> <span class="muted">(opponents ${me2.p.toFixed(3).replace(/^0/,'')})</span></p>`:'';
-    return `<section class="sec"><h2>Next ${next3.length} Games</h2>${sosL}<div class="nx3">${next3.map(g=>{const x=res(g),w=nextWhen(g),o=ALIAS[x.opp?.abbreviation]||x.opp?.abbreviation,d=fdr(TR,o,x.home),orec=N?.T?.[o]?N.fmt(N.T[o].rec):'';
-      return `<a href="#game-${esc(g.id)}" class="nxc"${d?` style="--fd:${FDC[d.l]}"`:''}><span class="muted nxw">${esc(wkName(ewk(g)))}</span>${chip(x.opp)}<b>${x.home?'vs':'@'} ${esc(x.opp?.abbreviation)}</b>${orec?`<span class="muted">${esc(orec)}</span>`:''}<span class="nxd">${esc(w[0])}<br>${esc(w[1])}</span>${d?`<span class="fdm" aria-hidden="true">${[0,1,2,3,4].map(k=>`<i${k<=d.l?' class="on"':''}></i>`).join('')}</span><span class="fdl">${FDR[d.l]}</span>`:''}</a>`}).join('')}</div></section>`})():'';
+    return `<section class="sec"><h2>Next ${next3.length} Games</h2>${sosL}<div class="nx3">${next3.map(g=>{const x=res(g),w=nextWhen(g),o=ALIAS[x.opp?.abbreviation]||x.opp?.abbreviation,d=fdr(TR,o,x.home),lv=live(g),hp=S.wc?.[g.id],wc=hp!=null?(x.home?hp:1-hp):lv?null:modelWin(TR,a,o,x.home),orec=N?.T?.[o]?N.fmt(N.T[o].rec):'';
+      return `<a href="#game-${esc(g.id)}" class="nxc"${d?` style="--fd:${FDC[d.l]}"`:''}><span class="muted nxw">${esc(wkName(ewk(g)))}</span>${chip(x.opp)}<b>${x.home?'vs':'@'} ${esc(x.opp?.abbreviation)}</b>${orec?`<span class="muted">${esc(orec)}</span>`:''}${lv?`<span class="nxd"><b>${esc(x.mine)}–${esc(x.their)}</b><br><span class="livet"><span class="dot"></span>${esc(status(g).t)}</span></span>`:`<span class="nxd">${esc(w[0])}<br>${esc(w[1])}</span>`}${d?`<span class="fdm" aria-hidden="true">${[0,1,2,3,4].map(k=>`<i${k<=d.l?' class="on"':''}></i>`).join('')}</span><span class="fdl">${FDR[d.l]}</span>`:''}${wc!=null?`<span class="wcx">${lv?'Live ':''}Win Chance <b>${Math.min(99,Math.max(1,Math.round(wc*100)))}%</b></span>`:''}</a>`}).join('')}</div></section>`})():'';
   const srow=g=>{const x=res(g),st=status(g);return `<a class="srow" href="#game-${esc(g.id)}"><span class="muted">${esc(wkName(ewk(g)))}</span><span>${x.home?'vs':'@'} ${chip(x.opp)} ${esc(x.opp?.abbreviation)}</span><span class="${x.r}">${done(g)?esc(x.r+' '+x.mine+'–'+x.their):g.state?.description==='Scheduled'?[].concat(when(g)).map((t,i)=>i?`<small>${esc(t)}</small>`:esc(t)).join(''):esc(st.t)}</span></a>`};
   const schedF=()=>{const played=games.filter(g=>g.state?.description!=='Scheduled').reverse(),toPlay=games.filter(g=>g.state?.description==='Scheduled');
   /* bye weeks: any regular-season week (1-18) with no game for this team */
@@ -1833,7 +1856,7 @@ async function teamPage(a,view){
   const seg=`<div class="seg2 tseg seg3"><a href="#team-${esc(a)}" class="${view==='overview'?'on':''}">Overview</a><a href="#team-${esc(a)}-roster" class="${view==='roster'?'on':''}">Roster</a><a href="#team-${esc(a)}-history" class="${view==='history'?'on':''}">History</a></div>`;
   const paint=(all,msg)=>{if(location.hash!==myHash)return;
     $('view').innerHTML=head+seg+(view==='history'?historyHTML(a):view==='roster'?(S.roster?.[a]?rosterHTML(a,S.roster[a]):S.rosterFail?.[a]?'<p class="empty">Couldn’t load the roster right now.</p>':'<p class="empty">Loading roster…</p>')
-      :formH+nextH+heatHTML(a,games,S.pbpMsg?.[a])+(msg?`<p class="muted">${esc(msg)}</p>`:'')+statsHTML(all)+splits+schedF()+`<p class="muted">Ranks are out of all 32 teams.</p>`);
+      :formH+nextH()+heatHTML(a,games,S.pbpMsg?.[a])+(msg?`<p class="muted">${esc(msg)}</p>`:'')+statsHTML(all)+splits+schedF()+`<p class="muted">Ranks are out of all 32 teams.</p>`);
     /* the banner HTML is built once, before the 3D picture may exist: fill the picture in on every paint */
     const im=$('thumb-'+a),u=store.get(THUMB+a);if(im&&u&&!im.getAttribute('src'))im.src=u};
   paint(null,'Loading season stats…');
@@ -1841,6 +1864,8 @@ async function teamPage(a,view){
   if(!S.roster?.[a])rosterData(a).then(R=>{S.roster=S.roster||{};S.roster[a]=R;teamPageRepaint&&teamPageRepaint()}).catch(()=>{S.rosterFail=S.rosterFail||{};S.rosterFail[a]=1;teamPageRepaint&&teamPageRepaint()});
   if(!S.esch?.[a])espnSchedule(a).then(d=>{S.esch=S.esch||{};S.esch[a]=d;teamPageRepaint&&teamPageRepaint()}).catch(()=>{S.eschFail=S.eschFail||{};S.eschFail[a]=1;teamPageRepaint&&teamPageRepaint()});
   teamPageRepaint=()=>paint(allStats,stMsg);
+  /* win chances for the cards (odds or live prediction), then repaint */
+  if(next3.length&&S.mode==='live'&&hasKey())Promise.allSettled(next3.map(g=>winChance(g).then(p=>{S.wc=S.wc||{};if(p!=null)S.wc[g.id]=p;else delete S.wc[g.id]}))).then(()=>location.hash===myHash&&teamPageRepaint&&teamPageRepaint());
   S.pbpMsg=S.pbpMsg||{};
   {const nd=games.filter(done).length;if(nd&&!games.filter(done).every(g=>pbGet(g.id))){let last=0;
     teamPbp(a,games,(n,t,f)=>{S.pbpMsg[a]=n<t?`Loading play-by-play ${n}/${t}…`:f?`${f} game${f>1?'s':''} couldn’t load`:'';if(n===t||Date.now()-last>600){last=Date.now();location.hash===myHash&&teamPageRepaint()}})}}
