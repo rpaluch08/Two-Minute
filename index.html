@@ -201,7 +201,7 @@ details .lrow{grid-template-columns:auto minmax(0,1fr) auto}
 .thero{display:flex;align-items:center;gap:16px;color:#fff;border-radius:18px;padding:20px 16px}
 .thero h1{font:800 clamp(28px,7vw,40px)/1.05 var(--num);margin:0}.thero p{margin:4px 0 0;opacity:.9;font-size:14px}
 .form{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-.fgk{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}.ins{display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;margin-bottom:6px}.ins>.chip{width:30px;height:30px;font-size:10px;margin-top:6px}.ins p{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--bg);border-left:4px solid light-dark(var(--tc),var(--tc2,var(--tc)));font-size:14px;line-height:1.35}.nx3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.nxc{display:grid;justify-items:center;align-content:start;gap:3px;text-align:center;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--fd,var(--line));border-radius:12px;padding:8px 4px 10px;font-size:12px;line-height:1.25}.nxc .chip{width:34px;height:34px;font-size:11px;margin:2px 0}.nxc b{font-size:14px}.nxw{font-size:11px}.nxd{min-height:30px}.fdm{display:flex;gap:3px;margin-top:4px}.fdm i{width:12px;height:6px;border-radius:2px;background:var(--line)}.fdm i.on{background:var(--fd)}.fdl{font-weight:700;color:var(--fd);font-size:12px}.wcx{margin-top:4px;font-size:11px;color:var(--mut)}.wcx b{display:block;font-size:16px;color:var(--ink)}.wcl{display:flex;align-items:flex-end;justify-content:center;min-height:2.5em;line-height:1.25}.livet{color:#d64545;font-weight:700}.livet .dot{margin-right:4px}.sosl{margin:-4px 0 10px;font-size:13px}
+.fgk{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}.ins{display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;margin-bottom:6px}.ins>.chip{width:30px;height:30px;font-size:10px;margin-top:6px}.ins p{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--bg);border-left:4px solid light-dark(var(--tc),var(--tc2));font-size:14px;line-height:1.35}.nx3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.nxc{display:grid;justify-items:center;align-content:start;gap:3px;text-align:center;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--fd,var(--line));border-radius:12px;padding:8px 4px 10px;font-size:12px;line-height:1.25}.nxc .chip{width:34px;height:34px;font-size:11px;margin:2px 0}.nxc b{font-size:14px}.nxw{font-size:11px}.nxd{min-height:30px}.fdm{display:flex;gap:3px;margin-top:4px}.fdm i{width:12px;height:6px;border-radius:2px;background:var(--line)}.fdm i.on{background:var(--fd)}.fdl{font-weight:700;color:var(--fd);font-size:12px}.wcx{margin-top:4px;font-size:11px;color:var(--mut)}.wcx b{display:block;font-size:16px;color:var(--ink)}.wcl{display:flex;align-items:flex-end;justify-content:center;min-height:2.5em;line-height:1.25}.livet{color:#d64545;font-weight:700}.livet .dot{margin-right:4px}.sosl{margin:-4px 0 10px;font-size:13px}
 .fg{display:grid;justify-items:center;gap:2px;text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:8px 2px;font-size:12px}
 .fg b{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--mut);font:800 15px var(--num)}
 .fg.W b{background:#1f9d55}.fg.nx .chip{width:28px;height:28px;font-size:10px}.fg span{white-space:nowrap}.fg.L b{background:#d64545}
@@ -665,12 +665,24 @@ function seasonInsights(g,all,lead){
   return out}
 /* dark-mode alternates for very dark club colors that have no CHIP_INK color: Ravens gold, Colts gray, Giants red, Vikings gold, Eagles silver */
 const INS_ALT={BAL:'9e7c0c',IND:'a2aaad',NYG:'a71930',MIN:'ffc62f',PHI:'a5acaf'};
+/* light-mode alternates for an away team whose bar looks like the home team's, for clubs with no CHIP_INK color: each club's own second color, never white */
+const INS_ALT_L={ARI:'ffb612',BAL:'9e7c0c',DET:'b0b7bc',IND:'a2aaad',JAX:'d7a22a',KC:'ffb81c',MIA:'fc4c02',MIN:'ffc62f',NO:'101820',NYG:'a71930',NYJ:'000000',PHI:'000000',PIT:'101820',SF:'b3995d',TB:'34302b',TEN:'0c2340'};
+/* two bar colors look alike to the eye: CIELAB difference under 31 (Chiefs and Buccaneers red, Seahawks navy and Eagles green), or both near-black (lightness under 20: Browns brown and Giants navy) */
+const insLab=h=>{const c=[0,2,4].map(i=>{const v=parseInt(h.slice(i,i+2),16)/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}),f=t=>t>.008856?Math.cbrt(t):7.787*t+16/116;
+  const X=f((c[0]*.4124+c[1]*.3576+c[2]*.1805)/.95047),Y=f(c[0]*.2126+c[1]*.7152+c[2]*.0722),Z=f((c[0]*.0193+c[1]*.1192+c[2]*.9505)/1.08883);return[116*Y-16,500*(X-Y),200*(Y-Z)]};
+const insSame=(x,y)=>{const a=insLab(x),b=insLab(y);return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])<31||(a[0]<20&&b[0]<20)};
 function insightsHTML(g){if(g.state?.description!=='Scheduled')return'';const I=seasonInsights(g,S.tsAll,S.lead);if(!I)return'';
-  const grp=side=>{const T=side==='home'?g.homeTeam:g.awayTeam,a=ALIAS[T?.abbreviation]||T?.abbreviation,L=I[side]||[];if(!L.length)return'';
-    /* team color as is in both modes. Only a club color too dark to see on the dark background (contrast under 1.8, e.g. CHI navy) switches in dark mode to its alternate color, never white: the CHIP_INK color, else INS_ALT */
-    const hex=COL[a]||'667788',lu=h=>[0,2,4].reduce((n,i,k)=>{let c=parseInt(h.slice(i,i+2),16)/255;c=c<=.03928?c/12.92:((c+.055)/1.055)**2.4;return n+c*[.2126,.7152,.0722][k]},0);
-    const ink=CHIP_INK[a]&&!/^#(000|fff)$/i.test(CHIP_INK[a])?CHIP_INK[a]:INS_ALT[a]?'#'+INS_ALT[a]:'',alt=(lu(hex)+.05)/(lu('10211a')+.05)<1.8&&ink?ink:'';
-    return `<div class="ins" style="--tc:#${hex}${alt?`;--tc2:${alt}`:''}">${chip(T)}<div>${L.map(x=>`<p>${esc(x.t)}</p>`).join('')}</div></div>`};
+  /* bar colors. Ryan's rules: the exact team color, except a color too dark to see on the dark background (contrast under 1.8, e.g. CHI navy) switches in dark mode to its alternate, never white (CHIP_INK, else INS_ALT).
+     When the two teams' bars look alike, only the away team changes: white in dark mode, its non-white alternate in light mode (Packers gold, Bills red: CHIP_INK, else INS_ALT_L) */
+  const lu=h=>[0,2,4].reduce((n,i,k)=>{let c=parseInt(h.slice(i,i+2),16)/255;c=c<=.03928?c/12.92:((c+.055)/1.055)**2.4;return n+c*[.2126,.7152,.0722][k]},0);
+  const ab=T=>ALIAS[T?.abbreviation]||T?.abbreviation,hx=c=>String(c||'').replace('#','').toLowerCase();
+  const bar=a=>{const hex=hx(COL[a]||'667788'),ink=CHIP_INK[a]&&!/^#(000|fff)$/i.test(CHIP_INK[a])?hx(CHIP_INK[a]):hx(INS_ALT[a]);
+    return{l:hex,d:(lu(hex)+.05)/(lu('10211a')+.05)<1.8&&ink?ink:hex,alt:CHIP_INK[a]&&!/^#fff$/i.test(CHIP_INK[a])?hx(CHIP_INK[a]):hx(INS_ALT_L[a]||INS_ALT[a])}};
+  const A=bar(ab(g.awayTeam)),H=bar(ab(g.homeTeam));
+  if(insSame(A.l,H.l)&&A.alt)A.l=A.alt;
+  if(insSame(A.d,H.d))A.d='fff';
+  const grp=side=>{const T=side==='home'?g.homeTeam:g.awayTeam,C=side==='home'?H:A,L=I[side]||[];if(!L.length)return'';
+    return `<div class="ins" style="--tc:#${C.l};--tc2:#${C.d}">${chip(T)}<div>${L.map(x=>`<p>${esc(x.t)}</p>`).join('')}</div></div>`};
   const h=grp('away')+grp('home');return h?`<section class="sec"><h2>Season Insights</h2>${h}</section>`:''}
 /* odds from Highlightly, shown defensively since the shape varies by bookmaker */
 function oddsHTML(list){
