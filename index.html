@@ -105,6 +105,7 @@ main{max-width:1100px;margin:auto;padding:14px max(4vw,14px) 60px}
 .back{display:inline-flex;align-items:center;min-height:44px;font-weight:600;text-decoration:none;color:var(--mut)}
 .sec{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
 .sec h2{font:800 22px/1.1 var(--num);margin:0 0 10px}
+.tms .brand-logo{height:.74em;margin-right:.12em}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 th:first-child,td:first-child{text-align:left}
@@ -529,7 +530,7 @@ async function game(id){
   const g=S.games.find(x=>String(x.id)===String(id));
   if(!g){$('view').innerHTML='<a class="back" href="#scores">‹ Scores</a><p class="empty">Game not found.</p>';return}
   head(g,null);
-  /* Season Insights need the league leaders and every team's stats: load them once, then repaint */
+  /* the Two Minute Summary (Season Insights) needs the league leaders and every team's stats: load them once, then repaint */
   if(S.mode==='live'&&g.state?.description==='Scheduled'&&(!S.lead||!S.tsAll)){const again=()=>{if(location.hash==='#game-'+id&&S.lastHead?.g===g)head(g,S.lastHead.d)};
     if(!S.lead)leadersData().then(x=>{S.lead=x;again()}).catch(()=>{});
     if(!S.tsAll)espnAll().then(x=>{S.tsAll=x;again()}).catch(()=>{})}
@@ -588,7 +589,7 @@ function head(g,d){
   $('view').innerHTML=h;
   const fig=$('wp');if(fig){const draw=()=>wpChart(fig,wp,g);const ro=new ResizeObserver(draw);ro.observe(fig)}
 }
-/* ---------- Season Insights (game page, before kickoff): plain-English facts about both teams from this season's games, stats and league leaders. Every check scores how unusual its fact is; the four best per team are shown, one per kind ---------- */
+/* ---------- Two Minute Summary, formerly Season Insights (game page, before kickoff): plain-English facts about both teams from this season's games, stats and league leaders. Every check scores how unusual its fact is; the four best per team are shown, one per kind ---------- */
 const ORDW=['','first','second','third','fourth','fifth'];
 const NUMW=['no','one','two','three','four','five','six','seven','eight','nine','ten'],nw=n=>n<=10?NUMW[n]:String(n);
 const INS_STATS=[['Points per game','score the most points in the NFL ({v} per game)','score the fewest points in the NFL ({v} per game)'],
@@ -693,7 +694,7 @@ function insightsHTML(g){if(g.state?.description!=='Scheduled')return'';const I=
   if(insSame(A.d,H.d))A.d='fff';
   const grp=side=>{const T=side==='home'?g.homeTeam:g.awayTeam,C=side==='home'?H:A,L=I[side]||[];if(!L.length)return'';
     return `<div class="ins" style="--tc:#${C.l};--tc2:#${C.d}">${chip(T)}<div>${L.map(x=>`<p>${esc(x.t)}</p>`).join('')}</div></div>`};
-  const h=grp('away')+grp('home');return h?`<section class="sec"><h2>Season Insights</h2>${h}</section>`:''}
+  const h=grp('away')+grp('home');return h?`<section class="sec"><h2 class="tms">${document.querySelector('svg.brand-logo')?.outerHTML||'Two Minute'} Summary</h2>${h}</section>`:''}
 /* odds from Highlightly, shown defensively since the shape varies by bookmaker */
 function oddsHTML(list){
   const rows=[];
