@@ -201,7 +201,7 @@ details .lrow{grid-template-columns:auto minmax(0,1fr) auto}
 .thero{display:flex;align-items:center;gap:16px;color:#fff;border-radius:18px;padding:20px 16px}
 .thero h1{font:800 clamp(28px,7vw,40px)/1.05 var(--num);margin:0}.thero p{margin:4px 0 0;opacity:.9;font-size:14px}
 .form{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-.fgk{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}.nx3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.nxc{display:grid;justify-items:center;align-content:start;gap:3px;text-align:center;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--fd,var(--line));border-radius:12px;padding:8px 4px 10px;font-size:12px;line-height:1.25}.nxc .chip{width:34px;height:34px;font-size:11px;margin:2px 0}.nxc b{font-size:14px}.nxw{font-size:11px}.nxd{min-height:30px}.fdm{display:flex;gap:3px;margin-top:4px}.fdm i{width:12px;height:6px;border-radius:2px;background:var(--line)}.fdm i.on{background:var(--fd)}.fdl{font-weight:700;color:var(--fd);font-size:12px}.wcx{margin-top:4px;font-size:11px;color:var(--mut)}.wcx b{display:block;font-size:16px;color:var(--ink)}.wcl{display:flex;align-items:flex-end;justify-content:center;min-height:2.5em;line-height:1.25}.livet{color:#d64545;font-weight:700}.livet .dot{margin-right:4px}.sosl{margin:-4px 0 10px;font-size:13px}
+.fgk{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}.ins{display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;margin-bottom:6px}.ins>.chip{width:30px;height:30px;font-size:10px;margin-top:6px}.ins p{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--bg);border-left:4px solid light-dark(var(--tc),var(--tc2,color-mix(in srgb,var(--tc) 55%,#fff)));font-size:14px;line-height:1.35}.nx3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.nxc{display:grid;justify-items:center;align-content:start;gap:3px;text-align:center;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--fd,var(--line));border-radius:12px;padding:8px 4px 10px;font-size:12px;line-height:1.25}.nxc .chip{width:34px;height:34px;font-size:11px;margin:2px 0}.nxc b{font-size:14px}.nxw{font-size:11px}.nxd{min-height:30px}.fdm{display:flex;gap:3px;margin-top:4px}.fdm i{width:12px;height:6px;border-radius:2px;background:var(--line)}.fdm i.on{background:var(--fd)}.fdl{font-weight:700;color:var(--fd);font-size:12px}.wcx{margin-top:4px;font-size:11px;color:var(--mut)}.wcx b{display:block;font-size:16px;color:var(--ink)}.wcl{display:flex;align-items:flex-end;justify-content:center;min-height:2.5em;line-height:1.25}.livet{color:#d64545;font-weight:700}.livet .dot{margin-right:4px}.sosl{margin:-4px 0 10px;font-size:13px}
 .fg{display:grid;justify-items:center;gap:2px;text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:8px 2px;font-size:12px}
 .fg b{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--mut);font:800 15px var(--num)}
 .fg.W b{background:#1f9d55}.fg.nx .chip{width:28px;height:28px;font-size:10px}.fg span{white-space:nowrap}.fg.L b{background:#d64545}
@@ -529,6 +529,10 @@ async function game(id){
   const g=S.games.find(x=>String(x.id)===String(id));
   if(!g){$('view').innerHTML='<a class="back" href="#scores">‹ Scores</a><p class="empty">Game not found.</p>';return}
   head(g,null);
+  /* Season Insights need the league leaders and every team's stats: load them once, then repaint */
+  if(S.mode==='live'&&g.state?.description==='Scheduled'&&(!S.lead||!S.tsAll)){const again=()=>{if(location.hash==='#game-'+id&&S.lastHead?.g===g)head(g,S.lastHead.d)};
+    if(!S.lead)leadersData().then(x=>{S.lead=x;again()}).catch(()=>{});
+    if(!S.tsAll)espnAll().then(x=>{S.tsAll=x;again()}).catch(()=>{})}
   if(S.mode==='demo'){const D=DEMO.detail[id];head(g,D?demoDetail(D):{thin:1});return}
   const keep=S.detail[id];let d=keep||{};
   const [e,h]=await Promise.allSettled([keep?Promise.resolve(keep.espn):espnGame(id),hlGame(g)]);
@@ -562,6 +566,7 @@ function head(g,d){
    <tr><td>${esc(tA?.abbreviation)}</td>${q.map(([k])=>`<td>${esc(ls(sco[k])[2])}</td>`).join('')}<td><b>${esc(s?.a)}</b></td></tr>
    <tr><td>${esc(tH?.abbreviation)}</td>${q.map(([k])=>`<td>${esc(ls(sco[k])[1])}</td>`).join('')}<td><b>${esc(s?.h)}</b></td></tr></table></section>`;
   h+=watchHTML(g);
+  h+=insightsHTML(g);S.lastHead={g,d};
   if(!d){$('view').innerHTML=h+'<p class="empty">Loading game…</p>';return}
   if(d.err)h+=`<p class="empty">${esc(d.err)}</p>`;
   const E=d.espn||{},HL=d.hl||{};
@@ -583,6 +588,87 @@ function head(g,d){
   $('view').innerHTML=h;
   const fig=$('wp');if(fig){const draw=()=>wpChart(fig,wp,g);const ro=new ResizeObserver(draw);ro.observe(fig)}
 }
+/* ---------- Season Insights (game page, before kickoff): plain-English facts about both teams from this season's games, stats and league leaders. Every check scores how unusual its fact is; the four best per team are shown, one per kind ---------- */
+const NUMW=['no','one','two','three','four','five','six','seven','eight','nine','ten'],nw=n=>n<=10?NUMW[n]:String(n);
+const INS_STATS=[['Points per game','score the most points in the NFL ({v} per game)','score the fewest points in the NFL ({v} per game)'],
+ ['Points allowed per game','allow the fewest points in the NFL ({v} per game)','allow the most points in the NFL ({v} per game)'],
+ ['Total yards per game','gain the most yards in the NFL ({v} per game)','gain the fewest yards in the NFL ({v} per game)'],
+ ['Yards allowed per game','allow the fewest yards in the NFL ({v} per game)','allow the most yards in the NFL ({v} per game)'],
+ ['Passing yards per game','throw for the most yards in the NFL ({v} per game)','throw for the fewest yards in the NFL ({v} per game)'],
+ ['Rushing yards per game','run for the most yards in the NFL ({v} per game)','run for the fewest yards in the NFL ({v} per game)'],
+ ['Sacks','have the most sacks in the NFL ({v})','have the fewest sacks in the NFL ({v})'],
+ ['Takeaways','have forced the most turnovers in the NFL ({v})','have forced the fewest turnovers in the NFL ({v})'],
+ ['Giveaways','have turned the ball over the fewest times in the NFL ({v})','have turned the ball over the most times in the NFL ({v})'],
+ ['Third-down conversion','convert third downs at the NFL’s best rate ({v})','convert third downs at the NFL’s worst rate ({v})'],
+ ['Red-zone touchdown rate','score touchdowns in the red zone at the NFL’s best rate ({v})','score touchdowns in the red zone at the NFL’s worst rate ({v})']];
+const INS_LEAD={passingYards:'passing yards',passingTouchdowns:'touchdown passes',rushingYards:'rushing yards',rushingTouchdowns:'rushing touchdowns',receivingYards:'receiving yards',receptions:'catches',receivingTouchdowns:'receiving touchdowns',totalTouchdowns:'total touchdowns',sacks:'sacks',interceptions:'interceptions',totalTackles:'tackles',passesDefended:'passes defended'};
+function seasonInsights(g,all,lead){
+  const N=nflStandings(S.games,S.ext);if(!N)return null;
+  const ab=t=>ALIAS[t?.abbreviation]||t?.abbreviation,Q=['first','second','third','fourth'],out={};
+  const diffs=Object.values(N.T).map(x=>x.pf-x.pa).sort((x,y)=>y-x);
+  const sg=v=>(v>0?'+':v<0?'−':'')+Math.abs(v);
+  for(const side of ['away','home']){
+    const T=side==='home'?g.homeTeam:g.awayTeam,O=side==='home'?g.awayTeam:g.homeTeam,a=ab(T),o=ab(O),c=N.T[a];if(!c||!c.g.length)continue;
+    const nm='The '+(T.name||T.displayName||a),on='the '+(O.name||O.displayName||o),L=[],add=(sc,t,k)=>L.push({s:sc,t,k:k||t});
+    const gs=c.g.slice().sort((x,y)=>x.t-y.t),n=gs.length,last5=gs.slice(-5),R=N.R,F=N.fmt;
+    /* form */
+    let st=0;while(st<n&&gs[n-1-st].r===gs[n-1].r)st++;
+    if(st>=3&&gs[n-1].r!==.5)add(1+st,`${nm} have ${gs[n-1].r?'won':'lost'} ${nw(st)} straight games`,'form');
+    if(n>=5&&st<4){const w=last5.filter(x=>x.r===1).length;if(w>=4||w<=1)add(3,`${nm} have won ${w===1?'just one':nw(w)} of their last five games`,'form')}
+    /* home or road record, whichever this game is */
+    {const v=gs.filter(x=>x.home===(side==='home')),r=R(v),where=side==='home'?'at home':'on the road';
+      if(v.length>=3){if(!r.l&&!r.t)add(2+v.length*.6,`${nm} are unbeaten ${where} this season (${F(r)})`,'venue');
+        else if(!r.w)add(2+v.length*.6,`${nm} have yet to win ${where} this season (${F(r)})`,'venue');
+        else if(v.length>=5&&(r.w/v.length>=.8||r.w/v.length<=.2))add(3,`${nm} are ${F(r)} ${where} this season`,'venue')}}
+    /* scoring and defense over the last five */
+    if(n>=5){const cnt=f=>last5.filter(f).length,of=(k,txt)=>{const m=cnt(k);if(m>=3)add(1.5+m*.6,`${nm} have ${txt} in ${m===5?'each':nw(m)} of their last five games`,'off')},df=(k,txt)=>{const m=cnt(k);if(m>=3)add(1.5+m*.6,`${nm} have ${txt} in ${m===5?'each':nw(m)} of their last five games`,'def')};
+      of(x=>x.pf>=30,'scored 30 or more points');of(x=>x.pf<=14,'scored 14 points or fewer');
+      df(x=>x.pa>=30,'allowed 30 or more points');df(x=>x.pa<=14,'held opponents to 14 points or fewer')}
+    /* point differential */
+    {const d=c.pf-c.pa,i=diffs.indexOf(d),j=diffs.lastIndexOf(d);if(i===j){
+      if(i===0)add(5,`${nm} have the NFL’s best point differential (${sg(d)})`,'diff');else if(i===1)add(3.5,`${nm} have the NFL’s second-best point differential (${sg(d)})`,'diff');
+      else if(i===diffs.length-1)add(5,`${nm} have the NFL’s worst point differential (${sg(d)})`,'diff');else if(i===diffs.length-2)add(3.5,`${nm} have the NFL’s second-worst point differential (${sg(d)})`,'diff')}}
+    /* close games, and games against winning teams */
+    {const v=gs.filter(x=>Math.abs(x.pf-x.pa)<=8),r=R(v);if(v.length>=4&&(r.w/v.length>=.75||r.w/v.length<=.25))add(2.5+v.length*.25,`${nm} are ${F(r)} in one-score games this season`,'close')}
+    {const v=gs.filter(x=>N.T[x.o]?.pct>.5),r=R(v);if(v.length>=3&&(r.w/v.length>=.75||r.w/v.length<=.2))add(3,`${nm} are ${F(r)} against teams with winning records`,'good')}
+    /* by quarter and at halftime, from the line scores */
+    {const qs=[0,1,2,3].map(()=>[0,0]);let comeback=0,blown=0,ahead=[0,0];
+      for(const x of gs){const G=S.games.find(y=>String(y.id)===String(x.id)),sco=G?.state?.score;if(!sco)continue;let h1=[0,0];
+        ['firstPeriod','secondPeriod','thirdPeriod','fourthPeriod'].forEach((k,i)=>{const m=String(sco[k]||'').match(/(\d+)\s*-\s*(\d+)/);if(!m)return;const me=x.home?+m[1]:+m[2],op=x.home?+m[2]:+m[1];qs[i][0]+=me;qs[i][1]+=op;if(i<2){h1[0]+=me;h1[1]+=op}});
+        if(h1[0]<h1[1]&&x.r===1)comeback++;if(h1[0]>h1[1]){ahead[0]++;if(x.r===0)blown++;else if(x.r===1)ahead[1]++}}
+      let bi=-1,bd=0;qs.forEach(([f,p],i)=>{if(Math.abs(f-p)>Math.abs(bd)){bd=f-p;bi=i}});
+      if(bi>=0&&Math.abs(bd)>=Math.max(25,n*2.5)){const [f,p]=qs[bi];add(2+Math.abs(bd)/25,bd>0?`${nm} have outscored opponents ${f}-${p} in the ${Q[bi]} quarter this season`:`${nm} have been outscored ${p}-${f} in the ${Q[bi]} quarter this season`,'qtr')}
+      if(comeback>=3)add(2+comeback*.5,`${nm} have won ${nw(comeback)} games after trailing at halftime`,'half');
+      else if(blown>=3)add(2.5+blown*.4,`${nm} have lost ${nw(blown)} games after leading at halftime`,'half');
+      else if(ahead[0]>=5&&ahead[1]===ahead[0])add(2.5,`${nm} are ${ahead[0]}-0 when leading at halftime`,'half')}
+    /* division, and an earlier meeting this season */
+    if(DIVS[a]===DIVS[o]&&c.dg.length>=2){const r=R(c.dg);if(!r.l&&!r.t)add(3,`${nm} are ${F(r)} in ${DIVS[a]} games this season`,'div');else if(!r.w)add(3,`${nm} are ${F(r)} in ${DIVS[a]} games this season`,'div')}
+    for(const x of gs.filter(y=>y.o===o&&y.r===1).slice(-1)){const G=S.games.find(y=>String(y.id)===String(x.id));add(4.5,`${nm} beat ${on} ${x.pf}-${x.pa} in ${G?wkName(wk(G)):'their earlier meeting'}`,'met')}
+    /* rest */
+    {const days=(Date.parse(g.date)-gs[n-1].t)/DAY;if(days>=12&&days<20)add(2,`${nm} are coming off a bye week`,'rest');else if(days>0&&days<=5)add(1.5,`${nm} are on a short week`,'rest')}
+    /* where the team ranks first or last in the NFL */
+    if(all){const ctx=t=>Object.assign({c:N.T[t],cgp:N.T[t]?.g.length||0},all[t]||{}),rows=TSTATS.flatMap(x=>x[1]);
+      for(const [lab,best,worst] of INS_STATS){const row=rows.find(x=>x[0]===lab);if(!row)continue;const [,f,fm,hi]=row,v=f(ctx(a));if(v==null)continue;
+        const vals=Object.keys(DIVS).map(t=>f(ctx(t))).filter(z=>z!=null);if(vals.length<30)continue;
+        const better=vals.filter(z=>hi?z>v+1e-9:z<v-1e-9).length,worse=vals.filter(z=>hi?z<v-1e-9:z>v+1e-9).length;
+        if(better===0&&worse===vals.length-1)add(4.5,`${nm} ${best.replace('{v}',FMT[fm](v))}`,'rank:'+lab);
+        else if(worse===0&&better===vals.length-1)add(4.5,`${nm} ${worst.replace('{v}',FMT[fm](v))}`,'rank:'+lab)}}
+    /* players on this team near the top of the NFL leaders */
+    if(lead){const seen=new Set();const P=[];
+      for(const cat of lead){const lab=INS_LEAD[cat.n];if(!lab)continue;const num=r=>parseFloat(String(r.v).replace(/,/g,''));
+        for(const r of cat.rows){if(r.t!==a)continue;const v=num(r);if(isNaN(v))continue;const rk=1+cat.rows.filter(y=>num(y)>v).length,tie=cat.rows.filter(y=>num(y)===v).length>1;if(rk>3)break;
+          P.push({s:rk===1?6:rk===2?4.5:3.5,id:r.id,t:`${r.nm} ${rk===1?(tie?'is tied for the NFL lead':'leads the NFL'):(tie?`is tied for ${ord(rk)} in the NFL`:`ranks ${ord(rk)} in the NFL`)} in ${lab} (${v.toLocaleString('en-US')})`});break}}
+      P.sort((x,y)=>y.s-x.s);for(const x of P){if(seen.has(x.id))continue;seen.add(x.id);add(x.s,x.t,'p:'+x.id)}}
+    /* best four, one per kind; player facts capped at two so the team facts still show */
+    const keep=[],kinds=new Set();let pl=0;for(const x of L.sort((x,y)=>y.s-x.s)){const k=x.k.startsWith('rank:')?'rank':x.k;if(kinds.has(k))continue;if(x.k.startsWith('p:')){if(pl>=2)continue;pl++}kinds.add(k);keep.push(x);if(keep.length===4)break}
+    out[side]=keep}
+  return out}
+function insightsHTML(g){if(g.state?.description!=='Scheduled')return'';const I=seasonInsights(g,S.tsAll,S.lead);if(!I)return'';
+  const grp=side=>{const T=side==='home'?g.homeTeam:g.awayTeam,a=ALIAS[T?.abbreviation]||T?.abbreviation,L=I[side]||[];if(!L.length)return'';
+    /* dark mode: a very dark club color (CHI navy) gives way to its second color from CHIP_INK */
+    const hex=COL[a]||'667788',lum=[0,2,4].reduce((n,i,k)=>n+parseInt(hex.slice(i,i+2),16)/255*[.2126,.7152,.0722][k],0),alt=lum<.15&&CHIP_INK[a]&&CHIP_INK[a]!=='#000'?CHIP_INK[a]:'';
+    return `<div class="ins" style="--tc:#${hex}${alt?`;--tc2:${alt}`:''}">${chip(T)}<div>${L.map(x=>`<p>${esc(x.t)}</p>`).join('')}</div></div>`};
+  const h=grp('away')+grp('home');return h?`<section class="sec"><h2>Season Insights</h2>${h}</section>`:''}
 /* odds from Highlightly, shown defensively since the shape varies by bookmaker */
 function oddsHTML(list){
   const rows=[];
