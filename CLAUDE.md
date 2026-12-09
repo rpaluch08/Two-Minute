@@ -67,7 +67,7 @@ Ryan uses the app on his **phone** and has no external browser, so https://twomi
 - **Team page:**
   - Banner: stadium name (links to the stadium page), location (Google Maps link), and a 3D thumbnail on the right (links to the rotatable model).
   - Overview section:
-    - Last 5 and Next 5 Games.
+    - Last 5 Games, then **Next 3 Games** cards (FotMob-style, Ryan's ask): week, opponent, record, kickoff and a 5-step difficulty meter (Easy, Favorable, Even, Tough, Very Tough; green to red). Difficulty is the opponent's rating (`teamRatings()`: point margin adjusted for opponents and home field, a simple rating system, shrunk toward 0 early in the season) plus 1.5 points when away (`HFA`), placed against the league's rating fifths (`fdr()`). Above the cards, "Remaining Schedule: Nth hardest/easiest" from the opponents' combined record over the regular-season games left (`restSOS()`). They replaced the Next 5 strip.
     - **Scoring Heat Map**, one field strip per quarter, with a Volume / Scoring Rate toggle plus TD and FG snap dots.
     - Season stats and splits.
     - Schedule split into Played (newest first) and To Play, with byes shown as "Bye" and flex games marked.

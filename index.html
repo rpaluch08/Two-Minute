@@ -201,6 +201,7 @@ details .lrow{grid-template-columns:auto minmax(0,1fr) auto}
 .thero{display:flex;align-items:center;gap:16px;color:#fff;border-radius:18px;padding:20px 16px}
 .thero h1{font:800 clamp(28px,7vw,40px)/1.05 var(--num);margin:0}.thero p{margin:4px 0 0;opacity:.9;font-size:14px}
 .form{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.nx3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.nxc{display:grid;justify-items:center;align-content:start;gap:3px;text-align:center;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--fd,var(--line));border-radius:12px;padding:8px 4px 10px;font-size:12px;line-height:1.25}.nxc .chip{width:34px;height:34px;font-size:11px;margin:2px 0}.nxc b{font-size:14px}.nxw{font-size:11px}.nxd{min-height:30px}.fdm{display:flex;gap:3px;margin-top:4px}.fdm i{width:12px;height:6px;border-radius:2px;background:var(--line)}.fdm i.on{background:var(--fd)}.fdl{font-weight:700;color:var(--fd);font-size:12px}.sosl{margin:-4px 0 10px;font-size:13px}
 .fg{display:grid;justify-items:center;gap:2px;text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:8px 2px;font-size:12px}
 .fg b{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--mut);font:800 15px var(--num)}
 .fg.W b{background:#1f9d55}.fg.nx .chip{width:28px;height:28px;font-size:10px}.fg span{white-space:nowrap}.fg.L b{background:#d64545}
@@ -1753,6 +1754,22 @@ function historyHTML(a){
   return `<section class="sec"><h2>Playoff History</h2><div class="tiles">${tiles.map(t=>`<div><b>${t[0]}</b><span>${t[1]}</span></div>`).join('')}</div></section>
     <section class="sec"><h2>Every Playoff Finish</h2>${H.map(row).join('')}</section>`;
 }
+/* team strength from this season's finished games: average point margin, adjusted for the opponents played and home field (a simple rating system), pulled toward 0 while few games are in */
+const HFA=1.5;
+function teamRatings(N){if(!N)return null;const T=N.T,ks=Object.keys(T);let r={};ks.forEach(k=>r[k]=0);
+  for(let it=0;it<80;it++){const n={};for(const k of ks){const g=T[k].g;n[k]=g.length?g.reduce((s,y)=>s+(y.pf-y.pa)-(y.home?HFA:-HFA)+r[y.o],0)/g.length:0}
+    const m=ks.reduce((s,k)=>s+n[k],0)/ks.length;for(const k of ks)n[k]=(n[k]-m+r[k])/2;r=n}
+  for(const k of ks){const gp=T[k].g.length;r[k]*=gp/(gp+2)}return r}
+/* game difficulty, 0-4: the opponent's rating, plus home field when away (minus it at home), against the league's rating fifths */
+const FDR=['Easy','Favorable','Even','Tough','Very Tough'],FDC=['#1f9d55','#7cb342','#e0a800','#ef7d22','#d64545'];
+function fdr(R,o,home){if(!R||R[o]==null||!N_GP(R))return null;const v=Object.values(R).sort((x,y)=>x-y),cut=[1,2,3,4].map(i=>v[Math.round(i*v.length/5)-1]),d=R[o]+(home?-HFA:HFA);return{l:cut.filter(c=>d>c).length,d}}
+const N_GP=R=>Object.values(R).some(v=>v!==0);
+/* rest-of-season strength of schedule: opponents' combined record over the regular-season games still to play, ranked 1 = hardest */
+function restSOS(N){if(!N)return null;const T=N.T,o={};
+  for(const g of S.games){if(done(g))continue;const w=wk(g);if(w<1||w>18)continue;const h=ALIAS[g.homeTeam?.abbreviation]||g.homeTeam?.abbreviation,aw=ALIAS[g.awayTeam?.abbreviation]||g.awayTeam?.abbreviation;if(!T[h]||!T[aw]||h===aw)continue;
+    for(const [me,op] of [[h,aw],[aw,h]]){const x=o[me]||(o[me]={w:0,l:0,t:0});const r=T[op].rec;x.w+=r.w;x.l+=r.l;x.t+=r.t}}
+  const L=Object.entries(o).map(([k,x])=>{const n=x.w+x.l+x.t;return[k,{rec:x,p:n?(x.w+x.t/2)/n:0}]}).filter(([,x])=>x.rec.w+x.rec.l+x.rec.t>0);
+  if(!L.length)return null;L.sort((x,y)=>y[1].p-x[1].p);const out={};L.forEach(([k,x])=>{x.r=1+L.filter(([,y])=>y.p>x.p+1e-9).length;x.n=L.length;out[k]=x});return out}
 async function teamPage(a,view){
   view=view==='roster'||view==='history'?view:'overview';const myHash='#team-'+a+(view==='overview'?'':'-'+view);
   tabs('teams');a=ALIAS[a]||a;
@@ -1773,10 +1790,8 @@ async function teamPage(a,view){
    ${STAD[a]?`<div class="tb-foot"><p class="hst"><a href="#stadium-${esc(a)}">${esc(stadiumName(a))} ›</a><br><a href="${esc(mapsUrl(a))}" target="_blank" rel="noopener" class="hloc">${esc(STAD[a][2])} · Map</a></p>
    <a class="thumb" href="#model-${esc(a)}" aria-label="${esc(stadiumName(a))} in 3D"><img id="thumb-${esc(a)}" alt="" ${store.get(THUMB+a)?`src="${store.get(THUMB+a)}"`:''}><span>3D ›</span></a></div>`:''}</section>`;
   const formH=form.length?`<section class="sec"><h2>Last ${form.length} games</h2><div class="form">${form.map(g=>{const x=res(g);return `<a href="#game-${esc(g.id)}" class="fg ${x.r}"><b>${x.r}</b><span>${x.home?'vs':'@'} ${esc(x.opp?.abbreviation)}</span><span>${esc(x.mine)}–${esc(x.their)}</span></a>`}).join('')}</div></section>`:'';
-  /* next 5: upcoming games in kickoff order, with the official date or Flex/TBD */
-  const next5=games.filter(g=>g.state?.description==='Scheduled').slice(0,5);
+  /* next games: the official date or Flex/TBD */
   const nextWhen=g=>{if(g.flex)return['Flex','TBD'];if(g.tbd??tbdTime(g.date))return[wkName(wk(g)),'TBD'];const d=new Date(g.date);return[d.toLocaleDateString([],{weekday:'short',month:'numeric',day:'numeric'}),d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})]};
-  const nextH=next5.length?`<section class="sec"><h2>Next ${next5.length} Games</h2><div class="form">${next5.map(g=>{const x=res(g),w=nextWhen(g);return `<a href="#game-${esc(g.id)}" class="fg nx">${chip(x.opp)}<span>${x.home?'vs':'@'} ${esc(x.opp?.abbreviation)}</span><span>${esc(w[0])}</span><span class="muted">${esc(w[1])}</span></a>`}).join('')}</div></section>`:'';
   const split=k=>{if(!c)return'–';const g=c.g.filter(y=>k==='home'?y.home:!y.home);return `${N.fmt(N.R(g))}, ${g.length?(g.reduce((n,y)=>n+y.pf,0)/g.length).toFixed(1):'0.0'} pts/g`};
   const splits=c?`<section class="sec"><h2>Splits</h2><table><tr><td>Home</td><td>${esc(split('home'))}</td></tr><tr><td>Away</td><td>${esc(split('away'))}</td></tr><tr><td>Division</td><td>${esc(N.fmt(N.R(c.dg)))}</td></tr><tr><td>Conference</td><td>${esc(N.fmt(N.R(c.cg)))}</td></tr><tr><td>Points for / against</td><td>${esc(c.pf+' / '+c.pa)}</td></tr></table></section>`:'';
   /* week of a game: ESPN's published week (matched by opponent and home/away), else worked out from the date */
@@ -1784,6 +1799,12 @@ async function teamPage(a,view){
   const when=g=>{const e=S.esch?.[a]?.[ewk(g)],dt=e?.date||g.date,valid=e?e.valid:!tbdTime(g.date);
     if(e?.flex)return'Flex · TBD';if(!valid)return'TBD';
     const d=new Date(dt);return [d.toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'}),d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})]};
+  /* Next 3 Games: one card per game with a difficulty meter (FotMob-style), plus how hard the rest of the regular season is */
+  const TR=teamRatings(N),next3=games.filter(g=>g.state?.description==='Scheduled').slice(0,3);
+  const nextH=next3.length?(()=>{const so=restSOS(N),me2=so?.[a];
+    const sosL=me2?`<p class="sosl">Remaining Schedule: <b>${me2.r<=16?`${ord(me2.r)} hardest`:`${ord(me2.n+1-me2.r)} easiest`}</b> <span class="muted">(opponents ${me2.p.toFixed(3).replace(/^0/,'')})</span></p>`:'';
+    return `<section class="sec"><h2>Next ${next3.length} Games</h2>${sosL}<div class="nx3">${next3.map(g=>{const x=res(g),w=nextWhen(g),o=ALIAS[x.opp?.abbreviation]||x.opp?.abbreviation,d=fdr(TR,o,x.home),orec=N?.T?.[o]?N.fmt(N.T[o].rec):'';
+      return `<a href="#game-${esc(g.id)}" class="nxc"${d?` style="--fd:${FDC[d.l]}"`:''}><span class="muted nxw">${esc(wkName(ewk(g)))}</span>${chip(x.opp)}<b>${x.home?'vs':'@'} ${esc(x.opp?.abbreviation)}</b>${orec?`<span class="muted">${esc(orec)}</span>`:''}<span class="nxd">${esc(w[0])}<br>${esc(w[1])}</span>${d?`<span class="fdm" aria-hidden="true">${[0,1,2,3,4].map(k=>`<i${k<=d.l?' class="on"':''}></i>`).join('')}</span><span class="fdl">${FDR[d.l]}</span>`:''}</a>`}).join('')}</div></section>`})():'';
   const srow=g=>{const x=res(g),st=status(g);return `<a class="srow" href="#game-${esc(g.id)}"><span class="muted">${esc(wkName(ewk(g)))}</span><span>${x.home?'vs':'@'} ${chip(x.opp)} ${esc(x.opp?.abbreviation)}</span><span class="${x.r}">${done(g)?esc(x.r+' '+x.mine+'–'+x.their):g.state?.description==='Scheduled'?[].concat(when(g)).map((t,i)=>i?`<small>${esc(t)}</small>`:esc(t)).join(''):esc(st.t)}</span></a>`};
   const schedF=()=>{const played=games.filter(g=>g.state?.description!=='Scheduled').reverse(),toPlay=games.filter(g=>g.state?.description==='Scheduled');
   /* bye weeks: any regular-season week (1-18) with no game for this team */
