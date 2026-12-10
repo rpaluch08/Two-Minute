@@ -1,5 +1,5 @@
 // node tests/news.mjs: checks the news feed parser (news.js) on sample RSS 2.0, WordPress and Atom feeds.
-import { parseFeed, merge, teams, decode } from '../news.js';
+import { parseFeed, merge, teams, decode, rank, words, same } from '../news.js';
 
 let fail = 0;
 const eq = (name, a, b) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) fail++; console.log((ok ? 'OK   ' : 'FAIL ') + name + (ok ? '' : `\n     got ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`)); };
@@ -53,6 +53,21 @@ eq('Merge: newest first, duplicate headline and old story dropped', M.map((x) =>
 eq('Teams: lowercase words do not count', teams('Senate bills; giants of the game'), []);
 eq('Teams: Bucs and Jags', teams('Bucs beat Jags'), ['JAX', 'TB']);
 eq('Decode: numeric', decode('&#8217;&#x2014;'), '’—');
+
+// top headlines: a story three outlets cover beats a fresher one-outlet story; one pick per story
+const h = (t, s, hrs, i = '') => ({ t, s, d: now - hrs * 36e5, i, u: 'https://x/' + encodeURIComponent(t) });
+const R = [
+  h('Jets sign practice squad receiver', 'Outlet A', 0.5),
+  h("Raiders' Brock Bowers expected to play vs. Chargers", 'Outlet A', 6, 'https://img/1.jpg'),
+  h('Brock Bowers (ankle) expected to play Sunday', 'Outlet B', 5),
+  h('Raiders TE Brock Bowers expected to suit up against Chargers', 'Outlet C', 4),
+  h('Bears extend win streak to seven games', 'Outlet B', 3),
+  h('Old big story everyone covered', 'Outlet A', 40), h('Old big story everyone covered again', 'Outlet B', 40),
+];
+eq('Same story: Bowers headlines match', same(words(R[1].t), words(R[2].t)), true);
+eq('Same story: different stories do not', same(words(R[0].t), words(R[4].t)), false);
+eq('Rank: Bowers first (3 outlets), the version with a photo, old stories out', rank(R, now).map((i) => R[i].t), ["Raiders' Brock Bowers expected to play vs. Chargers", 'Jets sign practice squad receiver', 'Bears extend win streak to seven games']);
+eq('Teams: cities without a college namesake', teams('Kansas City and Green Bay trade; Miami and Houston prospects'), ['GB', 'KC']);
 
 console.log(fail ? `${fail} FAILED` : 'All passed');
 process.exit(fail ? 1 : 0);

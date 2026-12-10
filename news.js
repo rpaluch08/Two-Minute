@@ -12,12 +12,13 @@ export const FEEDS = [
   ['SB Nation', ['https://www.sbnation.com/rss/nfl/index.xml']],
 ];
 
-// Team nicknames, matched case-sensitively in the headline and summary, so a story can be filtered by team.
+// Team nicknames, matched case-sensitively in the headline and summary, so a story can be filtered by team. City names
+// count only where no college team shares them (Miami, Houston, Washington, Buffalo… are left out: draft stories name colleges).
 const NICK = {
-  ARI: 'Cardinals', ATL: 'Falcons', BAL: 'Ravens', BUF: 'Bills', CAR: 'Panthers', CHI: 'Bears', CIN: 'Bengals', CLE: 'Browns',
-  DAL: 'Cowboys', DEN: 'Broncos', DET: 'Lions', GB: 'Packers', HOU: 'Texans', IND: 'Colts', JAX: 'Jaguars|Jags', KC: 'Chiefs',
-  LV: 'Raiders', LAC: 'Chargers', LAR: 'Rams', MIA: 'Dolphins', MIN: 'Vikings', NE: 'Patriots|Pats', NO: 'Saints', NYG: 'Giants',
-  NYJ: 'Jets', PHI: 'Eagles', PIT: 'Steelers', SF: '49ers|Niners', SEA: 'Seahawks', TB: 'Buccaneers|Bucs', TEN: 'Titans', WSH: 'Commanders',
+  ARI: 'Cardinals', ATL: 'Falcons|Atlanta', BAL: 'Ravens|Baltimore', BUF: 'Bills', CAR: 'Panthers', CHI: 'Bears|Chicago', CIN: 'Bengals', CLE: 'Browns|Cleveland',
+  DAL: 'Cowboys|Dallas', DEN: 'Broncos|Denver', DET: 'Lions|Detroit', GB: 'Packers|Green Bay', HOU: 'Texans', IND: 'Colts|Indianapolis', JAX: 'Jaguars|Jags', KC: 'Chiefs|Kansas City',
+  LV: 'Raiders|Las Vegas', LAC: 'Chargers', LAR: 'Rams', MIA: 'Dolphins', MIN: 'Vikings', NE: 'Patriots|Pats|New England', NO: 'Saints|New Orleans', NYG: 'Giants',
+  NYJ: 'Jets', PHI: 'Eagles|Philadelphia', PIT: 'Steelers', SF: '49ers|Niners|San Francisco', SEA: 'Seahawks|Seattle', TB: 'Buccaneers|Bucs|Tampa Bay', TEN: 'Titans', WSH: 'Commanders',
 };
 const NICK_RE = Object.entries(NICK).map(([a, n]) => [a, new RegExp(`(^|[^A-Za-z])(${n})(?![A-Za-z])`)]);
 
@@ -80,6 +81,24 @@ export function merge(lists, now = Date.now()) {
     .filter((x) => { const k = key(x.t); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 120);
 }
 
+// Top headlines: the stories the most outlets are covering. Two headlines are the same story when they share at least two
+// telling words and half of the shorter one's telling words. Score: 2 per outlet covering it, minus one per 8 hours of age,
+// plus a little for a photo. The best story of each group is kept, up to `n`, from the last 36 hours. Returns indexes into items.
+const STOP = new Set(('the and for with from that this after before into over what will have has his her their they about amid says said '
+  + 'report reports source sources week nfl game games season team teams could would should how why who when where best worst more most '
+  + 'just than then out off new first last next top may can its not but are was were been being get gets got make makes still back per '
+  + 'one two three four five sunday monday tuesday wednesday thursday friday saturday night day today vs win wins loss losses beat '
+  + 'takeaways things know need here every all our your you while amid ahead vs. look looks big').split(' '));
+export const words = (t) => [...new Set(t.replace(/['’]s\b/g, '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !STOP.has(w)))];
+export const same = (a, b) => { const B = new Set(b), k = a.filter((w) => B.has(w)).length; return k >= 2 && k >= Math.min(a.length, b.length) / 2; };
+export function rank(items, now = Date.now(), n = 8) {
+  const C = items.map((x, i) => ({ i, x, w: words(x.t) })).filter((c) => now - c.x.d < 36 * 36e5);
+  for (const c of C) { const o = new Set(C.filter((d) => d === c || same(c.w, d.w)).map((d) => d.x.s)); c.n = o.size; c.sc = 2 * o.size - (now - c.x.d) / (8 * 36e5) + (c.x.i ? .5 : 0); }
+  const top = [];
+  for (const c of C.sort((a, b) => b.sc - a.sc)) { if (top.some((t) => same(t.w, c.w))) continue; top.push(c); if (top.length === n) break; }
+  return top.map((c) => c.i);
+}
+
 async function getFeed(urls) {
   let err = '';
   for (const u of urls) {
@@ -92,17 +111,17 @@ async function getFeed(urls) {
   throw new Error(err);
 }
 
-// GET /api/news → {at, items, src}. Cached 10 minutes at the edge (custom domain only).
+// GET /api/news → {at, items, top (indexes of the top headlines), src}. Cached 10 minutes at the edge (custom domain only).
 export async function news(req, ctx) {
   if (req.method !== 'GET') return new Response('Method not allowed', { status: 405 });
-  const cache = caches.default, ck = new Request('https://twominuteapp.download/api/news?v=1');
+  const cache = caches.default, ck = new Request('https://twominuteapp.download/api/news?v=2');
   const hit = await cache.match(ck);
   if (hit) return hit;
   const src = {}, lists = await Promise.all(FEEDS.map(async ([name, urls]) => {
     try { const L = parseFeed(await getFeed(urls), name); src[name] = L.length; return L; } catch (e) { src[name] = 'error: ' + e.message; return []; }
   }));
-  const items = merge(lists);
-  const res = new Response(JSON.stringify({ at: Date.now(), items, src }), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=300' } });
+  const items = merge(lists), top = rank(items);
+  const res = new Response(JSON.stringify({ at: Date.now(), items, top, src }), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=300' } });
   if (items.length) ctx.waitUntil(cache.put(ck, new Response(res.clone().body, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=600' } })));
   return res;
 }

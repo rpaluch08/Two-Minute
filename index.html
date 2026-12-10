@@ -104,13 +104,11 @@ main{max-width:1100px;margin:auto;padding:14px max(4vw,14px) 60px}
 .hero .stx{font:600 13px/1.35 Inter;opacity:.85;margin:4px auto 0;max-width:110px}.hero .stx small{display:block;font-weight:400;max-width:160px;margin:2px auto 0}
 .back{display:inline-flex;align-items:center;min-height:44px;font-weight:600;text-decoration:none;color:var(--mut)}
 .sec{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
-.nwh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.nwh h2{margin:0}
-.nwh select{font:600 14px Inter;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;max-width:58%}
 .nwtop,.nwr{display:block;text-decoration:none;color:inherit}
 .nwbig{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;background:var(--bg)}
 .nwtop b{display:block;font:700 19px/1.25 Inter;margin:10px 0 4px}.nwtop p{margin:0 0 6px;font-size:14px;line-height:1.4;color:var(--mut)}
 .nwr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}
-.nwtop+.nwr{margin-top:12px}.nwh+.nwr{border-top:0;padding-top:0}
+.nwtop+.nwr{margin-top:12px}h2+.nwr{border-top:0;padding-top:0}
 .nwr b{font:600 15px/1.3 Inter;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .nwth{width:96px;height:64px;object-fit:cover;border-radius:8px;background:var(--bg)}
 .nwm{display:block;font-size:12px;color:var(--mut);margin-top:4px}
@@ -225,7 +223,7 @@ details .lrow{grid-template-columns:auto minmax(0,1fr) auto}
 .tban .lombs{margin:10px 0 0!important}
 .tb-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.18)}
 .tb-mid{display:flex;align-items:flex-end;gap:12px}.tb-mid .lombs{flex:1}.tban .tb-found{margin:10px 0 0 auto!important;font-size:14px;opacity:.8;white-space:nowrap}.tb-foot .hst{margin:0!important;min-width:0}.tb-foot .thumb{width:118px}
-.seg3{grid-template-columns:repeat(3,1fr)}
+.seg3{grid-template-columns:repeat(3,1fr)}.seg4{grid-template-columns:repeat(4,1fr)}.seg4 a{padding:10px 4px}
 .lombs{display:flex;flex-wrap:wrap;gap:3px;margin:6px 0 2px!important;opacity:1!important}.lomb{flex:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
 .hrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
 .hy2{font:700 15px var(--num);color:var(--mut)}.hres{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;min-width:0}.hres b{font-weight:600;font-size:14px}.hres small{flex-basis:100%;color:var(--mut);font-size:12px}
@@ -1916,7 +1914,7 @@ function restSOS(N){if(!N)return null;const T=N.T,o={};
   const L=Object.entries(o).map(([k,x])=>{const n=x.w+x.l+x.t;return[k,{rec:x,p:n?(x.w+x.t/2)/n:0}]}).filter(([,x])=>x.rec.w+x.rec.l+x.rec.t>0);
   if(!L.length)return null;L.sort((x,y)=>y[1].p-x[1].p);const out={};L.forEach(([k,x])=>{x.r=1+L.filter(([,y])=>y.p>x.p+1e-9).length;x.n=L.length;out[k]=x});return out}
 async function teamPage(a,view){
-  view=view==='roster'||view==='history'?view:'overview';const myHash='#team-'+a+(view==='overview'?'':'-'+view);
+  view=['roster','history','news'].includes(view)?view:'overview';const myHash='#team-'+a+(view==='overview'?'':'-'+view);
   tabs('teams');a=ALIAS[a]||a;
   if(!DIVS[a]){$('view').innerHTML='<a class="back" href="#standings">‹ Standings</a><p class="empty">Team not found.</p>';return}
   const N=nflStandings(S.games,S.ext),c=N?.T?.[a],conf=DIVS[a].slice(0,3);
@@ -1975,9 +1973,9 @@ async function teamPage(a,view){
           rk=`<span class="rk ${r<=10?'good':r>vals.length-10?'bad':''}">${tie?'T-':''}${ord(r)}</span><i class="rb"><i style="width:${Math.max(4,pc*100).toFixed(0)}%"></i></i>`}}
       return `<div class="st2"><span>${esc(l)}</span><b>${esc(FMT[fm](v))}</b>${rk}</div>`}).join('');return body?`<section class="sec"><h2>${sec}</h2>${body}</section>`:''}).join('');
   /* Overview and Roster are two tabs inside each team page */
-  const seg=`<div class="seg2 tseg seg3"><a href="#team-${esc(a)}" class="${view==='overview'?'on':''}">Overview</a><a href="#team-${esc(a)}-roster" class="${view==='roster'?'on':''}">Roster</a><a href="#team-${esc(a)}-history" class="${view==='history'?'on':''}">History</a></div>`;
+  const seg=`<div class="seg2 tseg seg4"><a href="#team-${esc(a)}" class="${view==='overview'?'on':''}">Overview</a><a href="#team-${esc(a)}-news" class="${view==='news'?'on':''}">News</a><a href="#team-${esc(a)}-roster" class="${view==='roster'?'on':''}">Roster</a><a href="#team-${esc(a)}-history" class="${view==='history'?'on':''}">History</a></div>`;
   const paint=(all,msg)=>{if(location.hash!==myHash)return;
-    $('view').innerHTML=head+seg+(view==='history'?historyHTML(a):view==='roster'?(S.roster?.[a]?rosterHTML(a,S.roster[a]):S.rosterFail?.[a]?'<p class="empty">Couldn’t load the roster right now.</p>':'<p class="empty">Loading roster…</p>')
+    $('view').innerHTML=head+seg+(view==='news'?teamNewsHTML(a,(team.name||team.displayName||a)):view==='history'?historyHTML(a):view==='roster'?(S.roster?.[a]?rosterHTML(a,S.roster[a]):S.rosterFail?.[a]?'<p class="empty">Couldn’t load the roster right now.</p>':'<p class="empty">Loading roster…</p>')
       :formH+nextH()+heatHTML(a,games,S.pbpMsg?.[a])+(msg?`<p class="muted">${esc(msg)}</p>`:'')+statsHTML(all)+splits+schedF()+`<p class="muted">Ranks are out of all 32 teams.</p>`);
     /* the banner HTML is built once, before the 3D picture may exist: fill the picture in on every paint */
     const im=$('thumb-'+a),u=store.get(THUMB+a);if(im&&u&&!im.getAttribute('src'))im.src=u};
@@ -1986,6 +1984,7 @@ async function teamPage(a,view){
   if(!S.roster?.[a])rosterData(a).then(R=>{S.roster=S.roster||{};S.roster[a]=R;teamPageRepaint&&teamPageRepaint()}).catch(()=>{S.rosterFail=S.rosterFail||{};S.rosterFail[a]=1;teamPageRepaint&&teamPageRepaint()});
   if(!S.esch?.[a])espnSchedule(a).then(d=>{S.esch=S.esch||{};S.esch[a]=d;teamPageRepaint&&teamPageRepaint()}).catch(()=>{S.eschFail=S.eschFail||{};S.eschFail[a]=1;teamPageRepaint&&teamPageRepaint()});
   teamPageRepaint=()=>paint(allStats,stMsg);
+  if(view==='news'&&SERVER&&(!S.news||Date.now()-S.news.got>=3e5))newsData().then(()=>{S.newsFail=0;location.hash===myHash&&teamPageRepaint()}).catch(()=>{S.newsFail=1;location.hash===myHash&&teamPageRepaint()});
   /* win chances for the cards (odds or live prediction), then repaint */
   if(next3.length&&S.mode==='live'&&hasKey())Promise.allSettled(next3.map(g=>winChance(g).then(p=>{S.wc=S.wc||{};if(p!=null)S.wc[g.id]=p;else delete S.wc[g.id]}))).then(()=>location.hash===myHash&&teamPageRepaint&&teamPageRepaint());
   S.pbpMsg=S.pbpMsg||{};
@@ -2417,30 +2416,37 @@ function settings(){
   $('clr').onclick=()=>{cfg.key='';store.set('cfg',cfg);S.detail={};location.hash='#scores';route()};
 }
 
-/* ---------- News: headlines from several NFL outlets (worker /api/news, news.js), newest first, with a team filter.
-   Each story names its outlet (Ryan's choice for news) and opens on the outlet's own site ---------- */
+/* ---------- News: headlines from several NFL outlets (worker /api/news, news.js). The News tab shows the Top Headlines (the
+   stories most outlets are covering, ranked by the server) and then the latest stories; each team page has a News tab with that
+   team's stories. Each story names its outlet (Ryan's choice for news) and opens on the outlet's own site ---------- */
 const agoTxt=d=>{const m=Math.max(0,Math.round((Date.now()-d)/6e4));if(m<1)return'Just now';if(m<60)return m+(m===1?' minute ago':' minutes ago');const h=Math.floor(m/60);if(h<24)return h+(h===1?' hour ago':' hours ago');const n=Math.floor(h/24);return n===1?'Yesterday':n+' days ago'};
-async function newsData(){if(S.news&&Date.now()-S.news.got<3e5)return S.news;const j=await ej('api/news');S.news={got:Date.now(),items:Array.isArray(j.items)?j.items:[]};return S.news}
-async function newsPage(){
-  tabs('news');const v=$('view');
-  if(!SERVER){v.innerHTML='<p class="empty">News is available at twominuteapp.download.</p>';return}
-  const names={};for(const g of S.games)for(const t of [g.homeTeam,g.awayTeam])if(t?.abbreviation&&t.displayName)names[ALIAS[t.abbreviation]||t.abbreviation]=t.displayName;
+async function newsData(){if(S.news&&Date.now()-S.news.got<3e5)return S.news;const j=await ej('api/news'),items=(Array.isArray(j.items)?j.items:[]).filter(x=>/^https?:\/\//.test(x.u||''));
+  S.news={got:Date.now(),items,top:Array.isArray(j.top)?j.top.map(i=>j.items[i]).filter(x=>x&&items.includes(x)):items.slice(0,8)};return S.news}
+/* stories as cards: the first with a photo (among the first four) as a big card, the rest as rows; rows=true gives rows only */
+function newsCards(L,rows){
   const ok=u=>/^https?:\/\//.test(u||''),meta=x=>`<span class="nwm">${esc(x.s)} · ${esc(agoTxt(x.d))}</span>`,
     img=(x,c)=>ok(x.i)?`<img class="${c}" src="${esc(x.i)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:'',
     go=x=>`href="${esc(x.u)}" target="_blank" rel="noopener noreferrer"`;
-  const draw=()=>{
-    const sel=S.newsTeam||'',L=S.news.items.filter(x=>ok(x.u)&&(!sel||(x.tm||[]).includes(sel)));
-    const k=L.slice(0,4).findIndex(x=>ok(x.i)),top=k>=0?L.splice(k,1)[0]:null;
-    const opts=Object.keys(DIVS).sort((a,b)=>(names[a]||a).localeCompare(names[b]||b)).map(a=>`<option value="${a}"${a===sel?' selected':''}>${esc(names[a]||a)}</option>`).join('');
-    v.innerHTML=`<section class="sec nolink"><div class="nwh"><h2>Latest News</h2><select id="nwteam" aria-label="Team"><option value="">All Teams</option>${opts}</select></div>
-      ${top?`<a class="nwtop" ${go(top)}>${img(top,'nwbig')}<b>${esc(top.t)}</b>${top.x?`<p>${esc(top.x)}</p>`:''}${meta(top)}</a>`:''}
-      ${L.map(x=>`<a class="nwr" ${go(x)}><div><b>${esc(x.t)}</b>${meta(x)}</div>${img(x,'nwth')}</a>`).join('')}
-      ${!top&&!L.length?`<p class="empty">No recent stories${sel?' about the '+esc((names[sel]||sel).split(' ').pop()):''}.</p>`:''}</section>`;
-    $('nwteam').onchange=e=>{S.newsTeam=e.target.value;draw();scrollTo(0,0)}};
+  L=L.slice();const k=rows?-1:L.slice(0,4).findIndex(x=>ok(x.i)),top=k>=0?L.splice(k,1)[0]:null;
+  return (top?`<a class="nwtop" ${go(top)}>${img(top,'nwbig')}<b>${esc(top.t)}</b>${top.x?`<p>${esc(top.x)}</p>`:''}${meta(top)}</a>`:'')
+    +L.map(x=>`<a class="nwr" ${go(x)}><div><b>${esc(x.t)}</b>${meta(x)}</div>${img(x,'nwth')}</a>`).join('')}
+async function newsPage(){
+  tabs('news');const v=$('view');
+  if(!SERVER){v.innerHTML='<p class="empty">News is available at twominuteapp.download.</p>';return}
+  const draw=()=>{const {items,top}=S.news,rest=items.filter(x=>!top.includes(x)).slice(0,40);
+    v.innerHTML=(top.length?`<section class="sec nolink"><h2>Top Headlines</h2>${newsCards(top)}</section>`:'')
+      +(rest.length?`<section class="sec nolink"><h2>Latest News</h2>${newsCards(rest,true)}</section>`:'')
+      +(!items.length?'<p class="empty">No recent stories right now.</p>':'')};
   if(S.news)draw();else v.innerHTML='<p class="empty">Loading news…</p>';
   try{await newsData()}catch(e){if(location.hash==='#news'&&!S.news)v.innerHTML=`<p class="empty">${esc(e.message)}</p>`;return}
   if(location.hash==='#news')draw();
 }
+/* a team page's News tab: that team's stories, newest first */
+function teamNewsHTML(a,name){
+  if(!SERVER)return '<p class="empty">News is available at twominuteapp.download.</p>';
+  if(!S.news)return S.newsFail?'<p class="empty">Couldn’t load news right now.</p>':'<p class="empty">Loading news…</p>';
+  const L=S.news.items.filter(x=>(x.tm||[]).includes(a));
+  return L.length?`<section class="sec nolink"><h2>Latest News</h2>${newsCards(L)}</section>`:`<p class="empty">No recent stories about the ${esc(name)}.</p>`}
 function route(){
   const h=location.hash.slice(1);
   const main=['','live','scores','news','standings','playoffs','teams','players','settings','search'].includes(h);
