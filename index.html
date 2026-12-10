@@ -227,7 +227,7 @@ details .lrow{grid-template-columns:auto minmax(0,1fr) auto}
 .lombs{display:flex;flex-wrap:wrap;gap:3px;margin:6px 0 2px!important;opacity:1!important}.lomb{flex:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
 .hrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
 .hy2{font:700 15px var(--num);color:var(--mut)}.hres{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;min-width:0}.hres b{font-weight:600;font-size:14px}.hres small{flex-basis:100%;color:var(--mut);font-size:12px}
-.mvps{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:8px}.mvp{display:flex;flex-direction:column;align-items:center;gap:1px}.mvp img{filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}.mvp b{font:700 11px/1 Inter,system-ui,sans-serif;color:#fff;opacity:.9}
+.mvps{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:8px}.phero h1,.phero p,.phero .mvp b{text-shadow:0 1px 3px rgba(0,0,0,.45)}.mvp{display:flex;flex-direction:column;align-items:center;gap:1px}.mvp img{filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}.mvp b{font:700 11px/1 Inter,system-ui,sans-serif;color:#fff;opacity:.9}
 .hres .lomb{margin:-2px 0}.hrow.champ .hy2{color:#b8860b}.hrow.champ b{color:var(--ink)}
 .hst2{font-size:11px;font-weight:700;padding:3px 7px;border-radius:99px;background:var(--line);color:var(--mut);white-space:nowrap}
 .hst2.SB,.hst2.LC{background:#f3e3b3;color:#6b4f00}.hst2.CC{background:#dbe7f5;color:#234a78}.hst2.WC{background:#dcefe1;color:#1d6b3b}.hst2.DIV{background:#ebe2f6;color:#55307f}
@@ -386,8 +386,8 @@ function status(g){
 /* the viewer's own time zone label, like EST or PST, for the given date */
 const tzLabel=d=>{try{return new Intl.DateTimeFormat([],{timeZoneName:'short'}).formatToParts(new Date(d)).find(p=>p.type==='timeZoneName')?.value||''}catch(e){return''}};
 function tbdTime(d){try{const p=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(new Date(d));const h=+p.find(x=>x.type==='hour').value,m=+p.find(x=>x.type==='minute').value;return h===0&&m===0}catch(e){return false}}
-/* team abbreviations in another club color instead of white: yellow/gold (WSH too), black (CIN, CAR, ATL), orange (CHI, CLE), silver (NE, LV, DAL), red (HOU, BUF), action green (SEA), navy (DEN, so it differs from CIN's black on the same orange) */
-const CHIP_INK={GB:'#ffb612',LAC:'#ffc20e',LAR:'#ffd100',CIN:'#000',CAR:'#000',CHI:'#c83803',WSH:'#ffb612',ATL:'#000',CLE:'#ff3c00',NE:'#b0b7bc',HOU:'#e31837',LV:'#a5acaf',SEA:'#69be28',BUF:'#e0102f',DEN:'#002244',DAL:'#b0b7bc'};
+/* team abbreviations in another club color instead of white: yellow/gold (WSH too), black (CIN, CAR, ATL), orange (CHI, CLE), silver (NE, LV, DAL), red (HOU, BUF), action green (SEA), navy (DEN, so it differs from CIN's black on the same orange), orange (MIA) */
+const CHIP_INK={GB:'#ffb612',LAC:'#ffc20e',LAR:'#ffd100',CIN:'#000',CAR:'#000',CHI:'#c83803',WSH:'#ffb612',ATL:'#000',CLE:'#ff3c00',NE:'#b0b7bc',HOU:'#e31837',LV:'#a5acaf',SEA:'#69be28',BUF:'#e0102f',DEN:'#002244',DAL:'#b0b7bc',MIA:'#fc4c02'};
 function chip(t,big){
   const a=t?.abbreviation||'',c=COL[a]||'3b4a41',dark=['NO','PIT'].includes(a),ink=CHIP_INK[a]||(dark?'#111':'#fff');
   /* team-color coins with the abbreviation (Ryan's pick, Dec 2026): no NFL logos */
@@ -685,6 +685,8 @@ function seasonInsights(g,all,lead){
 /* dark-mode alternates for very dark club colors that have no CHIP_INK color: Ravens gold, Colts gray, Giants red, Vikings gold, Eagles silver */
 const INS_ALT={BAL:'9e7c0c',IND:'a2aaad',NYG:'a71930',MIN:'ffc62f',PHI:'a5acaf'};
 /* light-mode alternates for an away team whose bar looks like the home team's, for clubs with no CHIP_INK color: each club's own second color, never white */
+/* player banners only: Ryan picked white as the fade color for these teams */
+const BANNER_ALT={BUF:'#fff',KC:'#fff'};
 const INS_ALT_L={ARI:'ffb612',BAL:'9e7c0c',DET:'b0b7bc',IND:'a2aaad',JAX:'d7a22a',KC:'ffb81c',MIA:'fc4c02',MIN:'ffc62f',NO:'101820',NYG:'a71930',NYJ:'000000',PHI:'000000',PIT:'101820',SF:'b3995d',TB:'34302b',TEN:'0c2340'};
 /* two bar colors look alike to the eye: CIELAB difference under 31 (Chiefs and Buccaneers red, Seahawks navy and Eagles green), or both near-black (lightness under 20: Browns brown and Giants navy) */
 const insLab=h=>{const c=[0,2,4].map(i=>{const v=parseInt(h.slice(i,i+2),16)/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}),f=t=>t>.008856?Math.cbrt(t):7.787*t+16/116;
@@ -2086,8 +2088,8 @@ async function playerPage(id){
     if(GL){const keep=GL.labels.map((x,i)=>GL.cat?!DEF_CAT.test(GL.cat[i]):!DEF_COLS.has(GL.names?.[i]));
       if(keep.some(k=>!k)){const f=a=>(a||[]).filter((x,i)=>keep[i]);GL={...GL,labels:f(GL.labels),names:f(GL.names),dn:f(GL.dn),cat:GL.cat&&f(GL.cat),ev:GL.ev.map(e=>({...e,stats:f(e.stats)}))}}}}
   if(!B){$('view').innerHTML='<p class="empty">Couldn’t load this player right now.</p>';return}
-  /* banner: the team color, fading into the team's alternate color at the end (the same non-white alternates as the Two Minute Summary: CHIP_INK, else INS_ALT_L) */
-  const col='#'+(COL[B.t]||'3b4a41'),alt=CHIP_INK[B.t]&&!/^#fff$/i.test(CHIP_INK[B.t])?CHIP_INK[B.t]:INS_ALT_L[B.t]?'#'+INS_ALT_L[B.t]:'#0b2216';
+  /* banner: the team color, fading into the team's alternate color at the end (BANNER_ALT, else the same non-white alternates as the Two Minute Summary: CHIP_INK, else INS_ALT_L) */
+  const col='#'+(COL[B.t]||'3b4a41'),alt=BANNER_ALT[B.t]||(CHIP_INK[B.t]&&!/^#fff$/i.test(CHIP_INK[B.t])?CHIP_INK[B.t]:INS_ALT_L[B.t]?'#'+INS_ALT_L[B.t]:'#0b2216');
   const facts=[['Position',B.pos],['Age',B.age],['Height',B.ht],['Weight',B.wt],['Experience',B.exp],['College',B.col],['Status',B.inj||B.st]].filter(f=>f[1]!=null&&f[1]!=='');
   let h=`
   <section class="thero phero" style="background:linear-gradient(120deg,${col} 45%,${alt})"><div>${pChip(B.j,B.t).replace('class="chip pj"','class="chip pj big"')}</div><div><h1>${esc(B.nm)}</h1><p>${esc(B.pa||'')}${B.t?` · <a href="#team-${esc(B.t)}" style="color:#fff">${esc(B.tn||B.t)}</a>`:''}</p>${mvpRow(B)}</div></section>
