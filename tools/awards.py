@@ -16,10 +16,12 @@ Output: {"<espn id>": [[group, count, title, detail], ...]}
   title  e.g. "Super Bowl champion", "Pro Bowl", "First-team All-Pro"
   detail what follows in brackets, e.g. "LIV, LVII, LVIII" or "2018–2023"
 """
-import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import json, os, re, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "awards.json")
+# pages already fetched, so a run cut short by rate limits picks up where it stopped
+CACHE = os.path.join(tempfile.gettempdir(), "awards-import-pages.json")
 UA = "awards-import-script/1.0 (yearly batch, low rate)"
 
 TEAMS = {
@@ -37,18 +39,23 @@ TEAMS = {
 }
 
 
-def get(url, tries=8):
-    wait = 5
+def get(url, tries=12):
+    wait = 10
     for _ in range(tries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": UA})
             with urllib.request.urlopen(req, timeout=60) as r:
                 return json.load(r)
+        except urllib.error.HTTPError as e:
+            ra = e.headers.get("Retry-After") if e.headers else None
+            pause = max(wait, int(ra)) if ra and ra.isdigit() else wait
+            print("  retry in %ss (%s)" % (pause, e), file=sys.stderr)
+            time.sleep(pause)
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
             print("  retry in %ss (%s)" % (wait, e), file=sys.stderr)
             time.sleep(wait)
-            wait = min(wait * 2, 120)
-    raise SystemExit("gave up on " + url)
+        wait = min(wait * 2, 300)
+    raise SystemExit("gave up on " + url[:120] + "… (run again: fetched pages are kept)")
 
 
 def wiki(titles):
@@ -71,7 +78,7 @@ def wiki(titles):
             u = hop[u]
         if u in text:
             out[t] = text[u]
-    time.sleep(2)
+    time.sleep(5)
     return out
 
 
@@ -230,9 +237,19 @@ def main():
     print("player pages…", file=sys.stderr)
     titles = sorted(set(matched.values()))
     pages = {}
-    for i in range(0, len(titles), 50):
-        pages.update(wiki(titles[i:i + 50]))
-        print("  %d/%d" % (min(i + 50, len(titles)), len(titles)), file=sys.stderr)
+    if os.path.exists(CACHE) and time.time() - os.path.getmtime(CACHE) < 3 * 86400:
+        with open(CACHE) as f:
+            pages = json.load(f)
+        print("  %d pages kept from an earlier run" % len(pages), file=sys.stderr)
+    todo = [t for t in titles if t not in pages]
+    for i in range(0, len(todo), 50):
+        batch = todo[i:i + 50]
+        got = wiki(batch)
+        for t in batch:   # only the top of the page: the infobox is there
+            pages[t] = got.get(t, "")[:40000]
+        with open(CACHE, "w") as f:
+            json.dump(pages, f)
+        print("  %d/%d" % (min(i + 50, len(todo)), len(todo)), file=sys.stderr)
 
     out = {}
     for pid, title in sorted(matched.items(), key=lambda x: int(x[0])):
