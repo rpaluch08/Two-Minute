@@ -702,7 +702,7 @@ function insightsHTML(g){if(g.state?.description!=='Scheduled')return'';const I=
   if(insSame(A.d,H.d))A.d='fff';
   const grp=side=>{const T=side==='home'?g.homeTeam:g.awayTeam,C=side==='home'?H:A,L=I[side]||[];if(!L.length)return'';
     return `<div class="ins" style="--tc:#${C.l};--tc2:#${C.d}">${chip(T)}<div>${L.map(x=>`<p>${esc(x.t)}</p>`).join('')}</div></div>`};
-  const h=grp('away')+grp('home');return h?`<section class="sec"><h2 class="tms">${document.querySelector('svg.brand-logo')?.outerHTML||'Two Minute'} Summary</h2>${h}</section>`:''}
+  const h=grp('away')+grp('home');return h?`<section class="sec">${brandH('Summary')}${h}</section>`:''}
 /* odds from Highlightly, shown defensively since the shape varies by bookmaker */
 function oddsHTML(list){
   const rows=[];
@@ -2419,6 +2419,8 @@ function settings(){
 /* ---------- News: headlines from several NFL outlets (worker /api/news, news.js). The News tab shows the Top Headlines (the
    stories most outlets are covering, ranked by the server) and then the latest stories; each team page has a News tab with that
    team's stories. Each story names its outlet (Ryan's choice for news) and opens on the outlet's own site ---------- */
+/* a heading that starts with the Two Minute wordmark (cloned from the header logo), then a word: "Two Minute Summary" */
+const brandH=w=>`<h2 class="tms">${document.querySelector('svg.brand-logo')?.outerHTML||'Two Minute'} ${esc(w)}</h2>`;
 const agoTxt=d=>{const m=Math.max(0,Math.round((Date.now()-d)/6e4));if(m<1)return'Just now';if(m<60)return m+(m===1?' minute ago':' minutes ago');const h=Math.floor(m/60);if(h<24)return h+(h===1?' hour ago':' hours ago');const n=Math.floor(h/24);return n===1?'Yesterday':n+' days ago'};
 async function newsData(){if(S.news&&Date.now()-S.news.got<3e5)return S.news;const j=await ej('api/news'),items=(Array.isArray(j.items)?j.items:[]).filter(x=>/^https?:\/\//.test(x.u||''));
   S.news={got:Date.now(),items,top:Array.isArray(j.top)?j.top.map(i=>j.items[i]).filter(x=>x&&items.includes(x)):items.slice(0,8)};return S.news}
@@ -2434,7 +2436,7 @@ async function newsPage(){
   tabs('news');const v=$('view');
   if(!SERVER){v.innerHTML='<p class="empty">News is available at twominuteapp.download.</p>';return}
   const draw=()=>{const {items,top}=S.news,rest=items.filter(x=>!top.includes(x)).slice(0,40);
-    v.innerHTML=(top.length?`<section class="sec nolink"><h2>Top Headlines</h2>${newsCards(top)}</section>`:'')
+    v.innerHTML=(top.length?`<section class="sec nolink">${brandH('Headlines')}${newsCards(top)}</section>`:'')
       +(rest.length?`<section class="sec nolink"><h2>Latest News</h2>${newsCards(rest,true)}</section>`:'')
       +(!items.length?'<p class="empty">No recent stories right now.</p>':'')};
   if(S.news)draw();else v.innerHTML='<p class="empty">Loading news…</p>';
@@ -2446,7 +2448,7 @@ function teamNewsHTML(a,name){
   if(!SERVER)return '<p class="empty">News is available at twominuteapp.download.</p>';
   if(!S.news)return S.newsFail?'<p class="empty">Couldn’t load news right now.</p>':'<p class="empty">Loading news…</p>';
   const L=S.news.items.filter(x=>(x.tm||[]).includes(a));
-  return L.length?`<section class="sec nolink"><h2>Latest News</h2>${newsCards(L)}</section>`:`<p class="empty">No recent stories about the ${esc(name)}.</p>`}
+  return L.length?`<section class="sec nolink">${brandH('News')}${newsCards(L)}</section>`:`<p class="empty">No recent stories about the ${esc(name)}.</p>`}
 function route(){
   const h=location.hash.slice(1);
   const main=['','live','scores','news','standings','playoffs','teams','players','settings','search'].includes(h);
