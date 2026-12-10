@@ -1902,7 +1902,7 @@ const awardsHTML=(A,B)=>{
     const k=g==='c'?'cap':/pro bowl/i.test(t)?'star':/all-pro/i.test(t)?'pro':'cup';return`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">${AW_SVG[k]}</svg>`};
   const row=([g,n,t,d])=>`<div class="awr"><i>${ic(g,t)}</i><div><b>${esc(titleCase(t))}</b>${d?`<span>${esc(det(t,d))}</span>`:''}</div>${n>1?`<em>${n}×</em>`:''}</div>`;
   const nfl=R.filter(r=>r[0]!=='c'),col=R.filter(r=>r[0]==='c');
-  return`<section class="sec nolink"><h2>Awards</h2>${nfl.length?(col.length?'<h3 class="h3">NFL</h3>':'')+nfl.map(row).join(''):''}${col.length?'<h3 class="h3">College</h3>'+col.map(row).join(''):''}</section>`};
+  return`<section class="sec nolink"><h2>Awards</h2>${nfl.length?(col.length?'<h3 class="h3">Pro</h3>':'')+nfl.map(row).join(''):''}${col.length?'<h3 class="h3">College</h3>'+col.map(row).join(''):''}</section>`};
 function lombardis(a){const n=sbWins(a);return n?`<p class="lombs" title="${n} Super Bowl title${n>1?'s':''}" aria-label="${n} Super Bowl title${n>1?'s':''}">${trophy(32).repeat(n)}</p>`:''}
 const STAGE={WC:'Wild Card',DIV:'Divisional',CC:'Conference',SB:'Super Bowl',LC:'League Title',PO:'Playoff'};
 const FOUNDED={ARI:1898,ATL:1965,BAL:1996,BUF:1959,CAR:1993,CHI:1920,CIN:1967,CLE:1944,DAL:1960,DEN:1959,DET:1928,GB:1919,HOU:1999,IND:1953,JAX:1993,KC:1959,LV:1960,LAC:1959,LAR:1936,MIA:1965,MIN:1960,NE:1959,NO:1966,NYG:1925,NYJ:1959,PHI:1933,PIT:1933,SF:1944,SEA:1974,TB:1974,TEN:1959,WSH:1932};

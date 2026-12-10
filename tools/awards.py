@@ -115,11 +115,20 @@ COLLEGE_LINK = re.compile(
     r"Citrus Bowl|Big Ten|Big 12|Big East|Pac-12|Pac-10|SEC|ACC|Mountain West|"
     r"Sun Belt|Conference USA|Mid-American|MAC |Ivy League|FCS|Division I|"
     r"conference|Freshman|national championship|National Champion", re.I)
-NFL_LINK = re.compile(r"Super Bowl|Pro Bowl|All-Pro|NFL|National Football League|"
-                      r"Pro Football|PFWA|AFC|NFC|" + "|".join(
-                          TEAMS.values()), re.I)
-COLLEGE_TEXT = re.compile(r"\b(NCAA|All-American|college|CFP|national champion|"
-                          r"Heisman|conference|Big Ten|Big 12|SEC|ACC|Pac-12|Freshman)\b", re.I)
+NFL_LINK = re.compile(r"Super Bowl|Pro Bowl|All-Pro|\bNFL\b|National Football League|"
+                      r"Pro Football|\bPFWA\b|\bAFC\b|\bNFC\b|" + "|".join(TEAMS.values()))
+NFL_TEXT = re.compile(r"\bNFL\b|Super Bowl|Pro Bowl|All-Pro|\bPFWA\b")
+COLLEGE_TEXT = re.compile(r"\bNCAA\b|\bCFP\b|\bFCS\b|\bFBS\b|All-America|\bAll-[A-Z]|college|"
+                          r"national champion|Heisman|Freshman|Newcomer|conference|\b(ACC|SEC|MAC|MW|AAC|"
+                          r"CAA|MVFC|Big Ten|Big 12|Big East|Pac-12|Pac-10|Sun Belt|C-USA|Ivy)\b|"
+                          r"Morris Trophy|Jacobs Blocking|Conerly Trophy|Bill Willis|Kent Hull|Vlade|"
+                          r"Mannelly|Joe Moore|Campbell Trophy|Senior Bowl|Shrine|Burlsworth|Wuerffel|"
+                          r"Thorpe|Butkus|Lott|Rimington|Outland|Biletnikoff|Doak Walker|O'Brien|"
+                          r"Maxwell|Walter Camp|Lombardi Award|Nagurski|Bednarik|Hornung|Ray Guy|Groza|"
+                          r"Golden Arm|Manning Award|Polynesian|Mackey|Johnny Rodgers|Tyler Rose|"
+                          r"Jet Award|Senior CLASS|Mosi Tatupu|Hendricks|All-Time All-American|Cliff Harris|"
+                          r"Gene Upshaw|GLIAC|Jerry Rice Award|Sammy Baugh|Harlon Hill|Walter Payton Award|"
+                          r"Buck Buchanan|Division II|Division III|NAIA|D-II", re.I)
 
 
 def highlights(text):
@@ -135,7 +144,8 @@ def highlights(text):
             break
         depth += s.count("{{") - s.count("}}")
         depth = max(depth, 0)
-        if s.startswith(";"):       # ";NFL records" and similar: stop, not awards
+        # ";NFL records" or a bold "NFL records" line: what follows is records, not awards
+        if s.startswith(";") or (not s.startswith("*") and re.search(r"records?\b", s, re.I)):
             break
         if s.startswith("*"):
             out.append(s.lstrip("*").strip())
@@ -186,7 +196,8 @@ def clean(s):
 def row(raw):
     links = " ".join(re.findall(r"\[\[([^\]|]*)", raw))
     txt = clean(raw)
-    if not txt or len(txt) > 140:
+    if (not txt or len(txt) > 140 or re.search(r":\s*[\d,.]+\s*$", txt)
+            or re.search(r"\brecord\b", txt, re.I)):
         return None
     m = re.match(r"^(\d+)\s*[×x]\s*(.*)$", txt)
     n, txt = (int(m.group(1)), m.group(2)) if m else (1, txt)
@@ -196,11 +207,12 @@ def row(raw):
         txt, detail = m.group(1).strip(), m.group(2).strip()
     if not txt:
         return None
-    college = bool(COLLEGE_LINK.search(links)) and not NFL_LINK.search(links)
-    if not links and COLLEGE_TEXT.search(txt):
-        college = True
-    if re.search(r"\bNFL\b|Super Bowl|Pro Bowl|All-Pro", txt):
+    if NFL_TEXT.search(txt):
         college = False
+    elif COLLEGE_TEXT.search(txt):
+        college = True
+    else:
+        college = bool(COLLEGE_LINK.search(links)) and not NFL_LINK.search(links)
     return ["c" if college else "n", n, txt, detail]
 
 
