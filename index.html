@@ -2435,7 +2435,8 @@ function newsCards(L,rows){
 async function newsPage(){
   tabs('news');const v=$('view');
   if(!SERVER){v.innerHTML='<p class="empty">News is available at twominuteapp.download.</p>';return}
-  const draw=()=>{const {items,top}=S.news,rest=items.filter(x=>!top.includes(x)).slice(0,40);
+  /* the top stories are picked by how many outlets cover them, then shown newest first, like everything else */
+  const draw=()=>{const {items}=S.news,top=S.news.top.slice().sort((x,y)=>y.d-x.d),rest=items.filter(x=>!top.includes(x)).slice(0,40);
     v.innerHTML=(top.length?`<section class="sec nolink">${brandH('Headlines')}${newsCards(top)}</section>`:'')
       +(rest.length?`<section class="sec nolink"><h2>Latest News</h2>${newsCards(rest,true)}</section>`:'')
       +(!items.length?'<p class="empty">No recent stories right now.</p>':'')};
