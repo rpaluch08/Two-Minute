@@ -4,8 +4,10 @@
 // - /api/bdl/... forwards to BALLDONTLIE's NFL API (play-by-play, rosters, injuries) the same way (secret BDL_KEY), cached 15s.
 // - /api/push/... and the once-a-minute cron run push alerts through the Hub Durable Object, which keeps the
 //   subscriptions, the VAPID keys (made on first use, never leave the server) and the last scoreboard it saw.
+// - /api/news merges NFL outlets' headline feeds (news.js), cached 10 minutes.
 import { makeVapid, sendPush } from './push.js';
 import { parseScoreboard, diffGames, wants, scoringBody } from './alerts.js';
+import { news } from './news.js';
 
 const HL = 'https://american-football.highlightly.net';
 const HL_OK = /^\/(matches|highlights|odds|standings)(\/[\w-]+)?$/;
@@ -23,6 +25,7 @@ export default {
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     if (url.pathname.startsWith('/api/hl/')) return highlightly(req, url, env, ctx);
     if (url.pathname.startsWith('/api/bdl/')) return balldontlie(req, url, env, ctx);
+    if (url.pathname === '/api/news') return news(req, ctx);
     if (url.pathname.startsWith('/api/push/')) {
       const path = url.pathname.slice('/api/push'.length);
       if (!['/key', '/sub', '/unsub', '/test'].includes(path)) return json({ error: 'Not found' }, 404);

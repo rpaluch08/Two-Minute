@@ -8,7 +8,7 @@ Ryan uses the app on his **phone** and has no external browser, so https://twomi
 
 - **Everything is in `index.html`** (~1,800 lines): CSS, markup and vanilla JS. There is no build step, no framework and no dependencies, apart from three.js r128 from cdnjs for the 3D stadiums. Keep it that way unless Ryan agrees to a change.
 - **Routing:** hash routes, handled in `route()`.
-  - Main tabs (no back button): `#live`, `#scores`, `#standings`, `#playoffs` (a sub-tab of Standings), `#teams`, `#players`, `#settings`, `#search`.
+  - Main tabs (no back button): `#live`, `#scores`, `#news`, `#standings`, `#playoffs` (a sub-tab of Standings), `#teams`, `#players`, `#settings`, `#search`.
   - Detail pages: `#game-ID`, `#team-ABBR`, `#team-ABBR-roster`, `#team-ABBR-history`, `#player-ID`, `#stadium-ABBR`, `#model-ABBR`.
   - Every non-main page has a back button.
   - Scrolling: a page opens at the top, and "back" restores the previous scroll position (`goingBack`).
@@ -60,6 +60,7 @@ Ryan uses the app on his **phone** and has no external browser, so https://twomi
   - "How to Watch" (TV, streaming, local, radio).
   - **Two Minute Summary** (renamed from Season Insights by Ryan, Dec 2026; the header is the header wordmark SVG, cloned from `svg.brand-logo`, followed by "Summary"; before kickoff, after How to Watch; FotMob's Insights, using only this season's data): up to four plain-English facts per team (`seasonInsights()`, `insightsHTML()`), team chip on the left, each fact in a neutral box with a team-color bar on its left edge (Ryan tried filled team-color boxes and white away boxes, then picked this). **Ryan's rule: never change a team color, unless it's too dark to see on the dark background; then use the team's alternate color, never white.** So bars use the exact club color in both modes, except in dark mode a color with contrast under 1.8 against the dark card (16 clubs: LV, CHI, HOU, CLE, NE, SEA, NYG, BAL, IND, WSH, GB, BUF, DAL, LAR, MIN, PHI) switches to its `CHIP_INK` color, or `INS_ALT` for the five without one (Ravens gold, Colts gray, Giants red, Vikings gold, Eagles silver). **When the two teams' bars look alike** (`insSame()`: CIELAB difference under 31, or both near-black), only the away team changes: **white in dark mode; in light mode its non-white alternate** (`CHIP_INK` incl. black, else `INS_ALT_L`, e.g. Packers gold, Bills red, Chiefs gold). Ryan's rule. Checks: win/loss streaks, last five, home or road record, scoring and defense over the last five, point-differential rank, one-score games, record against winning teams, best or worst quarter from the line scores, halftime comebacks and blown leads, division record, an earlier meeting this season, bye or short week, first or last in the NFL in key team stats (`INS_STATS`, needs `espnAll()`), and players in the NFL top three of leader categories (`INS_LEAD`, at most two per team). Each fact gets a score for how unusual it is; the best four per team are kept, one per kind. **Ryan wants 2–4 facts per team:** when a team has fewer than two standout facts, backups fill it to two (`B`/`bk()` in `seasonInsights`): a top- or bottom-five stat rank ("the third-most sacks"), a player ranked 4th–10th in a leader category, the earlier meeting from the loser's side, record and division place (with playoff seed), last game, a two-game streak, and the plain home or road record. Sentences are templates, so they're always accurate. Leaders and league stats load once per visit (`S.lead`, `S.tsAll`), then the page repaints (`S.lastHead`).
   - Other games from the same week.
+- **News tab** (Dec 2026, Ryan picked headlines from several outlets): `worker.js` routes `/api/news` to `news.js`, which fetches public RSS/Atom feeds (`FEEDS`: ESPN, CBS Sports, Yahoo Sports, Pro Football Talk, Pro Football Rumors, SB Nation), parses them without libraries (`parseFeed`), tags teams by nickname (`teams()`), merges newest first over the last four days with duplicates dropped (`merge`), and caches 10 minutes. The response's `src` shows each feed's story count or error, which is how to spot a dead feed URL. `newsPage()` in `index.html`: a big card for the first story with a photo, then rows with thumbnails, an All Teams/team filter (`S.newsTeam`), and stories open on the outlet's site in a new tab. **Each story names its outlet: Ryan accepted this exception to the no-source-credits rule for news.** Photos are hotlinked from the outlets' feeds; have the lawyer check this before launch (dropping images is the safe fallback). The feeds couldn't be fetched from the build container (its network blocks them), so `node tests/news.mjs` tests the parser on sample feeds only; check `src` on the live site. Ryan asked for more information on paid news services (option C).
 - **Standings:**
   - Computed with the **official NFL tiebreaker algorithm** (`nflStandings`), falling back to ESPN for net touchdowns and coin tosses.
   - Playoff teams get their own headers.
@@ -103,10 +104,11 @@ Ryan uses the app on his **phone** and has no external browser, so https://twomi
 
 ## Testing
 
-There's no test framework. Two scripts live in `tests/`:
+There's no test framework. These scripts live in `tests/`:
 
 - `node tests/tiebreakers.js` checks the computed playoff seeds against the real 2020–2024 seeds. All of them must say MATCH.
 - `node tests/history.js` checks `HIST` against the playoff games in `tests/games.csv` (1999 onward) and the 60 Super Bowl winners total.
+- `node tests/news.mjs` checks the news feed parser on sample RSS, WordPress and Atom feeds.
 - `python3 tests/ui_mock.py` runs Playwright against `index.html`, with mocked ESPN responses built from `tests/games.csv`. Adapt it to screenshot any page: change the hash, then call `page.screenshot`. Send Ryan a screenshot after visual changes.
 
 Check that the script parses after editing:
