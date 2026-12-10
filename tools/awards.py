@@ -16,7 +16,7 @@ Output: {"<espn id>": [[group, count, title, detail], ...]}
   title  e.g. "Super Bowl champion", "Pro Bowl", "First-team All-Pro"
   detail what follows in brackets, e.g. "LIV, LVII, LVIII" or "2018–2023"
 """
-import json, os, re, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
+import json, os, re, sys, tempfile, time, unicodedata, urllib.error, urllib.parse, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "awards.json")
@@ -83,11 +83,18 @@ def wiki(titles):
 
 
 def key(n):
+    n = unicodedata.normalize("NFKD", n)        # Piñeiro -> Pineiro
     return re.sub(r"[^a-z]", "", n.lower())
 
 
 def nosfx(n):
     return key(re.sub(r"\s+(jr\.?|sr\.?|ii|iii|iv|v)$", "", n.strip(), flags=re.I))
+
+
+def initial(n):
+    """Last name and first initial, so "Pat Surtain II" meets "Patrick Surtain II"."""
+    w = re.sub(r"\s+(jr\.?|sr\.?|ii|iii|iv|v)$", "", n.strip(), flags=re.I).split()
+    return "^" + key(w[0])[:1] + key(" ".join(w[1:])) if len(w) > 1 else None
 
 
 # ---- roster templates -> (team, name, article) ----
@@ -237,8 +244,14 @@ def main():
         for i, nm in espn:
             by.setdefault(key(nm), []).append(i)
             by.setdefault("~" + nosfx(nm), []).append(i)
+            by.setdefault(initial(nm), []).append(i)
+        # the initial fallback only when that last name and initial is unique on both rosters
+        wi = {}
+        for nm, _ in wplayers.get(a, []):
+            wi[initial(nm)] = wi.get(initial(nm), 0) + 1
         for nm, title in wplayers.get(a, []):
-            ids = by.get(key(nm)) or by.get("~" + nosfx(nm)) or []
+            ids = by.get(key(nm)) or by.get("~" + nosfx(nm)) or (
+                by.get(initial(nm)) if initial(nm) and wi[initial(nm)] == 1 else None) or []
             if len(ids) == 1:
                 matched[ids[0]] = title
             else:
