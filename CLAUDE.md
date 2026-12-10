@@ -98,7 +98,7 @@ Ryan uses the app on his **phone** and has no external browser, so https://twomi
 
 - **Headers in Title Case:** `capHeaders()` enforces it. Status text and labels use proper grammar (for example "Injured Reserve", "Out", "Practice Squad").
 - **Team abbreviations link to the team page:** `linkTeams()` does this, but it must skip SVGs, buttons, `.nolink`, and "GB" when it means games behind.
-- **Team colors:** circles and badges use the team's colors, with the team abbreviation next to the position. `CHIP_INK` overrides the white abbreviation: gold for GB, LAC, LAR and WSH, black for CIN, CAR and ATL, orange for CHI and CLE, silver for NE, LV and DAL, red for HOU and BUF, neon Action Green for SEA, orange for MIA (Ryan, Dec 2026). Navy for DEN, which shares CIN’s orange: Ryan wants the two told apart, so DEN must never be black (it was white before he picked blue).
+- **Team colors:** circles and badges use the team's colors, with the team abbreviation next to the position. `CHIP_INK` overrides the white abbreviation: gold for GB, LAC, LAR and WSH, black for CIN, CAR and ATL, orange for CHI and CLE, silver for NE, LV and DAL, red for HOU and BUF, neon Action Green for SEA, orange for MIA and yellow-gold for KC (Ryan, Dec 2026). Navy for DEN, which shares CIN’s orange: Ryan wants the two told apart, so DEN must never be black (it was white before he picked blue).
 - **When he corrects something visual, match his reference photo closely.** Don't reinterpret it.
 - He likes analogies and visuals when something is explained. Keep replies short; he reads on a phone.
 - **American spelling** everywhere, in replies and in the app (color, favorite, gray, canceled). Ryan lives in Brooklyn.
