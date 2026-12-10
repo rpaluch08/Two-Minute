@@ -390,8 +390,8 @@ function tbdTime(d){try{const p=new Intl.DateTimeFormat('en-US',{timeZone:'Ameri
 const CHIP_INK={GB:'#ffb612',LAC:'#ffc20e',LAR:'#ffd100',CIN:'#000',CAR:'#000',CHI:'#c83803',WSH:'#ffb612',ATL:'#000',CLE:'#ff3c00',NE:'#b0b7bc',HOU:'#e31837',LV:'#a5acaf',SEA:'#69be28',BUF:'#e0102f',DEN:'#002244',DAL:'#b0b7bc'};
 function chip(t,big){
   const a=t?.abbreviation||'',c=COL[a]||'3b4a41',dark=['NO','PIT'].includes(a),ink=CHIP_INK[a]||(dark?'#111':'#fff');
-  const img=S.mode==='live'&&t?.logo?`<img src="${esc(t.logo)}" alt="" loading="lazy" onerror="this.remove()">`:'';
-  return `<span class="chip${big?' big':''}"${DIVS[a]?` data-team="${esc(a)}" role="link" tabindex="0" aria-label="${esc(a)} team page"`:''} style="background:#${c};color:${ink}">${esc(a)}${img}</span>`;
+  /* team-color coins with the abbreviation (Ryan's pick, Dec 2026): no NFL logos */
+  return `<span class="chip${big?' big':''}"${DIVS[a]?` data-team="${esc(a)}" role="link" tabindex="0" aria-label="${esc(a)} team page"`:''} style="background:#${c};color:${ink}">${esc(a)}</span>`;
 }
 function tabs(on){if(on==='playoffs')on='standings';liveBadge();for(const k of ['live','scores','news','standings','teams','players','settings','search'])$('t-'+k).classList.toggle('on',k===on)}
 
