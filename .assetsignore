@@ -4,6 +4,7 @@
 .wrangler
 node_modules
 tests
+tools
 CLAUDE.md
 README.md
 wrangler.jsonc

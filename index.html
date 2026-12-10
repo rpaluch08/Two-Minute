@@ -228,6 +228,7 @@ details .lrow{grid-template-columns:auto minmax(0,1fr) auto}
 .hrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
 .hy2{font:700 15px var(--num);color:var(--mut)}.hres{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;min-width:0}.hres b{font-weight:600;font-size:14px}.hres small{flex-basis:100%;color:var(--mut);font-size:12px}
 .mvps{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:8px}.phero h1,.phero p,.phero .mvp b{text-shadow:0 1px 3px rgba(0,0,0,.45)}.mvp{display:flex;flex-direction:column;align-items:center;gap:1px}.mvp img{filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}.mvp b{font:700 11px/1 Inter,system-ui,sans-serif;color:#fff;opacity:.9}
+.awr{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}h2+.awr,.h3+.awr{border-top:0;padding-top:2px}.awr i{width:36px;height:36px;border-radius:10px;background:var(--bg);display:grid;place-items:center;color:var(--mut)}.awr i img{filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}.awr b{display:block;font-size:15px;line-height:1.25}.awr span{display:block;font-size:12px;color:var(--mut);margin-top:2px}.awr em{font:800 20px var(--num);font-style:normal}
 .hres .lomb{margin:-2px 0}.hrow.champ .hy2{color:#b8860b}.hrow.champ b{color:var(--ink)}
 .hst2{font-size:11px;font-weight:700;padding:3px 7px;border-radius:99px;background:var(--line);color:var(--mut);white-space:nowrap}
 .hst2.SB,.hst2.LC{background:#f3e3b3;color:#6b4f00}.hst2.CC{background:#dbe7f5;color:#234a78}.hst2.WC{background:#dcefe1;color:#1d6b3b}.hst2.DIV{background:#ebe2f6;color:#55307f}
@@ -1883,6 +1884,25 @@ const awKey=n=>String(n||'').toLowerCase().replace(/[^a-z]/g,'');
 const awards=(L,B)=>{if(!B)return[];if(!L._k)Object.defineProperty(L,'_k',{value:Object.fromEntries(Object.entries(L).map(([k,v])=>[awKey(k),v]))});const m=L._k[awKey(B.nm)];if(!m)return[];const[p,...y]=m,pa=B.pa;return(!pa||POSG[pa]===POSG[p])?y:[]};
 /* banner medals in this order: league MVP (gold, blue), OPOY (gold, green), DPOY (gold, black), Super Bowl MVP (silver, red, labeled "SB 58") */
 const mvpRow=B=>{const md=(src,l)=>`<span class="mvp"><img src="${src}" height="30" width="23" alt=""><b>${l}</b></span>`,h=[[MVP,'mvp'],[OPOY,'opoy'],[DPOY,'dpoy'],[SBMVP,'sbmvp']].map(([L,f])=>awards(L,B).map(y=>md(f+'.svg',L===SBMVP?'SB '+y:y)).join('')).join('');return h?`<div class="mvps nolink">${h}</div>`:''};
+/* Awards section at the bottom of the player page: every honor in the player's Wikipedia infobox, imported by tools/awards.py into
+   awards.json ({espnId:[[group n|c, count, title, detail]]}), loaded once; players missing from it fall back to the four medal tables */
+const awardsData=()=>S.aw||(S.aw=fetch('awards.json').then(r=>r.ok?r.json():{}).catch(()=>{S.aw=null;return{}}));
+const ROMAN=s=>{const v={I:1,V:5,X:10,L:50,C:100};let n=0;for(let i=0;i<s.length;i++){const a=v[s[i]],b=v[s[i+1]]||0;n+=a<b?-a:a}return n};
+const AW_IMG=[[/super bowl champion/i,'ring.svg'],[/super bowl (mvp|most valuable)/i,'sbmvp.svg'],[/offensive player of the year/i,'opoy.svg'],[/defensive player of the year/i,'dpoy.svg'],[/^(ap )?(nfl )?(most valuable player|mvp)$/i,'mvp.svg']];
+const AW_SVG={star:'<path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" fill="#e5b22a"/>',
+  pro:'<circle cx="12" cy="12" r="10" fill="#e5b22a"/><path d="M12 5.5l1.9 3.9 4.3.5-3.2 3 .9 4.2L12 15l-3.9 2.1.9-4.2-3.2-3 4.3-.5z" fill="#fff"/>',
+  cup:'<path d="M7 3h10v3h3v2a5 5 0 0 1-4.3 5 5 5 0 0 1-2.7 2.3V18h3v3H8v-3h3v-2.7A5 5 0 0 1 8.3 13 5 5 0 0 1 4 8V6h3zm-1 5c0 1 .6 2.1 1.5 2.6L7 8zm12 0h-1l-.5 2.6c.9-.5 1.5-1.6 1.5-2.6z" fill="#e5b22a"/>',
+  cap:'<path d="M12 4L1.5 9 12 14l8.5-4v6h1.5V9zM5.5 12.6V16c0 1.8 3 3.5 6.5 3.5s6.5-1.7 6.5-3.5v-3.4L12 15.7z" fill="currentColor"/>'};
+const awardsHTML=(A,B)=>{
+  let R=A&&A.length?A:[[MVP,'NFL Most Valuable Player'],[OPOY,'NFL Offensive Player of the Year'],[DPOY,'NFL Defensive Player of the Year'],[SBMVP,'Super Bowl MVP']].map(([L,t])=>{const y=awards(L,B);return y.length?['n',y.length,t,y.map(v=>L===SBMVP?'SB '+v:v).join(', ')]:null}).filter(Boolean);
+  if(!R.length)return'';
+  /* Super Bowls as plain numbers, like the banner medals ("SB 58"), not Roman numerals */
+  const det=(t,d)=>/super bowl/i.test(t)?d.split(/\s*,\s*/).map(x=>/^[IVXLC]+$/.test(x)?'SB '+ROMAN(x):x).join(', '):d;
+  const ic=(g,t)=>{const m=AW_IMG.find(x=>x[0].test(t));if(m)return`<img src="${m[1]}" alt="" height="30" width="${m[1]==='ring.svg'?27:23}">`;
+    const k=g==='c'?'cap':/pro bowl/i.test(t)?'star':/all-pro/i.test(t)?'pro':'cup';return`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">${AW_SVG[k]}</svg>`};
+  const row=([g,n,t,d])=>`<div class="awr"><i>${ic(g,t)}</i><div><b>${esc(titleCase(t))}</b>${d?`<span>${esc(det(t,d))}</span>`:''}</div>${n>1?`<em>${n}×</em>`:''}</div>`;
+  const nfl=R.filter(r=>r[0]!=='c'),col=R.filter(r=>r[0]==='c');
+  return`<section class="sec nolink"><h2>Awards</h2>${nfl.length?(col.length?'<h3 class="h3">NFL</h3>':'')+nfl.map(row).join(''):''}${col.length?'<h3 class="h3">College</h3>'+col.map(row).join(''):''}</section>`};
 function lombardis(a){const n=sbWins(a);return n?`<p class="lombs" title="${n} Super Bowl title${n>1?'s':''}" aria-label="${n} Super Bowl title${n>1?'s':''}">${trophy(32).repeat(n)}</p>`:''}
 const STAGE={WC:'Wild Card',DIV:'Divisional',CC:'Conference',SB:'Super Bowl',LC:'League Title',PO:'Playoff'};
 const FOUNDED={ARI:1898,ATL:1965,BAL:1996,BUF:1959,CAR:1993,CHI:1920,CIN:1967,CLE:1944,DAL:1960,DEN:1959,DET:1928,GB:1919,HOU:1999,IND:1953,JAX:1993,KC:1959,LV:1960,LAC:1959,LAR:1936,MIA:1965,MIN:1960,NE:1959,NO:1966,NYG:1925,NYJ:1959,PHI:1933,PIT:1933,SF:1944,SEA:1974,TB:1974,TEN:1959,WSH:1932};
@@ -2069,18 +2089,17 @@ function rosterHTML(a,R){
     ${g.items.sort((x,y)=>String(x.pos).localeCompare(String(y.pos))||(+x.j||99)-(+y.j||99)).map(p=>`<a class="lrow" href="#player-${esc(p.id)}">${pChip(p.j,a)}<span><strong>${esc(p.nm)}</strong><br><span class="muted">${esc(p.pos||'')}${p.age?' · Age '+esc(p.age):''}</span></span>${p.inj?`<span class="tag inj">${esc(p.inj)}</span>`:''}</a>`).join('')}</details>`).join('')}</section>`;
 }
 /* player page: bio, this season's stats by category, career totals and the game log */
-/* a team's logo: from this season's games, else ESPN's logo path */
 async function playerPage(id){
   tabs('players');
   if(S.mode!=='live'){$('view').innerHTML='<p class="empty">Player stats aren’t available right now.</p>';return}
   $('view').innerHTML='<p class="empty">Loading player…</p>';
-  const [b,s,l]=await Promise.allSettled([cached('pb2.'+id,12*36e5,()=>ej(`${ESPNW}/athletes/${id}`).then(j=>{const p=j.athlete||j;return{nm:p.displayName||p.fullName,ln:p.lastName,pos:p.position?.displayName||p.position?.name,pa:p.position?.abbreviation,j:p.jersey,t:ALIAS[p.team?.abbreviation]||p.team?.abbreviation,tn:p.team?.displayName,age:p.age,ht:p.displayHeight,wt:p.displayWeight,exp:p.displayExperience||(p.experience?.years!=null?p.experience.years+' yrs':''),col:p.college?.name,st:p.status?.name,inj:(p.injuries||[]).map(i=>[i.status,i.details?.type||i.type?.description||''].filter(Boolean).join(' · '))[0]||''}})),
+  const [b,s,l,aw]=await Promise.allSettled([cached('pb2.'+id,12*36e5,()=>ej(`${ESPNW}/athletes/${id}`).then(j=>{const p=j.athlete||j;return{nm:p.displayName||p.fullName,ln:p.lastName,pos:p.position?.displayName||p.position?.name,pa:p.position?.abbreviation,j:p.jersey,t:ALIAS[p.team?.abbreviation]||p.team?.abbreviation,tn:p.team?.displayName,age:p.age,ht:p.displayHeight,wt:p.displayWeight,exp:p.displayExperience||(p.experience?.years!=null?p.experience.years+' yrs':''),col:p.college?.name,st:p.status?.name,inj:(p.injuries||[]).map(i=>[i.status,i.details?.type||i.type?.description||''].filter(Boolean).join(' · '))[0]||''}})),
     cached('ps.'+id,36e5,()=>ej(`${ESPNW}/athletes/${id}/stats`).then(j=>(j.categories||[]).map(c=>{const cur=(c.statistics||[]).find(x=>x.season?.year===SEASON)||(c.statistics||[]).slice(-1)[0];return{n:c.displayName||c.name,labels:c.labels||[],dn:c.displayNames||[],cur:cur?.stats||[],yr:cur?.season?.year,tot:c.totals||[]}}))),
     cached('pl3.'+id,36e5,()=>ej(`${ESPNW}/athletes/${id}/gamelog?season=${SEASON}`).then(j=>{
       /* which stat category each column belongs to, so defense columns can be told apart */
       const cat=[];for(const c of j.categories||[])for(let k=0;k<(c.count||0);k++)cat.push(c.name||c.displayName||'');const st=(j.seasonTypes||[]).find(x=>/regular/i.test(x.displayName||''))||j.seasonTypes?.[0];const evs=[];
       for(const c of st?.categories||[])for(const e of c.events||[])evs.push({id:e.eventId,stats:e.stats});
-      return{labels:j.labels||[],names:j.names||[],dn:j.displayNames||[],cat:cat.length===(j.labels||[]).length?cat:null,ev:evs.map(e=>{const m=j.events?.[e.id]||{};return{id:e.id,wk:m.week,at:m.atVs,opp:ALIAS[m.opponent?.abbreviation]||m.opponent?.abbreviation,res:m.gameResult,sc:m.score,stats:e.stats}})}}))]);
+      return{labels:j.labels||[],names:j.names||[],dn:j.displayNames||[],cat:cat.length===(j.labels||[]).length?cat:null,ev:evs.map(e=>{const m=j.events?.[e.id]||{};return{id:e.id,wk:m.week,at:m.atVs,opp:ALIAS[m.opponent?.abbreviation]||m.opponent?.abbreviation,res:m.gameResult,sc:m.score,stats:e.stats}})}})),awardsData()]);
   if(location.hash!=='#player-'+id)return;
   const B=b.status==='fulfilled'?b.value:null;let ST=s.status==='fulfilled'?s.value:[],GL=l.status==='fulfilled'?l.value:null;
   /* offensive players and specialists show no defense stats: drop defensive categories and game-log columns */
@@ -2111,6 +2130,7 @@ async function playerPage(id){
   h+=playerHeatHTML(B,GL);
   const career=ST.filter(c=>any(c,c.tot));
   if(career.length)h+=`<section class="sec"><h2>Career totals</h2>${career.map(c=>`<h3 class="h3">${esc(c.n)}</h3><div class="tiles">${c.labels.map((lb,i)=>c.tot[i]&&c.tot[i]!=='-'?`<div><b>${esc(c.tot[i])}</b><span>${esc(lb)}</span></div>`:'').join('')}</div>`).join('')}</section>`;
+  h+=awardsHTML(aw.status==='fulfilled'?aw.value?.[id]:null,B);
   $('view').innerHTML=h;
   /* play-by-play for the heat map loads in the background and only that section is redrawn */
   if(HEAT_POS[B.pa]&&GL?.ev?.length&&!GL.ev.every(e=>pbGet(e.id))){const ids=GL.ev.map(e=>e.id),q=[...ids];let last=0;

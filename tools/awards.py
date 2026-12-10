@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+"""Rebuild awards.json: every honor in each current NFL player's Wikipedia
+infobox ("Career highlights and awards"), keyed by ESPN athlete id.
+
+Run it again each year once the Pro Bowl, All-Pro teams and AP awards are out
+(January to February), and whenever rosters have changed a lot:
+
+    python3 tools/awards.py            # writes awards.json in the repo root
+
+Standard library only. It asks Wikipedia for about 60 pages in batches, slowly,
+and backs off when told to.
+
+Output: {"<espn id>": [[group, count, title, detail], ...]}
+  group  "n" (NFL) or "c" (college)
+  count  number of times (1 when the infobox gives none)
+  title  e.g. "Super Bowl champion", "Pro Bowl", "First-team All-Pro"
+  detail what follows in brackets, e.g. "LIV, LVII, LVIII" or "2018–2023"
+"""
+import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "awards.json")
+UA = "awards-import-script/1.0 (yearly batch, low rate)"
+
+TEAMS = {
+    "ARI": "Arizona Cardinals", "ATL": "Atlanta Falcons", "BAL": "Baltimore Ravens",
+    "BUF": "Buffalo Bills", "CAR": "Carolina Panthers", "CHI": "Chicago Bears",
+    "CIN": "Cincinnati Bengals", "CLE": "Cleveland Browns", "DAL": "Dallas Cowboys",
+    "DEN": "Denver Broncos", "DET": "Detroit Lions", "GB": "Green Bay Packers",
+    "HOU": "Houston Texans", "IND": "Indianapolis Colts", "JAX": "Jacksonville Jaguars",
+    "KC": "Kansas City Chiefs", "LV": "Las Vegas Raiders", "LAC": "Los Angeles Chargers",
+    "LAR": "Los Angeles Rams", "MIA": "Miami Dolphins", "MIN": "Minnesota Vikings",
+    "NE": "New England Patriots", "NO": "New Orleans Saints", "NYG": "New York Giants",
+    "NYJ": "New York Jets", "PHI": "Philadelphia Eagles", "PIT": "Pittsburgh Steelers",
+    "SF": "San Francisco 49ers", "SEA": "Seattle Seahawks", "TB": "Tampa Bay Buccaneers",
+    "TEN": "Tennessee Titans", "WSH": "Washington Commanders",
+}
+
+
+def get(url, tries=8):
+    wait = 5
+    for _ in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.load(r)
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
+            print("  retry in %ss (%s)" % (wait, e), file=sys.stderr)
+            time.sleep(wait)
+            wait = min(wait * 2, 120)
+    raise SystemExit("gave up on " + url)
+
+
+def wiki(titles):
+    """Current wikitext of up to 50 pages, as {asked title: text}."""
+    q = {"action": "query", "prop": "revisions", "rvprop": "content", "rvslots": "main",
+         "redirects": "1", "titles": "|".join(titles), "format": "json",
+         "formatversion": "2", "maxlag": "5"}
+    d = get("https://en.wikipedia.org/w/api.php?" + urllib.parse.urlencode(q))["query"]
+    hop = {}
+    for k in ("normalized", "redirects"):
+        for x in d.get(k, []):
+            hop[x["from"]] = x["to"]
+    text = {p["title"]: p["revisions"][0]["slots"]["main"]["content"]
+            for p in d.get("pages", []) if p.get("revisions")}
+    out = {}
+    for t in titles:
+        u, seen = t, set()
+        while u in hop and u not in seen:
+            seen.add(u)
+            u = hop[u]
+        if u in text:
+            out[t] = text[u]
+    time.sleep(2)
+    return out
+
+
+def key(n):
+    return re.sub(r"[^a-z]", "", n.lower())
+
+
+def nosfx(n):
+    return key(re.sub(r"\s+(jr\.?|sr\.?|ii|iii|iv|v)$", "", n.strip(), flags=re.I))
+
+
+# ---- roster templates -> (team, name, article) ----
+
+def roster_players(text):
+    for m in re.finditer(r"\{\{\s*NFLplayer\s*\|([^{}]*)\}\}", text):
+        parts = [p.strip() for p in m.group(1).split("|")]
+        pos = [p for p in parts if "=" not in p]
+        named = dict(p.split("=", 1) for p in parts if "=" in p)
+        if len(pos) < 2:
+            continue
+        name = pos[1]
+        title = named.get("link") or named.get("l") or (
+            "%s (%s)" % (name, named["d"]) if named.get("d") else name)
+        yield name, title
+
+
+# ---- infobox highlights -> rows ----
+
+COLLEGE_LINK = re.compile(
+    r"football|NCAA|College|All-America|Heisman|Maxwell Award|Walter Camp|O'Brien|"
+    r"Biletnikoff|Doak Walker|Outland|Lombardi Award|Bednarik|Nagurski|Butkus|Thorpe|"
+    r"Lott|Rimington|Mackey|Ray Guy|Groza|Golden Arm|Manning Award|Hornung|Hendricks|"
+    r"Polynesian|Rose Bowl|Sugar Bowl|Orange Bowl|Cotton Bowl|Fiesta Bowl|Peach Bowl|"
+    r"Citrus Bowl|Big Ten|Big 12|Big East|Pac-12|Pac-10|SEC|ACC|Mountain West|"
+    r"Sun Belt|Conference USA|Mid-American|MAC |Ivy League|FCS|Division I|"
+    r"conference|Freshman|national championship|National Champion", re.I)
+NFL_LINK = re.compile(r"Super Bowl|Pro Bowl|All-Pro|NFL|National Football League|"
+                      r"Pro Football|PFWA|AFC|NFC|" + "|".join(
+                          TEAMS.values()), re.I)
+COLLEGE_TEXT = re.compile(r"\b(NCAA|All-American|college|CFP|national champion|"
+                          r"Heisman|conference|Big Ten|Big 12|SEC|ACC|Pac-12|Freshman)\b", re.I)
+
+
+def highlights(text):
+    """The raw lines of the infobox's highlights field, records left out."""
+    m = re.search(r"\|\s*highlights\s*=", text)
+    if not m:
+        return []
+    rest = text[m.end():]
+    out, depth = [], 0
+    for line in rest.split("\n"):
+        s = line.strip()
+        if depth == 0 and (re.match(r"\|\s*[a-z_ ]+\s*=", s) or s.startswith("}}")):
+            break
+        depth += s.count("{{") - s.count("}}")
+        depth = max(depth, 0)
+        if s.startswith(";"):       # ";NFL records" and similar: stop, not awards
+            break
+        if s.startswith("*"):
+            out.append(s.lstrip("*").strip())
+    return out
+
+
+def strip_tags(s):
+    s = re.sub(r"<!--.*?-->", "", s, flags=re.S)
+    s = re.sub(r"<ref[^>/]*/>", "", s)
+    s = re.sub(r"<ref[^>]*>.*?</ref>", "", s, flags=re.S)
+    s = re.sub(r"<ref[^>]*>.*$", "", s)
+    return s
+
+
+def untemplate(s):
+    keep = {"small", "nowrap", "nobr", "abbr", "sc", "smallcaps", "lang"}
+    for _ in range(6):
+        def rep(m):
+            parts = m.group(1).split("|")
+            name = parts[0].strip().lower()
+            if name in keep and len(parts) > 1:
+                return parts[1]
+            if name in ("snd", "spaced ndash", "ndash", "spnd"):
+                return " – "
+            if name in ("mdash",):
+                return "—"
+            return ""
+        s2 = re.sub(r"\{\{([^{}]*)\}\}", rep, s)
+        if s2 == s:
+            break
+        s = s2
+    return s
+
+
+def clean(s):
+    s = strip_tags(s)
+    s = untemplate(s)
+    s = re.sub(r"\[\[(?:[^\]|]*\|)?([^\]]*)\]\]", r"\1", s)
+    s = re.sub(r"\[https?://\S+\s([^\]]*)\]", r"\1", s)
+    s = re.sub(r"'{2,}", "", s)
+    s = re.sub(r"<[^>]+>", "", s)
+    s = (s.replace("&nbsp;", " ").replace("&ndash;", "–").replace("&mdash;", "—")
+          .replace("&times;", "×").replace("&amp;", "&"))
+    s = re.sub(r"\s+", " ", s).strip(" ,;")
+    return s
+
+
+def row(raw):
+    links = " ".join(re.findall(r"\[\[([^\]|]*)", raw))
+    txt = clean(raw)
+    if not txt or len(txt) > 140:
+        return None
+    m = re.match(r"^(\d+)\s*[×x]\s*(.*)$", txt)
+    n, txt = (int(m.group(1)), m.group(2)) if m else (1, txt)
+    detail = ""
+    m = re.match(r"^(.*?)\s*\((.*)\)\s*$", txt)
+    if m:
+        txt, detail = m.group(1).strip(), m.group(2).strip()
+    if not txt:
+        return None
+    college = bool(COLLEGE_LINK.search(links)) and not NFL_LINK.search(links)
+    if not links and COLLEGE_TEXT.search(txt):
+        college = True
+    if re.search(r"\bNFL\b|Super Bowl|Pro Bowl|All-Pro", txt):
+        college = False
+    return ["c" if college else "n", n, txt, detail]
+
+
+def main():
+    print("rosters…", file=sys.stderr)
+    tpl = {a: "Template:%s roster" % nm for a, nm in TEAMS.items()}
+    texts = wiki(list(tpl.values()))
+    wplayers = {}
+    for a, t in tpl.items():
+        if t not in texts:
+            print("  no roster template for", a, file=sys.stderr)
+            continue
+        wplayers[a] = list(roster_players(texts[t]))
+
+    print("ESPN rosters…", file=sys.stderr)
+    matched, missed = {}, []
+    for a in TEAMS:
+        j = get("https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/%s/roster" % a.lower())
+        espn = [(it["id"], it.get("displayName") or it.get("fullName", ""))
+                for g in j.get("athletes", []) for it in g.get("items", [])]
+        by = {}
+        for i, nm in espn:
+            by.setdefault(key(nm), []).append(i)
+            by.setdefault("~" + nosfx(nm), []).append(i)
+        for nm, title in wplayers.get(a, []):
+            ids = by.get(key(nm)) or by.get("~" + nosfx(nm)) or []
+            if len(ids) == 1:
+                matched[ids[0]] = title
+            else:
+                missed.append("%s %s" % (a, nm))
+        time.sleep(0.3)
+    print("  matched %d, unmatched %d" % (len(matched), len(missed)), file=sys.stderr)
+
+    print("player pages…", file=sys.stderr)
+    titles = sorted(set(matched.values()))
+    pages = {}
+    for i in range(0, len(titles), 50):
+        pages.update(wiki(titles[i:i + 50]))
+        print("  %d/%d" % (min(i + 50, len(titles)), len(titles)), file=sys.stderr)
+
+    out = {}
+    for pid, title in sorted(matched.items(), key=lambda x: int(x[0])):
+        text = pages.get(title)
+        if not text or "Infobox" not in text:
+            continue
+        rows = [r for r in (row(x) for x in highlights(text)) if r]
+        if rows:
+            out[pid] = rows
+    with open(OUT, "w") as f:
+        json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+        f.write("\n")
+    print("wrote %s: %d players with honors" % (OUT, len(out)), file=sys.stderr)
+    if missed:
+        print("unmatched roster names:", ", ".join(missed[:60]),
+              "…" if len(missed) > 60 else "", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()
