@@ -135,7 +135,10 @@ COLLEGE_TEXT = re.compile(r"\bNCAA\b|\bCFP\b|\bFCS\b|\bFBS\b|All-America|\bAll-[
                           r"Golden Arm|Manning Award|Polynesian|Mackey|Johnny Rodgers|Tyler Rose|"
                           r"Jet Award|Senior CLASS|Mosi Tatupu|Hendricks|All-Time All-American|Cliff Harris|"
                           r"Gene Upshaw|GLIAC|Jerry Rice Award|Sammy Baugh|Harlon Hill|Walter Payton Award|"
-                          r"Buck Buchanan|Division II|Division III|NAIA|D-II", re.I)
+                          r"Buck Buchanan|Division II|Division III|NAIA|D-II|\bBowl\b|Elite 11|Vanier|"
+                          r"Archie Griffin|Tatum|Bobby Bowden|Dudley Award|Pop Warner|Swede|Lourie|"
+                          r"Hardman|MIAA|\bGAC\b|Metras|Cornish|Lambert Trophy|Warfield Trophy|"
+                          r"Ozzie Newsome|Mu[nñ]oz Award|Disney Spirit|Maurice Bassett", re.I)
 
 
 def highlights(text):
@@ -143,19 +146,38 @@ def highlights(text):
     m = re.search(r"\|\s*highlights\s*=", text)
     if not m:
         return []
-    rest = text[m.end():]
-    out, depth = [], 0
+    rest = re.sub(r"<!--.*?-->", "", text[m.end():], flags=re.S)
+    out, depth = [], 1          # 1: inside the infobox template
     for line in rest.split("\n"):
-        s = line.strip()
-        if depth == 0 and (re.match(r"\|\s*[a-z_ ]+\s*=", s) or s.startswith("}}")):
-            break
-        depth += s.count("{{") - s.count("}}")
-        depth = max(depth, 0)
+        s, d, ln, i, stop = line.strip(), depth, 0, 0, False
+        # walk the line: it ends where the infobox closes ("}}") or the next field starts ("|pfr=")
+        while i < len(s):
+            two = s[i:i + 2]
+            if two == "{{":
+                d += 1; i += 2; continue
+            if two == "}}":
+                d -= 1
+                if d == 0:
+                    s, stop = s[:i], True
+                    break
+                i += 2; continue
+            if two == "[[":
+                ln += 1; i += 2; continue
+            if two == "]]":
+                ln = max(ln - 1, 0); i += 2; continue
+            if s[i] == "|" and d == 1 and ln == 0 and re.match(r"\|\s*[a-z_0-9 ]+\s*=", s[i:]):
+                s, stop = s[:i], True
+                break
+            i += 1
+        s = s.strip()
         # ";NFL records" or a bold "NFL records" line: what follows is records, not awards
         if s.startswith(";") or (not s.startswith("*") and re.search(r"records?\b", s, re.I)):
             break
         if s.startswith("*"):
             out.append(s.lstrip("*").strip())
+        if stop:
+            break
+        depth = d
     return out
 
 
