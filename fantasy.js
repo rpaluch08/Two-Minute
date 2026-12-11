@@ -13,7 +13,7 @@ export const STATE = /^[A-Za-z0-9-]{16,64}$/;
 export function yahooLogin(url, env) {
   const s = url.searchParams.get('s') || '';
   if (!STATE.test(s)) return new Response('Bad request', { status: 400 });
-  const q = new URLSearchParams({ client_id: env.YAHOO_ID.trim(), redirect_uri: YAHOO_CB, response_type: 'code', state: s, language: 'en-us' });
+  const q = new URLSearchParams({ client_id: env.YAHOO_ID.trim(), redirect_uri: YAHOO_CB, response_type: 'code', scope: 'fspt-r', state: s, language: 'en-us' }); // fspt-r: Fantasy Sports, read
   return Response.redirect(`${AUTH}?${q}`, 302);
 }
 
@@ -79,7 +79,9 @@ export async function yahooImport(code, env) {
     const r = await fetch(`${API}/${p}?format=json`, { headers: { authorization: 'Bearer ' + t.access_token, accept: 'application/json', 'user-agent': UA } })
       .catch((e) => ({ ok: false, status: 0, text: async () => 'network: ' + e.message }));
     if (r.ok) return r.json();
-    throw new YErr('Couldn’t read your Yahoo teams right now. Try again in a minute.', stage, r.status, await r.text().catch(() => ''));
+    const e = new YErr('Couldn’t read your Yahoo teams right now. Try again in a minute.', stage, r.status, await r.text().catch(() => ''));
+    e.diag.tok = Object.keys(t).join(','); // the sign-in reply's field names (never their values), e.g. whether it carries an id_token
+    throw e;
   };
   const [teamsJ, leaguesJ] = await Promise.all([
     get('users;use_login=1/games;game_keys=nfl/teams', 'teams'),
