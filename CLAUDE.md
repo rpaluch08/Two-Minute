@@ -52,6 +52,7 @@ Ryan uses the app on his **phone** and has no external browser, so https://twomi
   - **Live Now** at the top, above the week header (Ryan, Dec 2026: there's no Live tab anymore; the Scores tab shows the live count). Live games show only here, not again in the week list.
   - Each live card (`liveCard()`) shows the score, clock, possession ball, timeouts and down and distance, a mini field (ball spot, direction, first-down line, red zone) and the last play.
 - **Game page:**
+  - While live: down and distance, the live card's mini field (`liveField()`) and the last play, under the score.
   - ESPN stats, leaders, scoring plays and drives (newest drive on top; the drive in progress shows once, as "In Progress", since ESPN lists it in both `previous` and `current`).
   - Highlightly win-probability chart, highlights and odds.
   - "How to Watch" (TV, streaming, local, radio).

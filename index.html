@@ -548,7 +548,8 @@ function head(g,d){
   <section class="hero"><a class="tm" href="#team-${esc(tA?.abbreviation)}">${chip(tA,1)}${esc(tA?.displayName)}${tA?.record?`<small>${esc(tA.record)}</small>`:''}</a>
    <div><div class="big-sc">${s?esc(s.a+' – '+s.h):'vs'}</div><div class="stx">${st.live?'<span class="dot"></span>':''}${esc(st.t)}${g.state?.description==='Scheduled'&&st.t!=='TBD'?' '+esc(tzLabel(g.date)):''}${v?'<small>'+esc(v)+'</small>':''}</div></div>
    <a class="tm" href="#team-${esc(tH?.abbreviation)}">${chip(tH,1)}${esc(tH?.displayName)}${tH?.record?`<small>${esc(tH.record)}</small>`:''}</a></section>`;
-  if(live(g)&&g.sit?.dd){const pos=[tA,tH].find(t=>String(t?.id)===String(g.sit.pos));h+=`<section class="sec sit">${pos?chip(pos):''}<span><strong>${esc(g.sit.dd)}</strong>${pos?` · ${esc(pos.abbreviation)} ball`:''}</span>${g.sit.rz?'<span class="tag">Red zone</span>':''}</section>`}
+  if(live(g)&&g.sit?.dd){const pos=[tA,tH].find(t=>String(t?.id)===String(g.sit.pos));/* the live card's mini field and last play, under the down and distance (Ryan, Dec 2026) */
+    h+=`<section class="sec"><div class="sit">${pos?chip(pos):''}<span><strong>${esc(g.sit.dd)}</strong>${pos?` · ${esc(pos.abbreviation)} ball`:''}</span>${g.sit.rz?'<span class="tag">Red zone</span>':''}</div>${g.state.description==='In progress'?liveField(g):''}${g.sit.lp?`<p class="lp"><span class="muted">Last play${g.sit.lpt?' · '+esc(g.sit.lpt):''}</span>${esc(g.sit.lp)}</p>`:''}</section>`}
   if(q.length)h+=`<section class="sec scroll"><table><tr><th>Team</th>${q.map(x=>`<th>${x[1]}</th>`).join('')}<th>T</th></tr>
    <tr><td>${esc(tA?.abbreviation)}</td>${q.map(([k])=>`<td>${esc(ls(sco[k])[2])}</td>`).join('')}<td><b>${esc(s?.a)}</b></td></tr>
    <tr><td>${esc(tH?.abbreviation)}</td>${q.map(([k])=>`<td>${esc(ls(sco[k])[1])}</td>`).join('')}<td><b>${esc(s?.h)}</b></td></tr></table></section>`;
