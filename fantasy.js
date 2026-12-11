@@ -84,7 +84,11 @@ export async function yahooImport(code, env) {
     throw e;
   };
   const [teamsJ, leaguesJ] = await Promise.all([
-    get('users;use_login=1/games;game_keys=nfl/teams', 'teams'),
+    get('users;use_login=1/games;game_keys=nfl/teams', 'teams').catch(async (e) => {
+      /* refused: try Yahoo's public NFL game info too, to tell "no fantasy access at all" from "no access to user data" */
+      if (e.diag) e.diag.probe = await get('game/nfl', 'probe').then(() => 'game/nfl ok', (x) => `game/nfl ${x.diag?.status}`);
+      throw e;
+    }),
     get('users;use_login=1/games;game_keys=nfl/leagues', 'leagues').catch(() => null),
   ]);
   const leagues = new Map(yCollect(leaguesJ, 'league_key').map((l) => [l.league_key, String(l.name || '')]));
