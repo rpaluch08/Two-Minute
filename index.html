@@ -508,8 +508,8 @@ document.addEventListener('click',e=>{const b=e.target.closest?.('[data-yimp],[d
 /* ---------- paste a roster (Ryan, Dec 2026: a stopgap while Yahoo approves the import). Copy the roster from any fantasy
    app or site and paste it: we look for NFL player names anywhere in the text, full names as whole words, "J. Allen" style
    only when the player's team is written next to it. Players found are listed with checkboxes before anything is followed,
-   and become the fantasy team (FOL.fx, src 'paste') like a Yahoo import. Behind the test switch for now (store 'beta': tap
-   the Command Center heading five times, or open the site with ?beta=1; ?beta=0 turns it off). ---------- */
+   and become the fantasy team (FOL.fx, src 'paste') like a Yahoo import. The test switch (store 'beta': tap the Command
+   Center heading five times, or open the site with ?beta=1; ?beta=0 turns it off) shows features not out yet: the Yahoo import. ---------- */
 const beta=()=>!!store.get('beta');
 {const b=new URLSearchParams(location.search).get('beta');if(b!=null){store.set('beta',b!=='0'&&b!=='off');history.replaceState(null,'',location.pathname+location.hash)}}
 let betaTaps=[];
@@ -568,9 +568,9 @@ function command(){
   let h=`<h1 class="cch tms">${logo} Command Center</h1>`;
   if(S.yimp?.length)h+=`<section class="sec nolink"><h2>Pick Your Fantasy Team</h2><div class="ccbtns" style="justify-content:flex-start">${S.yimp.map((t,i)=>`<button type="button" class="btn ghost" data-yteam="${i}">${esc(t.name)}${t.league?` · ${esc(t.league)}`:''}</button>`).join('')}</div></section>`;
   h+=pasteHTML();
-  /* fantasy imports stay behind the test switch until Yahoo approves the app (Dec 2026) */
+  /* the Yahoo import stays behind the test switch until Yahoo approves the app (Dec 2026); Paste Your Roster is for everyone */
   const yBtn=(S.yready&&beta()&&!FOL.fx?`<button type="button" class="btn ghost" data-yimp>Import Yahoo Fantasy Team</button>`:'')
-    +(beta()&&!FOL.fx&&!S.paste?`<button type="button" class="btn ghost" data-paste>Paste Your Roster</button>`:'');
+    +(!FOL.fx&&!S.paste?`<button type="button" class="btn ghost" data-paste>Paste Your Roster</button>`:'');
   const allRow=`<div class="frow"><span>All NFL Games</span>${bell('all','1','All NFL games')}</div>`;
   if(!folCount()){
     $('view').innerHTML=h+`<section class="sec ccempty"><span class="ccb">${BELL_SVG}</span><h2>All Your Games in One Place</h2>
