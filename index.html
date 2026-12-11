@@ -484,9 +484,10 @@ function command(){
      <p class="muted">Tap the bell on a game, a team, a division or a player. Their live games show up here, together, with the ball on the field, the last play and your players’ stats.</p>
      <div class="ccbtns"><a class="btn" href="#teams">Pick Teams and Divisions</a><a class="btn ghost" href="#scores">Find a Game</a><a class="btn ghost" href="#players">Find a Player</a></div></section>
      <section class="sec"><h2>Or Follow Everything</h2><div class="fol">${allRow}</div></section>`;return}
-  if(FOL.p.length)h+=`<section class="sec nolink"><h2>Your Players</h2>${playerRows()}</section>`;
   h+=L.length?`<section class="livetop"><h2 class="lhead"><i class="dot"></i>Live Now</h2><div class="lgrid">${L.map(liveCard).join('')}</div></section>`
     :`<section class="sec"><p class="muted ccnone">None of your games are live right now.</p></section>`;
+  /* your players: their own card, under the live games (Ryan, Dec 2026) */
+  if(FOL.p.length)h+=`<section class="sec nolink"><h2>Your Players</h2>${playerRows()}</section>`;
   if(soon.length)h+=`<div class="day">${L.length?'Up Next':(soon.length>1?'Next Games · ':'Next Game · ')+esc(new Date(soon[0].date).toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'}))}</div><div class="grid">${soon.map(card).join('')}</div>`;
   if(fin.length)h+=`<div class="day">Final</div><div class="grid">${fin.map(card).join('')}</div>`;
   /* everything you follow, each with its bell to unfollow */
