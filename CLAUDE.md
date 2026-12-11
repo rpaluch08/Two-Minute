@@ -16,7 +16,7 @@ Ryan uses the app on his **phone** and has no external browser, so https://twomi
   - `S.games` holds the season's games, normalized by `fromESPN(ev)`.
   - `S.pbp` holds compact play-by-play by game id.
   - `S.detail` caches game details.
-- **Caching:** `store.get/set` wraps localStorage with a `snap.` prefix. `cached(key, ms, fn)` is the fetch-and-cache helper. Bump the version in a cache key whenever its stored shape changes. Current keys:
+- **Caching:** `store.get/set` wraps localStorage with a `snap.` prefix. Phones allow about 5 MB per site and the caches fill it in days, so when a save doesn't fit, `store.set` clears every cache (`trimStore()`: any key not in `KEEP`; `season4` goes only if a `KEEP` save still doesn't fit) and tries again, and startup clears the caches once storage passes 1.5M characters. Before this (Dec 11 2026) a full storage silently dropped Ryan's pasted fantasy roster. **Add every new user setting's key to `KEEP`** (now `follow`, `alerts`, `beta`, `cfg`, `leadPos`, `leadSt.*`, `ystate`, `hl.noOdds`). `cached(key, ms, fn)` is the fetch-and-cache helper. Bump the version in a cache key whenever its stored shape changes. Current keys:
   - `season4`: all games.
   - `pbp3.<id>`: compact play-by-play, including player events.
   - `pb2.<id>`: player bio (includes `ln`, ESPN lastName, used for play-text name matching).

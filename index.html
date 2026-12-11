@@ -256,7 +256,15 @@ const DIVS={};for(const [d,t] of Object.entries({'AFC East':'BUF MIA NE NYJ','AF
 const ALIAS={WAS:'WSH',LA:'LAR',JAC:'JAX',LVR:'LV',OAK:'LV',SD:'LAC',STL:'LAR'};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
-const store={get(k){try{return JSON.parse(localStorage.getItem('snap.'+k))}catch(e){return null}},set(k,v){try{localStorage.setItem('snap.'+k,JSON.stringify(v))}catch(e){}}};
+/* Phone storage holds about 5 MB per site, and the caches (play-by-play, players, stat lists) fill it in a few days of browsing.
+   When a save doesn't fit, the caches are cleared and the save is tried again, so what you follow and pick is never lost.
+   KEEP lists those keys (anything else is a cache the app can fetch again): add new user settings to it. */
+const KEEP=/^snap\.(follow|alerts|beta|cfg|leadPos|leadSt\..+|ystate|hl\.noOdds)$/;
+const trimStore=(but,all)=>{try{for(const k of Object.keys(localStorage))if(k.startsWith('snap.')&&!KEEP.test(k)&&k!==but&&(all||k!=='snap.season4'))localStorage.removeItem(k)}catch(e){}};
+const store={get(k){try{return JSON.parse(localStorage.getItem('snap.'+k))}catch(e){return null}},
+  set(k,v){const K='snap.'+k,s=JSON.stringify(v),put=()=>{try{localStorage.setItem(K,s);return true}catch(e){return false}};
+    if(put())return;trimStore(K);if(put()||!KEEP.test(K))return;trimStore(K,true);put()}};
+try{let n=0;for(const k of Object.keys(localStorage))n+=k.length+(localStorage.getItem(k)||'').length;if(n>15e5)trimStore()}catch(e){}
 const cfg=Object.assign({key:'',via:'direct'},store.get('cfg')||{});
 /* On Cloudflare the server holds the Highlightly key and the app calls api/hl/...; on GitHub Pages the key comes from Settings. */
 const SERVER=/^https?:$/.test(location.protocol)&&!/github\.io$/.test(location.hostname)&&location.hostname!=='localhost',hasKey=()=>SERVER||!!cfg.key;
