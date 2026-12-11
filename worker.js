@@ -86,8 +86,12 @@ async function ranks(req, url, ctx) {
   const key = new Request(`https://cache.twominute/rank/${id}/${season}`), cache = caches.default;
   const hit = await cache.match(key).catch(() => null);
   if (hit) return hit;
-  const r = await fetch(`${CORE}/${season}/types/2/athletes/${id}/statistics?lang=en&region=us`, { cf: { cacheTtl: 3600 } }).catch(() => null);
-  if (!r || !r.ok) return json({ error: 'Not available' }, r?.status === 404 ? 404 : 502);
+  let r = null;
+  for (const path of ['statistics/0', 'statistics']) {
+    r = await fetch(`${CORE}/${season}/types/2/athletes/${id}/${path}?lang=en&region=us`, { cf: { cacheTtl: 3600 } }).catch(() => null);
+    if (r?.ok) break;
+  }
+  if (!r || !r.ok) return json({ error: 'Not available', status: r?.status || 0 }, r?.status === 404 ? 404 : 502);
   const j = await r.json().catch(() => null), out = {};
   for (const c of j?.splits?.categories || []) {
     const o = {};
