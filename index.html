@@ -38,7 +38,7 @@
 .cch{font:800 clamp(24px,7.4vw,30px)/1.05 var(--num);margin:4px 0 12px}
 .ccempty{text-align:center;padding:26px 16px}.ccempty .ccb{display:inline-grid;place-items:center;width:64px;height:64px;border-radius:50%;background:rgba(255,79,26,.12);color:var(--hot)}.ccempty .ccb svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ccempty h2{margin:12px 0 6px!important}.ccempty p{margin:0 auto 14px;max-width:340px}.ccbtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.ccbtns .btn{display:inline-flex;align-items:center;text-decoration:none}
-.fol{display:grid;gap:2px}.ptip{font-size:14px;margin:8px 0 4px;padding:8px 10px;border-radius:10px;background:rgba(255,79,26,.08)}.ptip b{color:var(--hot)}.ptxt{display:block;width:100%;box-sizing:border-box;min-height:150px;margin:4px 0 12px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit;font-size:16px;resize:vertical}.frow input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--hot)}.pname{display:flex;align-items:center;gap:10px;margin:12px 0;font-weight:600}.pname input{flex:1;min-width:0;min-height:42px;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit}.frow{display:flex;align-items:center;gap:10px;min-height:44px;border-bottom:1px solid var(--line)}.frow:last-child{border-bottom:0}.frow>span,.frow>a{flex:1;min-width:0;display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none;font-weight:600}.frow small{font-weight:400;color:var(--mut)}
+.fol{display:grid;gap:2px}.ccnudge p{margin:0 0 6px}.cclbl{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:12px 0 2px}.ccnudge .frow a>span{display:flex;flex-direction:column;min-width:0}.ccnudge .frow small{font-size:13px}.ptip{font-size:14px;margin:8px 0 4px;padding:8px 10px;border-radius:10px;background:rgba(255,79,26,.08)}.ptip b{color:var(--hot)}.ptxt{display:block;width:100%;box-sizing:border-box;min-height:150px;margin:4px 0 12px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit;font-size:16px;resize:vertical}.frow input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--hot)}.pname{display:flex;align-items:center;gap:10px;margin:12px 0;font-weight:600}.pname input{flex:1;min-width:0;min-height:42px;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit}.frow{display:flex;align-items:center;gap:10px;min-height:44px;border-bottom:1px solid var(--line)}.frow:last-child{border-bottom:0}.frow>span,.frow>a{flex:1;min-width:0;display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none;font-weight:600}.frow small{font-weight:400;color:var(--mut)}
 .ccnone{margin:0}
 .lgrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}.lcard{display:block;background:var(--card);border:1px solid var(--line);border-left:3px solid var(--hot);border-radius:14px;padding:10px 12px;text-decoration:none;color:inherit}
 .lhd{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.lhd .st{font-weight:800;color:var(--hot);border:0;padding:0;margin:0;min-height:0}.lrow2{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;padding:3px 0}.lrow2 b{font-weight:600}.lrow2.pos b{font-weight:800}
@@ -415,6 +415,8 @@ const isF=(k,v)=>k==='all'?FOL.all:k==='fx'?!!FOL.fx:(FOL[k]||[]).includes(Strin
 /* players (p, ESPN athlete ids; FOL.pi[id] = {n name, t team, pos, j jersey}) pull in their team's games */
 const pTeams=()=>FOL.p.map(i=>FOL.pi[i]?.t).filter(Boolean);
 const inCC=g=>FOL.all||FOL.g.includes(String(g.id))||[g.awayTeam,g.homeTeam].some(t=>{const a=teamA(t);return FOL.t.includes(a)||pTeams().includes(a)||grpsOf(a).some(x=>FOL.d.includes(x))});
+/* the next-game queue comes only from teams, divisions, conferences and games you follow, not from players' teams (Ryan, Dec 2026) */
+const nextQ=g=>FOL.all||FOL.g.includes(String(g.id))||[g.awayTeam,g.homeTeam].some(t=>{const a=teamA(t);return FOL.t.includes(a)||grpsOf(a).some(x=>FOL.d.includes(x))});
 const folCount=()=>FOL.g.length+FOL.t.length+FOL.d.length+FOL.p.length+(FOL.all?1:0);
 const PCTX={};
 /* what the alerts server matches: followed teams plus every team in a followed division or conference, and followed games */
@@ -565,7 +567,7 @@ function command(){
   tabs('command');yahooReady();yahooCheck();
   const by=(x,y)=>Date.parse(x.date)-Date.parse(y.date),mine=(S.games||[]).filter(inCC);
   /* with games live, Up Next lists the next four; with none live, only the next kickoff (games sharing it included) */
-  const L=mine.filter(live).sort(by),sched=mine.filter(g=>g.state?.description==='Scheduled'&&!live(g)).sort(by),soon=L.length?sched.slice(0,4):sched.filter(g=>g.date===sched[0].date),
+  const L=mine.filter(live).sort(by),sched=mine.filter(g=>g.state?.description==='Scheduled'&&!live(g)&&nextQ(g)).sort(by),soon=L.length?sched.slice(0,4):sched.filter(g=>g.date===sched[0].date),
     fin=mine.filter(g=>done(g)&&Date.now()-Date.parse(g.date)<108e6).sort((x,y)=>by(y,x));
   const logo=document.querySelector('svg.brand-logo')?.outerHTML||'Two Minute';
   let h=`<h1 class="cch tms">${logo} Command Center</h1>`;
@@ -585,6 +587,15 @@ function command(){
   /* your players: their own card, under the live games (Ryan, Dec 2026) */
   if(FOL.p.length)h+=`<section class="sec nolink"><h2>Your Players</h2>${playerRows()}</section>`;
   if(soon.length)h+=`<div class="day">${L.length?'Up Next':(soon.length>1?'Next Games · ':'Next Game · ')+esc(new Date(soon[0].date).toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'}))}</div><div class="grid">${soon.map(card).join('')}</div>`;
+  /* no team, division or conference followed: invite one, starting with your players' teams (or the teams playing next) */
+  if(!FOL.all&&!FOL.t.length&&!FOL.d.length){
+    const up=(S.games||[]).filter(g=>g.state?.description==='Scheduled'&&!live(g)).sort(by),nextOf=a=>up.find(g=>[g.awayTeam,g.homeTeam].some(t=>teamA(t)===a));
+    const pt=[...new Set(pTeams())],sug=(pt.length?pt:up[0]?[teamA(up[0].awayTeam),teamA(up[0].homeTeam)]:[]).map(a=>[a,nextOf(a)]).filter(x=>x[1]).sort((x,y)=>by(x[1],y[1])).slice(0,4);
+    const vs=(g,a)=>teamA(g.homeTeam)===a?'vs '+teamA(g.awayTeam):'at '+teamA(g.homeTeam),
+      when=g=>new Date(g.date).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+    h+=`<section class="sec nolink ccnudge"><h2>Never Miss Kickoff</h2><p class="muted">Follow a team, division or conference and its next game shows up here.</p>
+      ${sug.length?`<div class="cclbl">${pt.length?'Your Players’ Teams':'Playing Next'}</div><div class="fol">${sug.map(([a,g])=>`<div class="frow"><a href="#team-${esc(a)}">${chip({abbreviation:a})}<span>${esc(tName(a))}<small>${esc(vs(g,a))} · ${esc(when(g))}</small></span></a>${bell('t',a,tName(a))}</div>`).join('')}</div>`:''}
+      <div class="ccbtns" style="justify-content:flex-start;margin-top:12px"><a class="btn" href="#teams">Pick Teams and Divisions</a></div></section>`}
   if(fin.length)h+=`<div class="day">Final</div><div class="grid">${fin.map(card).join('')}</div>`;
   /* everything you follow, each with its bell to unfollow */
   const fx=FOL.fx,rows=[allRow,
