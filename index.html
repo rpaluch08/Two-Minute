@@ -470,7 +470,8 @@ async function espnGame(id){
     stats:(x=>x?x:null)(bt.length===2?(()=>{const [t1,t2]=bt;const m2=new Map((t2.statistics||[]).map(s=>[s.name,s]));return{t1:ab(t1.team),t2:ab(t2.team),rows:(t1.statistics||[]).map(s=>({label:s.label||s.name,v1:s.displayValue,v2:m2.get(s.name)?.displayValue}))}})():null),
     leaders:(j.leaders||[]).map(t=>({team:ab(t.team),rows:(t.leaders||[]).slice(0,3).map(l=>[l.displayName,l.leaders?.[0]?.athlete?.displayName,l.leaders?.[0]?.displayValue]).filter(r=>r[1])})).filter(t=>t.rows.length),
     scoring:(j.scoringPlays||[]).map(p=>({team:ab(p.team),type:p.type?.text||p.scoringType?.displayName,text:p.text,q:p.period?.number,clock:p.clock?.displayValue,as:p.awayScore,hs:p.homeScore})),
-    drives:[...(j.drives?.previous||[]),...(j.drives?.current?[j.drives.current]:[])].map(d=>({team:ab(d.team),result:d.displayResult||d.result,desc:d.description,score:!!d.isScore,plays:(d.plays||[]).map(p=>p.text).filter(Boolean)})),
+    /* during a game ESPN lists the drive in progress in both previous and current: keep it once, the current copy (it has the newest plays) */
+    drives:(()=>{const pv=j.drives?.previous||[],cu=j.drives?.current,k=d=>d?.id||[d?.team?.id,d?.start?.period?.number,d?.start?.clock?.displayValue,d?.start?.yardLine].join('|');return cu?[...pv.filter(d=>k(d)!==k(cu)),{...cu,now:1}]:pv})().map(d=>({team:ab(d.team),result:d.displayResult||d.result||(d.now?'In Progress':''),desc:d.description,score:!!d.isScore,plays:(d.plays||[]).map(p=>p.text).filter(Boolean)})),
     weather:j.gameInfo?.weather?.displayValue||'',attendance:j.gameInfo?.attendance||0
   };
 }
