@@ -31,7 +31,8 @@
 .bell svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .bell.on{color:var(--hot)}.bell.on svg{fill:currentColor}
 .bell.wide{width:auto;height:38px;padding:0 14px 0 10px;border:1px solid var(--line);color:var(--ink)}.bell.wide.on{border-color:var(--hot);color:var(--hot)}
-.tban .bell{color:#fff;background:rgba(0,0,0,.22);margin-left:auto;align-self:flex-start}.tban .bell.on{color:#fff}
+.thero .bell{color:#fff;background:rgba(0,0,0,.22);margin-left:auto;align-self:flex-start}.thero .bell.on{color:#fff}.phero>.pbell{align-self:flex-start}
+.prow{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}.prow:last-child{border-bottom:0}.prow>span:last-child{flex:1;min-width:0}.prow small{display:block;color:var(--mut);font-size:13px;margin-top:1px}.prow .pst{display:block;font:700 15px/1.3 var(--num);letter-spacing:.2px;margin-top:3px}.prow .live{color:var(--hot)}
 .hb{display:flex;align-items:center;justify-content:space-between;gap:8px}.h3.hb{margin:8px 0 0}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,16px);opacity:0;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:22px;font-weight:600;font-size:14px;line-height:1.3;transition:opacity .2s,transform .2s;pointer-events:none;z-index:60;width:max-content;max-width:88vw;text-align:center}.toast.show{opacity:1;transform:translate(-50%,0)}
 .cch{font:800 clamp(24px,7.4vw,30px)/1.05 var(--num);margin:4px 0 12px}
@@ -405,23 +406,28 @@ function tabs(on){if(on==='playoffs')on='standings';liveBadge();for(const k of [
 /* ---------- Two Minute Command Center (Ryan, Dec 2026): a bell, like FotMob's, follows a game (g), a team (t), a division or
    conference (d; college conferences later) or every NFL game (all). A game is in the Command Center if you follow it, either team,
    or a group either team is in. The same list picks your push alerts (Settings). Saved in localStorage 'follow'. ---------- */
-const FOL=(()=>{const f=store.get('follow');if(f)return Object.assign({g:[],t:[],d:[],all:false},f);
+const FOL=(()=>{const f=store.get('follow');if(f)return Object.assign({g:[],t:[],d:[],p:[],pi:{},all:false},f);
   /* first run: start from the teams picked in the old alerts settings */
-  const a=store.get('alerts')||{},n={g:[],t:a.all?[]:(a.teams||[]).slice(),d:[],all:!!a.all};store.set('follow',n);return n})();
+  const a=store.get('alerts')||{},n={g:[],t:a.all?[]:(a.teams||[]).slice(),d:[],p:[],pi:{},all:!!a.all};store.set('follow',n);return n})();
 const teamA=t=>ALIAS[t?.abbreviation]||t?.abbreviation;
 const grpsOf=a=>DIVS[a]?[DIVS[a],DIVS[a].slice(0,3)]:[];
 const isF=(k,v)=>k==='all'?FOL.all:(FOL[k]||[]).includes(String(v));
-const inCC=g=>FOL.all||FOL.g.includes(String(g.id))||[g.awayTeam,g.homeTeam].some(t=>{const a=teamA(t);return FOL.t.includes(a)||grpsOf(a).some(x=>FOL.d.includes(x))});
-const folCount=()=>FOL.g.length+FOL.t.length+FOL.d.length+(FOL.all?1:0);
+/* players (p, ESPN athlete ids; FOL.pi[id] = {n name, t team, pos, j jersey}) pull in their team's games */
+const pTeams=()=>FOL.p.map(i=>FOL.pi[i]?.t).filter(Boolean);
+const inCC=g=>FOL.all||FOL.g.includes(String(g.id))||[g.awayTeam,g.homeTeam].some(t=>{const a=teamA(t);return FOL.t.includes(a)||pTeams().includes(a)||grpsOf(a).some(x=>FOL.d.includes(x))});
+const folCount=()=>FOL.g.length+FOL.t.length+FOL.d.length+FOL.p.length+(FOL.all?1:0);
+const PCTX={};
 /* what the alerts server matches: followed teams plus every team in a followed division or conference, and followed games */
 const folTeams=()=>Object.keys(DIVS).filter(a=>FOL.t.includes(a)||grpsOf(a).some(x=>FOL.d.includes(x)));
-const subBody=s=>({sub:s.toJSON(),teams:folTeams(),games:FOL.g.slice(-50),all:FOL.all,ev:AL.ev});
+/* followed players get scoring alerts only: the server matches their name in the scoring play, for their own team */
+const subBody=s=>({sub:s.toJSON(),teams:folTeams(),games:FOL.g.slice(-50),players:FOL.p.map(i=>FOL.pi[i]).filter(x=>x?.n&&x.t).map(x=>({n:x.n,t:x.t})).slice(0,30),all:FOL.all,ev:AL.ev});
 const tName=a=>{for(const g of S.games||[])for(const t of [g.homeTeam,g.awayTeam])if(teamA(t)===a&&t.displayName)return t.displayName;return a};
 const gLabel=g=>`${teamA(g.awayTeam)} at ${teamA(g.homeTeam)}`;
 const BELL_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
 function bell(k,v,label,wide){const on=isF(k,v);
   return `<button type="button" class="bell${wide?' wide':''}${on?' on':''}" data-fk="${k}" data-fv="${esc(v)}" data-fl="${esc(label)}" aria-pressed="${on}" aria-label="${on?'Unfollow':'Follow'} ${esc(label)}">${BELL_SVG}${wide?`<span>${on?'Following':'Follow'}</span>`:''}</button>`}
 function toggleFollow(k,v){if(k==='all')FOL.all=!FOL.all;else{v=String(v);FOL[k]=FOL[k].includes(v)?FOL[k].filter(x=>x!==v):FOL[k].concat(v)}
+  if(k==='p'){if(FOL.p.includes(String(v)))FOL.pi[v]=PCTX[v]||FOL.pi[v]||{};else delete FOL.pi[v]}
   store.set('follow',FOL);syncAlerts();return isF(k,v)}
 /* finished games drop off the list two days after kickoff */
 function pruneFollows(){const n=FOL.g.length;FOL.g=FOL.g.filter(id=>{const g=S.games.find(x=>String(x.id)===id);return !g||!done(g)||Date.now()-Date.parse(g.date)<1728e5});
@@ -436,6 +442,34 @@ document.addEventListener('click',e=>{const b=e.target.closest?.('.bell[data-fk]
   const alerts=AL.on&&SERVER?' and alerts':'';
   toast(on?`${fl} added to your Command Center${alerts}`:`${fl} removed from your Command Center${alerts}`);liveBadge();
   if(location.hash==='#command')command()},true);
+/* a live or just-finished game's box score, by player id: {id:{passing:{'C/ATT':'24/38',YDS:'266',…},…}}. Live games
+   refresh every 15 seconds, finished ones load once; the Command Center repaints when one arrives */
+function boxFor(g){S.box=S.box||{};const id=String(g.id),b=S.box[id];
+  if(b&&(b.busy||(b.fin?true:Date.now()-b.t<14e3)))return b.m;
+  S.box[id]={...b,busy:1};
+  ej(`${ESPN}/summary?event=${id}`).then(j=>{const m={};
+    for(const tm of j.boxscore?.players||[])for(const c of tm.statistics||[])for(const a of c.athletes||[]){const k=String(a.athlete?.id);(m[k]=m[k]||{})[c.name]=Object.fromEntries((c.labels||[]).map((l,i)=>[l,a.stats?.[i]]))}
+    S.box[id]={t:Date.now(),m,fin:done(g)};if(location.hash==='#command')command()})
+   .catch(()=>{S.box[id]={...S.box[id],busy:0,t:Date.now()}});
+  return b?.m}
+/* one player's game in a line, by position; offensive players and specialists never get defensive stats */
+function statLine(pos,x){if(!x)return'';const n=v=>parseFloat(v)||0,td=c=>n(c.TD)?`, ${c.TD} TD`:'';
+  const F={passing:c=>`${c['C/ATT']}, ${c.YDS} YDS${td(c)}${n(c.INT)?`, ${c.INT} INT`:''}`,rushing:c=>`${c.CAR} CAR, ${c.YDS} YDS${td(c)}`,
+    receiving:c=>`${c.REC} REC, ${c.YDS} YDS${td(c)}`,kicking:c=>`FG ${c.FG}, XP ${c.XP}, ${c.PTS} PTS`,punting:c=>`${c.NO} PUNTS, ${c.AVG} AVG`,
+    defensive:c=>`${c.TOT} TKL${n(c.SACKS)?`, ${c.SACKS} SACK${n(c.SACKS)===1?'':'S'}`:''}${n(c.PD)?`, ${c.PD} PD`:''}${td(c)}`,interceptions:c=>`${c.INT} INT${td(c)}`};
+  const f=POSG[pos],order=f==='Q'?['passing','rushing','receiving']:f==='B'?['rushing','receiving','passing']:f==='R'?['receiving','rushing','passing']:f==='K'?['kicking','punting']:f==='D'||f==='S'?['defensive','interceptions']:['passing','rushing','receiving'];
+  return order.filter(k=>x[k]).map(k=>F[k](x[k])).join(' · ')}
+/* each followed player: live stat line while his game is on, the final line for 30 hours, otherwise his next game */
+function playerRows(){
+  const by=(x,y)=>Date.parse(x.date)-Date.parse(y.date),day=d=>new Date(d).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});
+  return FOL.p.map(id=>{const P=FOL.pi[id]||{},tg=(S.games||[]).filter(g=>[teamA(g.awayTeam),teamA(g.homeTeam)].includes(P.t)).sort(by);
+    const lg=tg.find(live),fg=tg.filter(g=>done(g)&&Date.now()-Date.parse(g.date)<108e6).pop(),ng=tg.find(g=>g.state?.description==='Scheduled'&&!live(g)),g=lg||fg;
+    const who=`<b>${esc(P.n||'Player')}</b> <small style="display:inline">${esc([P.pos,P.t].filter(Boolean).join(' · '))}</small>`;
+    let sub,line='';
+    if(g){const sc2=sc(g)||{a:0,h:0},st=status(g);sub=`<small class="${lg?'live':''}">${esc(lg?st.t:'Final')} · ${esc(teamA(g.awayTeam))} ${esc(sc2.a)}–${esc(sc2.h)} ${esc(teamA(g.homeTeam))}</small>`;
+      const m=boxFor(g);line=m?statLine(P.pos,m[id])||'No stats yet':'Loading stats…'}
+    else sub=`<small>${ng?`Next game: ${esc(day(ng.date))}${tbdTime(ng.date)?'':' · '+esc(new Date(ng.date).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))} ${teamA(ng.homeTeam)===P.t?'vs':'at'} ${esc(teamA(teamA(ng.homeTeam)===P.t?ng.awayTeam:ng.homeTeam))}`:'No games left this season'}</small>`;
+    return `<a class="prow" href="${g?'#game-'+esc(g.id):'#player-'+esc(id)}">${pChip(P.j,P.t)}<span>${who}${sub}${line?`<span class="pst">${esc(line)}</span>`:''}</span></a>`}).join('')}
 function command(){
   tabs('command');
   const by=(x,y)=>Date.parse(x.date)-Date.parse(y.date),mine=(S.games||[]).filter(inCC);
@@ -447,9 +481,10 @@ function command(){
   const allRow=`<div class="frow"><span>All NFL Games</span>${bell('all','1','All NFL games')}</div>`;
   if(!folCount()){
     $('view').innerHTML=h+`<section class="sec ccempty"><span class="ccb">${BELL_SVG}</span><h2>All Your Games in One Place</h2>
-     <p class="muted">Tap the bell on a game, a team or a division. Their live games show up here, together, with the ball on the field and the last play.</p>
-     <div class="ccbtns"><a class="btn" href="#teams">Pick Teams and Divisions</a><a class="btn ghost" href="#scores">Find a Game</a></div></section>
+     <p class="muted">Tap the bell on a game, a team, a division or a player. Their live games show up here, together, with the ball on the field, the last play and your players’ stats.</p>
+     <div class="ccbtns"><a class="btn" href="#teams">Pick Teams and Divisions</a><a class="btn ghost" href="#scores">Find a Game</a><a class="btn ghost" href="#players">Find a Player</a></div></section>
      <section class="sec"><h2>Or Follow Everything</h2><div class="fol">${allRow}</div></section>`;return}
+  if(FOL.p.length)h+=`<section class="sec nolink"><h2>Your Players</h2>${playerRows()}</section>`;
   h+=L.length?`<section class="livetop"><h2 class="lhead"><i class="dot"></i>Live Now</h2><div class="lgrid">${L.map(liveCard).join('')}</div></section>`
     :`<section class="sec"><p class="muted ccnone">None of your games are live right now.</p></section>`;
   if(soon.length)h+=`<div class="day">${L.length?'Up Next':(soon.length>1?'Next Games · ':'Next Game · ')+esc(new Date(soon[0].date).toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'}))}</div><div class="grid">${soon.map(card).join('')}</div>`;
@@ -458,6 +493,7 @@ function command(){
   const rows=[allRow,
     ...FOL.d.slice().sort().map(d=>`<div class="frow"><span>${esc(d.length===3?d==='AFC'?'American Football Conference':'National Football Conference':d)}</span>${bell('d',d,d)}</div>`),
     ...FOL.t.slice().sort().map(a=>`<div class="frow"><a href="#team-${esc(a)}">${chip({abbreviation:a})}${esc(tName(a))}</a>${bell('t',a,tName(a))}</div>`),
+    ...FOL.p.map(i=>[i,FOL.pi[i]||{}]).sort((x,y)=>String(x[1].n).localeCompare(String(y[1].n))).map(([i,P])=>`<div class="frow"><a href="#player-${esc(i)}">${pChip(P.j,P.t)}${esc(P.n||'Player')}<small>${esc([P.pos,P.t].filter(Boolean).join(' · '))}</small></a>${bell('p',i,P.n||'Player')}</div>`),
     ...FOL.g.map(id=>S.games.find(x=>String(x.id)===id)).filter(Boolean).sort(by).map(g=>`<div class="frow"><a href="#game-${esc(g.id)}">${esc(gLabel(g))}<small>${esc(wkName(wk(g)))}</small></a>${bell('g',g.id,gLabel(g))}</div>`)];
   const alertNote=SERVER&&pushOK()?(AL.on?'You get alerts for everything here.':'Want alerts for these games? Turn them on in <a href="#settings">Settings</a>.'):'';
   $('view').innerHTML=h+`<section class="sec nolink"><h2>Following</h2><div class="fol">${rows.join('')}</div>${alertNote?`<p class="muted" style="margin:10px 0 0">${alertNote}</p>`:''}</section>`;
@@ -1455,9 +1491,11 @@ async function playerPage(id){
     if(GL){const keep=GL.labels.map((x,i)=>GL.cat?!DEF_CAT.test(GL.cat[i]):!DEF_COLS.has(GL.names?.[i]));
       if(keep.some(k=>!k)){const f=a=>(a||[]).filter((x,i)=>keep[i]);GL={...GL,labels:f(GL.labels),names:f(GL.names),dn:f(GL.dn),cat:GL.cat&&f(GL.cat),ev:GL.ev.map(e=>({...e,stats:f(e.stats)}))}}}}
   if(!B){$('view').innerHTML='<p class="empty">Couldn’t load this player right now.</p>';return}
+  PCTX[id]={n:B.nm,t:B.t,pos:B.pa,j:B.j};
+  if(FOL.p.includes(String(id))&&JSON.stringify(FOL.pi[id])!==JSON.stringify(PCTX[id])){FOL.pi[id]=PCTX[id];store.set('follow',FOL);syncAlerts()}
   const facts=[['Position',B.pos],['Age',B.age],['Height',B.ht],['Weight',B.wt],['Experience',B.exp],['College',B.col],['Status',B.inj||B.st]].filter(f=>f[1]!=null&&f[1]!=='');
   let h=`
-  <section class="thero phero" style="background:${bannerBg(B.t)}"><div>${pChip(B.j,B.t).replace('class="chip pj"','class="chip pj big"')}</div><div><h1>${esc(B.nm)}</h1><p>${esc(B.pa||'')}${B.t?` · <a href="#team-${esc(B.t)}" style="color:#fff">${esc(B.tn||B.t)}</a>`:''}</p>${mvpRow(B)}</div></section>
+  <section class="thero phero" style="background:${bannerBg(B.t)}"><div>${pChip(B.j,B.t).replace('class="chip pj"','class="chip pj big"')}</div><div><h1>${esc(B.nm)}</h1><p>${esc(B.pa||'')}${B.t?` · <a href="#team-${esc(B.t)}" style="color:#fff">${esc(B.tn||B.t)}</a>`:''}</p>${mvpRow(B)}</div><div class="pbell">${bell('p',id,B.nm)}</div></section>
   <section class="sec"><div class="facts">${facts.map(f=>`<div><span class="muted">${esc(f[0])}</span><b>${esc(f[1])}</b></div>`).join('')}</div></section>`;
   /* a group counts only if a counting stat (not games played or a rating) is non-zero: a receiver gets no all-zero Passing card */
   const any=(c,v)=>v.some((x,i)=>!/^(GP|GS|RTG|QBR|AVG|CMP%|YDS\/G|Y\/A|LNG)$/i.test(c.labels[i]||'')&&parseFloat(String(x).replace(/,/g,''))>0);
@@ -1739,9 +1777,9 @@ function alertsHTML(){
   if(!pushOK())return `<section class="sec"><h2>Alerts</h2><p class="muted">${iosBrowser()?'To get alerts on iPhone, add Two Minute to your Home Screen (tap Share, then Add to Home Screen), then open it from there and come back to Settings.':'This browser can’t show alerts.'}</p></section>`;
   const ck=(k,l)=>`<label class="alck"><input type="checkbox" data-ev="${k}"${AL.ev[k]?' checked':''}> ${l}</label>`;
   /* what you follow, in a few words: "AFC East, NYG and 2 games" */
-  const ng=FOL.g.length,what=FOL.all?['every NFL game']:[...FOL.d,...FOL.t,...(ng?[ng+(ng===1?' game':' games')]:[])];
+  const ng=FOL.g.length,pl=FOL.p.map(i=>FOL.pi[i]?.n).filter(Boolean),what=[...(FOL.all?['every NFL game']:[...FOL.d,...FOL.t,...(ng?[ng+(ng===1?' game':' games')]:[])]),...pl];
   const list=what.length>1?what.slice(0,-1).join(', ')+' and '+what[what.length-1]:what[0];
-  return `<section class="sec"><h2>Alerts</h2><p class="muted" style="margin-top:-4px">Alerts cover everything in your <a href="#command">Command Center</a>. Tap the bell on a game, team or division to add it.</p>
+  return `<section class="sec"><h2>Alerts</h2><p class="muted" style="margin-top:-4px">Alerts cover everything in your <a href="#command">Command Center</a>. Tap the bell on a game, team, division or player to add it. For players, you get an alert when they score.</p>
    <p style="margin:0 0 10px"><b>Following:</b> ${list?esc(list):'<span class="muted">Nothing yet.</span>'}</p>
    <div class="alevs">${ck('score','Scores (touchdowns, field goals, safeties)')}${ck('start','Kickoffs')}${ck('two','Two-minute warnings')}${ck('final','Final scores')}</div>
    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button type="button" class="btn" id="alsave">${AL.on?'Save Changes':'Turn On Alerts'}</button>${AL.on?'<button type="button" class="btn ghost" id="altest">Send Test Alert</button><button type="button" class="btn ghost" id="aloff">Turn Off Alerts</button>':''}</div>
@@ -1751,7 +1789,7 @@ function wireAlerts(){
   const st=$('alst');if(!st)return;const say=t=>st.textContent=t;
   document.querySelectorAll('[data-ev]').forEach(c=>c.onchange=()=>{AL.ev[c.dataset.ev]=c.checked;store.set('alerts',AL);syncAlerts()});
   $('alsave').onclick=async()=>{
-    if(!folCount())return say('Follow a game, team or division first: tap its bell.');
+    if(!folCount())return say('Follow a game, team, division or player first: tap its bell.');
     if(!Object.values(AL.ev).some(Boolean))return say('Pick at least one kind of alert.');
     try{say('Turning on…');
       const perm=Notification.permission==='granted'?'granted':await Notification.requestPermission();

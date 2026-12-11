@@ -85,6 +85,7 @@ export function scoringBody(summary, e) {
   const m = (sp.text || '').trim().match(/^(.*?)\s*\(([^()]*)\)\s*$/);
   const play = (m ? m[1] : sp.text || '').trim();
   if (!play) return null;
+  e.who = play; // the play without the try, for matching followed players by name
   let tryLine = '';
   if (e.what === 'TD' && m) {
     const t = m[2];
@@ -95,6 +96,13 @@ export function scoringBody(summary, e) {
   return `${e.head}\n${clip(play)}${tryLine ? `\n${tryLine}` : ''}`;
 }
 
+/* A followed player's name in a scoring play ("Jordan Mason 3 Yd Rush", "… pass from Kirk Cousins"): letters only,
+   suffixes (Jr., Sr., II…) dropped, whole words. Only for his own team's scores, so a namesake on the other side doesn't match. */
+const pnm = (s) => ` ${String(s).toLowerCase().replace(/[.'’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()} `;
+const pbase = (s) => pnm(s).replace(/ (jr|sr|ii|iii|iv|v) $/, ' ');
+export const playerScored = (sub, e) => e.kind === 'score' && !!e.who &&
+  !!sub.players?.some((p) => p.t === e.team && pnm(e.who).includes(pbase(p.n)));
+
 /* Does this subscriber want this alert? */
 export const wants = (sub, e) => !!(sub.ev?.[e.kind] ?? (e.kind === 'two')) &&   // older subscriptions predate 'two': on by default
-  (sub.all || e.teams.some((t) => sub.teams?.includes(t)) || !!sub.games?.includes(String(e.gid)));
+  (sub.all || e.teams.some((t) => sub.teams?.includes(t)) || !!sub.games?.includes(String(e.gid)) || playerScored(sub, e));

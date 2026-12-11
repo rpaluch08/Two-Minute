@@ -109,7 +109,9 @@ export class Hub {
       const ev = { score: !!b.ev?.score, start: !!b.ev?.start, two: !!b.ev?.two, final: !!b.ev?.final };
       // followed games (the Command Center's bell on a game page), by ESPN event id
       const games = (Array.isArray(b.games) ? b.games : []).map(String).filter((g) => /^\d{1,12}$/.test(g)).slice(0, 50);
-      subs[id] = { sub: { endpoint: ep, keys: { p256dh: k.p256dh, auth: k.auth } }, teams, games, all: !!b.all, ev };
+      // followed players: name and team, for scoring alerts that name them
+      const players = (Array.isArray(b.players) ? b.players : []).filter((p) => typeof p?.n === 'string' && p.n.length <= 60 && typeof p.t === 'string' && /^[A-Z]{2,3}$/.test(p.t)).map((p) => ({ n: p.n, t: p.t })).slice(0, 30);
+      subs[id] = { sub: { endpoint: ep, keys: { p256dh: k.p256dh, auth: k.auth } }, teams, games, players, all: !!b.all, ev };
       await this.s.put('subs', subs);
       return json({ ok: true });
     }
