@@ -415,8 +415,9 @@ const isF=(k,v)=>k==='all'?FOL.all:k==='fx'?!!FOL.fx:(FOL[k]||[]).includes(Strin
 /* players (p, ESPN athlete ids; FOL.pi[id] = {n name, t team, pos, j jersey}) pull in their team's games */
 const pTeams=()=>FOL.p.map(i=>FOL.pi[i]?.t).filter(Boolean);
 const inCC=g=>FOL.all||FOL.g.includes(String(g.id))||[g.awayTeam,g.homeTeam].some(t=>{const a=teamA(t);return FOL.t.includes(a)||pTeams().includes(a)||grpsOf(a).some(x=>FOL.d.includes(x))});
-/* the next-game queue comes only from teams, divisions, conferences and games you follow, not from players' teams (Ryan, Dec 2026) */
-const nextQ=g=>FOL.all||FOL.g.includes(String(g.id))||[g.awayTeam,g.homeTeam].some(t=>{const a=teamA(t);return FOL.t.includes(a)||grpsOf(a).some(x=>FOL.d.includes(x))});
+/* the next-game queue comes only from the teams, divisions and conferences you follow (or All NFL Games), not from players'
+   teams or games belled one by one (Ryan, Dec 2026); those still show once they're live */
+const nextQ=g=>FOL.all||[g.awayTeam,g.homeTeam].some(t=>{const a=teamA(t);return FOL.t.includes(a)||grpsOf(a).some(x=>FOL.d.includes(x))});
 const folCount=()=>FOL.g.length+FOL.t.length+FOL.d.length+FOL.p.length+(FOL.all?1:0);
 const PCTX={};
 /* what the alerts server matches: followed teams plus every team in a followed division or conference, and followed games */
