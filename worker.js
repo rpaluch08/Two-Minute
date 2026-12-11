@@ -9,7 +9,7 @@
 import { makeVapid, sendPush } from './push.js';
 import { parseScoreboard, diffGames, wants, scoringBody } from './alerts.js';
 import { news } from './news.js';
-import { yahooLogin, yahooImport, backPage, STATE } from './fantasy.js';
+import { yahooLogin, yahooImport, backPage, STATE, YErr } from './fantasy.js';
 
 const HL = 'https://american-football.highlightly.net';
 const HL_OK = /^\/(matches|highlights|odds|standings)(\/[\w-]+)?$/;
@@ -54,14 +54,19 @@ async function yahoo(req, url, env) {
   if (p === '/login') return yahooLogin(url, env);
   if (p === '/callback') {
     const s = url.searchParams.get('state') || '', code = url.searchParams.get('code');
-    let d;
+    let d, diag;
     try {
-      if (!code) throw new Error(url.searchParams.get('error') === 'access_denied' ? 'Yahoo sign-in was canceled.' : 'Yahoo sign-in didn’t finish. Try again.');
+      const err = url.searchParams.get('error');
+      if (!code) throw new YErr(err === 'access_denied' ? 'Yahoo sign-in was canceled.' : 'Yahoo sign-in didn’t finish. Try again.', 'callback', 0, `${err || 'no code'}: ${url.searchParams.get('error_description') || ''}`);
       d = await yahooImport(code, env);
-    } catch (e) { d = { error: e.message || 'Couldn’t import your Yahoo team.' }; }
-    if (STATE.test(s)) await hub(env).fetch('https://hub/fput', { method: 'POST', body: JSON.stringify({ s, d }) });
+      diag = d.diag; delete d.diag;
+    } catch (e) { d = { error: e.message || 'Couldn’t import your Yahoo team.' }; diag = e.diag || { stage: 'other', status: 0, info: String(e.message || e).slice(0, 300) }; }
+    if (!STATE.test(s)) diag = { stage: 'state', status: 0, info: 'bad state' };
+    else await hub(env).fetch('https://hub/fput', { method: 'POST', body: JSON.stringify({ s, d }) });
+    await hub(env).fetch('https://hub/ydiag', { method: 'POST', body: JSON.stringify(diag) });
     return backPage();
   }
+  if (p === '/diag') return hub(env).fetch('https://hub/ydiag'); // the last import's outcome, for debugging (no personal data)
   if (p === '/result') {
     const s = url.searchParams.get('s') || '';
     if (!STATE.test(s)) return json({ error: 'Bad request' }, 400);
@@ -126,6 +131,12 @@ export class Hub {
     if (path === '/tick') return json(await this.tick());
     /* Yahoo rosters waiting for the app (fantasy.js), at most 10 minutes, handed out once */
     if (path === '/fput') { const { s, d } = await req.json(); await this.s.put('y:' + s, { at: Date.now(), d }); return json({ ok: true }); }
+    /* the last Yahoo import's outcome (step, status, Yahoo's error text), kept an hour */
+    if (path === '/ydiag') {
+      if (req.method === 'POST') { await this.s.put('ydiag', { at: Date.now(), ...(await req.json()) }); return json({ ok: true }); }
+      const v = await this.s.get('ydiag');
+      return json(v && Date.now() - v.at < 36e5 ? v : { none: true });
+    }
     if (path === '/fget') {
       const k = 'y:' + new URL(req.url).searchParams.get('s'), v = await this.s.get(k);
       if (v) await this.s.delete(k);

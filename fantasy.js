@@ -13,7 +13,7 @@ export const STATE = /^[A-Za-z0-9-]{16,64}$/;
 export function yahooLogin(url, env) {
   const s = url.searchParams.get('s') || '';
   if (!STATE.test(s)) return new Response('Bad request', { status: 400 });
-  const q = new URLSearchParams({ client_id: env.YAHOO_ID, redirect_uri: YAHOO_CB, response_type: 'code', state: s, language: 'en-us' });
+  const q = new URLSearchParams({ client_id: env.YAHOO_ID.trim(), redirect_uri: YAHOO_CB, response_type: 'code', state: s, language: 'en-us' });
   return Response.redirect(`${AUTH}?${q}`, 302);
 }
 
@@ -53,28 +53,48 @@ export const rosterOf = (j) => yCollect(j, 'player_key').map((p) => ({
   slot: String(flat(p.selected_position).position || '').slice(0, 5),
 })).filter((p) => p.n && p.t);
 
+/* why an import failed, for api/yahoo/diag: which step, Yahoo's HTTP status and its error text (long token-like
+   strings cut out), never a token, name or roster */
+export class YErr extends Error {
+  constructor(msg, stage, status, info) { super(msg); this.diag = { stage, status, info: clip(info) }; }
+}
+const clip = (x) => String(x || '').replace(/[A-Za-z0-9._~+/=-]{40,}/g, '…').replace(/\s+/g, ' ').slice(0, 300);
+/* the shape of a JSON reply (field names and types only), to see why no teams were found */
+export const shape = (n, d = 0) => (d > 7 ? '…' : Array.isArray(n) ? `[${n.slice(0, 3).map((x) => shape(x, d + 1)).join(',')}${n.length > 3 ? ',…' : ''}]`
+  : n && typeof n === 'object' ? `{${Object.keys(n).slice(0, 8).map((k) => `${/^\d+$/.test(k) ? '#' : k}:${shape(n[k], d + 1)}`).join(',')}}` : typeof n);
+const UA = 'TwoMinute/1.0 (+https://twominuteapp.download)';
+
 export async function yahooImport(code, env) {
-  const t = await fetch(TOKEN, {
+  const id = String(env.YAHOO_ID).trim(), secret = String(env.YAHOO_SECRET).trim(); // a pasted secret can carry a stray space
+  const tr = await fetch(TOKEN, {
     method: 'POST',
-    headers: { authorization: 'Basic ' + btoa(`${env.YAHOO_ID}:${env.YAHOO_SECRET}`), 'content-type': 'application/x-www-form-urlencoded' },
+    headers: { authorization: 'Basic ' + btoa(`${id}:${secret}`), 'content-type': 'application/x-www-form-urlencoded', 'user-agent': UA },
     body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: YAHOO_CB }),
-  }).then((r) => r.json()).catch(() => null);
-  if (!t?.access_token) throw new Error('Yahoo sign-in didn’t finish. Try again.');
-  const get = (p) => fetch(`${API}/${p}?format=json`, { headers: { authorization: 'Bearer ' + t.access_token } })
-    .then((r) => (r.ok ? r.json() : Promise.reject(new Error('Couldn’t read your Yahoo teams right now. Try again in a minute.'))));
+  }).catch((e) => ({ status: 0, text: async () => 'network: ' + e.message }));
+  const tx = await tr.text().catch(() => '');
+  let t = null;
+  try { t = JSON.parse(tx); } catch {}
+  if (!t?.access_token) throw new YErr('Yahoo sign-in didn’t finish. Try again.', 'token', tr.status, t?.error ? `${t.error}: ${t.error_description || ''}` : tx);
+  const get = async (p, stage) => {
+    const r = await fetch(`${API}/${p}?format=json`, { headers: { authorization: 'Bearer ' + t.access_token, accept: 'application/json', 'user-agent': UA } })
+      .catch((e) => ({ ok: false, status: 0, text: async () => 'network: ' + e.message }));
+    if (r.ok) return r.json();
+    throw new YErr('Couldn’t read your Yahoo teams right now. Try again in a minute.', stage, r.status, await r.text().catch(() => ''));
+  };
   const [teamsJ, leaguesJ] = await Promise.all([
-    get('users;use_login=1/games;game_keys=nfl/teams'),
-    get('users;use_login=1/games;game_keys=nfl/leagues').catch(() => null),
+    get('users;use_login=1/games;game_keys=nfl/teams', 'teams'),
+    get('users;use_login=1/games;game_keys=nfl/leagues', 'leagues').catch(() => null),
   ]);
   const leagues = new Map(yCollect(leaguesJ, 'league_key').map((l) => [l.league_key, String(l.name || '')]));
   const teams = yCollect(teamsJ, 'team_key').slice(0, 10);
-  if (!teams.length) throw new Error('No Yahoo fantasy football teams found for this season.');
-  const out = [];
+  if (!teams.length) throw new YErr('No Yahoo fantasy football teams found for this season.', 'teams', 200, 'no team_key in ' + shape(teamsJ));
+  const out = [], warn = [];
   for (const tm of teams) {
-    const r = await get(`team/${tm.team_key}/roster/players`).catch(() => null);
+    const r = await get(`team/${tm.team_key}/roster/players`, 'roster').catch((e) => { warn.push(e.diag); return null; });
     out.push({ name: String(tm.name || 'My Team').slice(0, 60), league: (leagues.get(tm.team_key.split('.t.')[0]) || '').slice(0, 60), players: r ? rosterOf(r).slice(0, 40) : [] });
+    if (r && !out.at(-1).players.length) warn.push({ stage: 'roster', status: 200, info: 'no players in ' + clip(shape(r)) });
   }
-  return { src: 'yahoo', teams: out };
+  return { src: 'yahoo', teams: out, diag: warn[0] || { stage: 'ok', status: 200, info: `${out.length} teams, ${out.map((x) => x.players.length).join('/')} players` } };
 }
 
 /* the page Yahoo sends the user back to: it goes straight back to the app, which picks the rosters up */
