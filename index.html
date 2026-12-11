@@ -567,7 +567,8 @@ function head(g,d){
      E.stats.rows.map(r=>{const a=flip?r.v2:r.v1,hv=flip?r.v1:r.v2,na=parseFloat(a),nh=parseFloat(hv),tot=na+nh;
       return `<div class="cmp"><b>${esc(a??'–')}</b><span class="lbl">${esc(r.label)}</span><b style="text-align:right">${esc(hv??'–')}</b>${tot>0?`<div class="bars"><i style="width:${na/tot*100}%"></i><i class="h" style="width:${nh/tot*100}%"></i></div>`:''}</div>`}).join('')+'</section>'}
   if(E.scoring?.length)h+=`<section class="sec"><h2>Scoring plays</h2>${E.scoring.map(p=>`<div class="sp">${chip(tt(p.team))}<span><strong>${esc(p.type||'Score')}</strong> · ${esc(qn(p.q))} ${esc(p.clock||'')}<br><span class="muted">${esc(p.text)}</span></span><b>${esc(p.as)}–${esc(p.hs)}</b></div>`).join('')}</section>`;
-  if(E.drives?.length)h+=`<section class="sec"><h2>Drives</h2>${E.drives.map(e=>`<details><summary>${chip(tt(e.team))}<span><strong>${esc(e.result||'Drive')}</strong><br><span class="muted">${esc(e.desc)}</span></span>${e.score?'<span class="tag">Score</span>':''}</summary><ol>${(e.plays||[]).map(p=>`<li>${esc(p)}</li>`).join('')}</ol></details>`).join('')}</section>`;
+  /* newest drive on top (Ryan, Dec 2026) */
+  if(E.drives?.length)h+=`<section class="sec"><h2>Drives</h2>${E.drives.slice().reverse().map(e=>`<details><summary>${chip(tt(e.team))}<span><strong>${esc(e.result||'Drive')}</strong><br><span class="muted">${esc(e.desc)}</span></span>${e.score?'<span class="tag">Score</span>':''}</summary><ol>${(e.plays||[]).map(p=>`<li>${esc(p)}</li>`).join('')}</ol></details>`).join('')}</section>`;
   if(E.weather)h+=`<p class="muted">Weather: ${esc(E.weather)}</p>`;
   if(S.mode==='live'&&!hasKey())h+=`<p class="muted">Add your API key in Settings for win probability, highlights and odds.</p>`;
   else if(d.hlErr)h+=`<p class="muted">${esc(d.hlErr)}</p>`;
