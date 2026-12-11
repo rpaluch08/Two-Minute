@@ -1,7 +1,9 @@
 {
   // Cloudflare config: worker.js handles /api/* and a once-a-minute alert check; everything else is the repo root
-  // served as static files. Secrets (set in the Cloudflare dashboard, never in this repo): HL_KEY.
+  // served as static files. Secrets (set in the Cloudflare dashboard, never in this repo): HL_KEY, BDL_KEY, YAHOO_ID, YAHOO_SECRET.
+  // keep_vars: a deploy keeps variables added in the dashboard, so one saved as plain text isn't wiped on the next push.
   "name": "two-minute",
+  "keep_vars": true,
   "main": "worker.js",
   "compatibility_date": "2026-11-01",
   "assets": {

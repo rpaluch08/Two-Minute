@@ -49,7 +49,7 @@ const json = (o, status = 200) => new Response(JSON.stringify(o), { status, head
 async function yahoo(req, url, env) {
   const p = url.pathname.slice('/api/yahoo'.length), ready = !!(env.YAHOO_ID && env.YAHOO_SECRET);
   if (req.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
-  if (p === '/ready') return json({ ready });
+  if (p === '/ready') return json({ ready, id: !!env.YAHOO_ID, secret: !!env.YAHOO_SECRET }); // which secret is missing, never its value
   if (!ready) return json({ error: 'Not set up' }, 503);
   if (p === '/login') return yahooLogin(url, env);
   if (p === '/callback') {
