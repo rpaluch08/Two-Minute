@@ -1164,7 +1164,7 @@ function stadiumHTML(a){
    <div><strong class="stn">${esc(espn||name)}</strong>${espn&&espn!==name?`<span class="muted"> (${esc(name)})</span>`:''}<div class="facts">${facts.map(f=>`<div><span class="muted">${esc(f[0])}</span><b>${esc(f[1])}</b></div>`).join('')}</div>${note?`<p class="muted" style="margin:8px 0 0">${esc(note)}</p>`:''}</div></div></section>`;
 }
 /* the 3D stadium models were removed (Ryan, Dec 2026): clear the stadium pictures they saved on phones */
-try{for(const k of Object.keys(localStorage))if(/^snap\.(thumb\d+|rk[12])\./.test(k)||k==='snap.leadCat')localStorage.removeItem(k)}catch(e){}
+try{for(const k of Object.keys(localStorage))if(/^snap\.(thumb\d+|rk[12]|sl1)\./.test(k)||k==='snap.leadCat')localStorage.removeItem(k)}catch(e){}
 function stadiumPage(a){
   tabs('teams');a=ALIAS[a]||a;const d=STAD[a];
   if(!d){$('view').innerHTML='<p class="empty">Stadium not found.</p>';return}
@@ -1527,7 +1527,8 @@ async function leadersData(){return cached('lead5',3*36e5,async()=>{
 })}
 /* Players tab (Ryan, Dec 11 2026): position pills, no League Leaders pill. Each position ranks its players by the stat picked in
    the row under it (the league-leader stats for that position), from the season stat lists; ties share a rank. Averages rank only
-   qualified players. Offensive linemen have no stats, so OL lists every one A to Z. */
+   qualified players. Offensive linemen have no stats, so OL lists every one A to Z. KR and PR (Ryan, Dec 11 2026) take any
+   position; their averages rank only players with at least one return per team game (team games from S.games). */
 const REC_ST=[['receiving','receivingYards','Receiving Yards'],['receiving','receptions','Receptions'],['receiving','receivingTouchdowns','Receiving Touchdowns'],['receiving','receivingTargets','Targets'],['receiving','yardsPerReception','Yards per Catch'],['receiving','receivingYardsAfterCatch','Yards After Catch']];
 const POS_TABS=[['QB','QB',['QB'],'passing',[['passing','passingYards','Passing Yards'],['passing','passingTouchdowns','Passing Touchdowns'],['passing','QBRating','Passer Rating'],['passing','completionPct','Completion %'],['passing','yardsPerPassAttempt','Yards per Attempt'],['rushing','rushingYards','Rushing Yards']]],
   ['RB','RB',['RB','FB'],'rushing',[['rushing','rushingYards','Rushing Yards'],['rushing','rushingTouchdowns','Rushing Touchdowns'],['rushing','yardsPerRushAttempt','Yards per Carry'],['receiving','receptions','Receptions'],['receiving','receivingYards','Receiving Yards'],['scoring','totalTouchdowns','Total Touchdowns']]],
@@ -1537,7 +1538,10 @@ const POS_TABS=[['QB','QB',['QB'],'passing',[['passing','passingYards','Passing 
   ['LB','LB',['LB','OLB','ILB','MLB'],'defensive',[['defensive','totalTackles','Tackles'],['defensive','sacks','Sacks'],['defensive','tacklesForLoss','Tackles for Loss'],['defensiveinterceptions','interceptions','Interceptions'],['defensive','passesDefended','Passes Defended'],['general','fumblesForced','Forced Fumbles']]],
   ['DB','DB',['CB','S','FS','SS','DB'],'defensive',[['defensiveinterceptions','interceptions','Interceptions'],['defensive','passesDefended','Passes Defended'],['defensive','totalTackles','Tackles'],['general','fumblesForced','Forced Fumbles'],['defensive','tacklesForLoss','Tackles for Loss']]],
   ['K','K',['PK','K'],'kicking',[['kicking','fieldGoalsMade','Field Goals'],['kicking','fieldGoalPct','Field Goal %'],['kicking','longFieldGoalMade','Longest Field Goal'],['kicking','fieldGoalsMade50','50+ Yard Field Goals'],['kicking','extraPointsMade','Extra Points'],['scoring','totalPoints','Points']]],
-  ['P','P',['P'],'punting',[['punting','netAvgPuntYards','Net Average'],['punting','grossAvgPuntYards','Punt Average'],['punting','puntsInside20','Inside the 20'],['punting','punts','Punts'],['punting','longPunt','Longest Punt']]]];
+  ['P','P',['P'],'punting',[['punting','netAvgPuntYards','Net Average'],['punting','grossAvgPuntYards','Punt Average'],['punting','puntsInside20','Inside the 20'],['punting','punts','Punts'],['punting','longPunt','Longest Punt']]],
+  ['KR','KR',null,'returning',[['returning','kickReturnYards','Kick Return Yards'],['returning','yardsPerKickReturn','Yards per Return'],['returning','kickReturns','Kick Returns'],['returning','longKickReturn','Longest Return'],['returning','kickReturnTouchdowns','Return Touchdowns']]],
+  ['PR','PR',null,'returning',[['returning','puntReturnYards','Punt Return Yards'],['returning','yardsPerPuntReturn','Yards per Return'],['returning','puntReturns','Punt Returns'],['returning','longPuntReturn','Longest Return'],['returning','puntReturnTouchdowns','Return Touchdowns']]]];
+const teamGP=t=>S.games.filter(g=>done(g)&&g._wk<=18&&(teamA(g.homeTeam)===t||teamA(g.awayTeam)===t)).length;
 async function players(){
   tabs('players');
   if(S.mode!=='live'){$('view').innerHTML='<p class="empty">Player stats aren’t available right now.</p>';return}
@@ -1562,18 +1566,19 @@ async function players(){
   const paint=async()=>{const my=++seq,T=POS_TABS.find(p=>p[0]===pos);
     if(!T[3])return olList(T);
     let st=store.get('leadSt.'+pos);if(!T[4].some(x=>x[1]===st))st=T[4][0][1];
-    const S0=T[4].find(x=>x[1]===st),q=SL[T[3]][2].find(x=>x[0]===S0[0]&&x[1]===S0[1])?.[2];
+    const S0=T[4].find(x=>x[1]===st),D=SL[T[3]][2].find(x=>x[0]===S0[0]&&x[1]===S0[1]),q=D?.[2];
     const cats=`<div class="pills scroll cats">${T[4].map(x=>`<button class="pill cat${x[1]===st?' on':''}" data-n="${esc(x[1])}">${esc(x[2])}</button>`).join('')}</div>`;
     $('view').innerHTML=head()+cats+`<p class="empty">Loading ${esc(T[1])} rankings…</p>`;wire();
     let L;try{L=await statList(T[3])}catch(e){if(my===seq&&location.hash==='#players'){$('view').innerHTML=head()+cats+'<p class="empty">Couldn’t load player rankings right now.</p>';wire()}return}
     if(my!==seq||location.hash!=='#players')return;
     const si=slIdx(T[3],S0[0],S0[1]),num=x=>parseFloat(String(x).replace(/,/g,''));
-    const rows=Object.entries(L).filter(([,r])=>T[2].includes(r[1])&&r[3][si]).map(([id,r])=>({id,nm:r[0],pos:r[1],t:r[2],v:r[3][si][0],n:num(r[3][si][0])})).sort((a,b)=>b.n-a.n||a.nm.localeCompare(b.nm));
+    const ci=q===2?slIdx(T[3],D[0],D[3]):-1,gp={},enough=r=>{if(ci<0)return true;const g=gp[r[2]]??(gp[r[2]]=teamGP(r[2]));return !g||num(r[3][ci]?.[0]||0)>=g};
+    const rows=Object.entries(L).filter(([,r])=>(!T[2]||T[2].includes(r[1]))&&r[3][si]&&enough(r)).map(([id,r])=>({id,nm:r[0],pos:r[1],t:r[2],v:r[3][si][0],n:num(r[3][si][0])})).sort((a,b)=>b.n-a.n||a.nm.localeCompare(b.nm));
     rows.forEach((r,i)=>{r.rk=i&&r.n===rows[i-1].n?rows[i-1].rk:i+1});
     const shown=all?rows:rows.slice(0,50),w3=shown.length>99?' w3':'';
     const ini=nm=>String(nm||'').split(' ').map(w=>w[0]).join('').slice(0,2);
     $('view').innerHTML=head()+cats+(rows.length?`<section class="sec"><h2>${esc(T[1])} · ${esc(S0[2])}</h2>${shown.map(r=>`<a class="lrow" href="#player-${esc(r.id)}"><span class="rk2${w3}">${r.rk}</span>${r.t?chip({abbreviation:r.t}):pChip(ini(r.nm),'')}<span><strong>${esc(r.nm)}</strong><br><span class="muted">${esc([r.pos,r.t].filter(Boolean).join(' · '))}</span></span><b>${esc(r.v)}</b></a>`).join('')}${rows.length>shown.length?`<button class="btn ghost plmore" id="plmore">Show All ${rows.length}</button>`:''}</section>`:`<p class="empty">No ${esc(T[1])} has one yet this season.</p>`)
-      +`<p class="muted">${q?'Only players who qualify for the league lead are ranked. ':''}Tap a player for season stats and game log.</p>`;
+      +`<p class="muted">${q===1?'Only players who qualify for the league lead are ranked. ':q===2?'Only players with at least one return per team game are ranked. ':''}Tap a player for season stats and game log.</p>`;
     wire()};
   paint();
 }
@@ -1635,21 +1640,24 @@ function playerNextHTML(B,id){const a=B.t;if(!a||!DIVS[a]||!S.games?.length)retu
 /* ---------- season stat lists, from ESPN's by-athlete lists: one per stat group, every player with a stat in it this season, with
    all his stats and each one's league rank. They feed the Players tab's position rankings and the player page's Rank Among Active
    Players. A list is big (30 KB to 1 MB compressed), so the phone keeps only the stats named here, as
-   {id: [name, position, team, [[shown value, league rank] or 0, …]]}, 6 hours ('sl1.'). Zero stats are left out. Averages and
+   {id: [name, position, team, [[shown value, league rank] or 0, …]]}, 6 hours ('sl2.'). Zero stats are left out. Averages and
    percentages (flag 1) come only from the qualified list (isqualified=true), or a receiver with one throw is 1st in passer
-   rating; totals rank among everyone with the stat. ---------- */
+   rating; totals rank among everyone with the stat. ESPN's ranks for return averages are wrong (the best averages go unranked),
+   so those (flag 2, with the count stat that qualifies them) are kept from the full list and the Players tab ranks only players
+   with at least one return per team game. ---------- */
 const SL={passing:['offense:passing','passing.passingYards',[['passing','passingYards'],['passing','passingTouchdowns'],['passing','QBRating',1],['passing','completionPct',1],['passing','yardsPerPassAttempt',1],['rushing','rushingYards']]],
   rushing:['offense:rushing','rushing.rushingYards',[['rushing','rushingYards'],['rushing','rushingTouchdowns'],['rushing','yardsPerRushAttempt',1],['receiving','receptions'],['receiving','receivingYards'],['scoring','totalTouchdowns']]],
   receiving:['offense:receiving','receiving.receivingYards',[['receiving','receivingYards'],['receiving','receptions'],['receiving','receivingTouchdowns'],['receiving','receivingTargets'],['receiving','yardsPerReception',1],['receiving','receivingYardsAfterCatch']]],
   defensive:['defense:defensive','defensive.totalTackles',[['defensive','totalTackles'],['defensive','sacks'],['defensiveinterceptions','interceptions'],['defensive','passesDefended'],['defensive','tacklesForLoss'],['general','fumblesForced']]],
   kicking:['specialTeams:kicking','kicking.fieldGoalsMade',[['kicking','fieldGoalsMade'],['kicking','fieldGoalPct',1],['kicking','longFieldGoalMade'],['kicking','fieldGoalsMade50'],['kicking','extraPointsMade'],['scoring','totalPoints']]],
   punting:['specialTeams:punting','punting.grossAvgPuntYards',[['punting','netAvgPuntYards',1],['punting','grossAvgPuntYards',1],['punting','puntsInside20'],['punting','punts'],['punting','longPunt']]],
-  returning:['specialTeams:returning','returning.kickReturnYards',[['returning','kickReturnYards'],['returning','puntReturnYards'],['returning','kickReturnTouchdowns']]],
+  returning:['specialTeams:returning','returning.kickReturnYards',[['returning','kickReturnYards'],['returning','puntReturnYards'],['returning','kickReturnTouchdowns'],['returning','yardsPerKickReturn',2,'kickReturns'],['returning','kickReturns'],['returning','longKickReturn'],
+    ['returning','yardsPerPuntReturn',2,'puntReturns'],['returning','puntReturns'],['returning','longPuntReturn'],['returning','puntReturnTouchdowns']]],
   scoring:['scoring','scoring.totalPoints',[['scoring','totalPoints'],['scoring','totalTouchdowns'],['scoring','kickExtraPoints']]]};
 const slIdx=(k,cat,st)=>SL[k][2].findIndex(x=>x[0]===cat&&x[1]===st);
 const SLP={};
 function statList(k){const [cat,sort,stats]=SL[k],num=x=>parseFloat(String(x??'').replace(/,/g,''));
-  const grab=async(q,out)=>{const want=stats.map((x,i)=>[x,i]).filter(([x])=>!!x[2]===q);if(!want.length)return;
+  const grab=async(q,out)=>{const want=stats.map((x,i)=>[x,i]).filter(([x])=>(x[2]===1)===q);if(!want.length)return;
     for(let page=1;page<=3;page++){const j=await ej(`${ESPNW}/statistics/byathlete?region=us&lang=en&contentorigin=espn&isqualified=${q}&season=${SEASON}&seasontype=2&limit=1000&page=${page}&category=${cat}&sort=${sort}:desc`);
       const names=(j.categories||[]).map(c=>[c.name,c.names||[]]);
       for(const a of j.athletes||[]){const p=a.athlete||{},id=p.id;if(!id)continue;
@@ -1658,7 +1666,7 @@ function statList(k){const [cat,sort,stats]=SL[k],num=x=>parseFloat(String(x??''
             if(i>=0&&v>0&&(!q||r>0)){const t=p.teamShortName||p.teams?.[0]?.abbreviation||'';
               (out[id]||(out[id]=[p.displayName||'',p.position?.abbreviation||'',ALIAS[t]||t,stats.map(()=>0)]))[3][si]=[String(c.totals[i]),r]}}})}
       if(page>=(j.pagination?.pages||1))break}};
-  return SLP[k]||(SLP[k]=cached('sl1.'+k+'.'+SEASON,6*36e5,async()=>{const out={};await Promise.all([grab(false,out),grab(true,out)]);return out}).catch(e=>{delete SLP[k];throw e}))}
+  return SLP[k]||(SLP[k]=cached('sl2.'+k+'.'+SEASON,6*36e5,async()=>{const out={};await Promise.all([grab(false,out),grab(true,out)]);return out}).catch(e=>{delete SLP[k];throw e}))}
 /* Rank Among Active Players at the bottom of each season stat card (Ryan, Dec 2026): up to three key stats, from the card's list */
 const RK={passing:[['passing','passingYards','Yards'],['passing','passingTouchdowns','Touchdowns'],['passing','QBRating','Passer Rating']],
   rushing:[['rushing','rushingYards','Yards'],['rushing','rushingTouchdowns','Touchdowns'],['rushing','yardsPerRushAttempt','Yards per Carry']],
