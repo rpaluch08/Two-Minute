@@ -149,11 +149,7 @@ details ol{margin:6px 0 4px;padding-left:22px;font-size:14px;color:var(--mut)}
 .thero{position:relative}.thero>div:nth-child(2){flex:1;min-width:0}
 @media(max-width:430px){.thero{gap:10px}}
 .hst{margin-top:8px!important;line-height:1.35}.hst a{color:#fff;font-weight:600;text-decoration:none}.hst a.hloc{font-weight:400;opacity:.9;text-decoration:underline;text-underline-offset:2px;font-size:13px}
-.stad{display:grid;grid-template-columns:92px minmax(0,1fr);gap:14px;align-items:start}.stn{font:800 20px/1.1 var(--num);display:inline}
-.stadv{position:relative;height:92px;border-radius:12px;overflow:hidden;background:#cfe7f5}.stadv .sky{position:absolute;inset:0 0 50% 0}
-.sky.open{background:linear-gradient(#7cc4ef,#cfe7f5)}.sky.closed{background:repeating-linear-gradient(90deg,#9aa7b0 0 10px,#b8c3ca 10px 12px)}.sky.retract{background:linear-gradient(90deg,#9aa7b0 0 35%,#7cc4ef 35% 65%,#9aa7b0 65%)}
-.stadv .field{position:absolute;inset:50% 0 0 0;background:repeating-linear-gradient(90deg,transparent 0 14px,rgba(255,255,255,.55) 14px 16px)}.field.grass{background-color:#3f8f3a}.field.turf{background-color:#1f7a4f}
-@media(max-width:380px){.stad{grid-template-columns:1fr}.stadv{height:70px}}
+.stn{font:800 20px/1.1 var(--num);display:inline}
 td.t5,span.t5{background:#ffe08a;color:#3d2a00;font-weight:700;border-radius:4px}td.t5 sup,span.t5 sup{font-size:9px;margin-left:1px}span.t5{padding:1px 4px;margin-right:4px}
 .t5btn{width:100%;margin-top:10px}
 .gnav{display:flex;justify-content:space-between;align-items:center;gap:10px}.wkl{display:inline-flex;align-items:center;min-height:44px;font-weight:600;text-decoration:none;color:var(--turf)}
@@ -945,10 +941,9 @@ function stadiumHTML(a){
   const cnt={};for(const g of S.games)if(g.homeTeam?.abbreviation===a&&g.venue?.name&&g._wk<=18)cnt[g.venue.name]=(cnt[g.venue.name]||0)+1;
   const espn=Object.entries(cnt).sort((x,y)=>y[1]-x[1])[0]?.[0];
   const [name,cap,loc,surf,roof,opened,shared,note]=d,age=SEASON-opened;
-  const grass=/grass|bluegrass|bermuda/i.test(surf)&&!/artificial|turf/i.test(surf);
   const facts=[['Location',loc],['Opened',String(opened)],['Capacity',cap.toLocaleString()],['Surface',titleCase(surf)],['Roof',titleCase(roof)]];
   if(shared)facts.push(['Shared with',shared]);
-  return `<section class="sec"><h2>Stadium Details</h2><div class="stad"><div class="stadv" aria-hidden="true"><span class="sky ${/open/i.test(roof)?'open':/retract/i.test(roof)?'retract':'closed'}"></span><span class="field ${grass?'grass':'turf'}"></span></div>
+  return `<section class="sec"><h2>Stadium Details</h2><div class="stad">
    <div><strong class="stn">${esc(espn||name)}</strong>${espn&&espn!==name?`<span class="muted"> (${esc(name)})</span>`:''}<div class="facts">${facts.map(f=>`<div><span class="muted">${esc(f[0])}</span><b>${esc(f[1])}</b></div>`).join('')}</div>${note?`<p class="muted" style="margin:8px 0 0">${esc(note)}</p>`:''}</div></div></section>`;
 }
 /* the 3D stadium models were removed (Ryan, Dec 2026): clear the stadium pictures they saved on phones */
