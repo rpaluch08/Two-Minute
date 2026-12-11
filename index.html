@@ -411,7 +411,7 @@ const FOL=(()=>{const f=store.get('follow');if(f)return Object.assign({g:[],t:[]
   const a=store.get('alerts')||{},n={g:[],t:a.all?[]:(a.teams||[]).slice(),d:[],p:[],pi:{},all:!!a.all};store.set('follow',n);return n})();
 const teamA=t=>ALIAS[t?.abbreviation]||t?.abbreviation;
 const grpsOf=a=>DIVS[a]?[DIVS[a],DIVS[a].slice(0,3)]:[];
-const isF=(k,v)=>k==='all'?FOL.all:(FOL[k]||[]).includes(String(v));
+const isF=(k,v)=>k==='all'?FOL.all:k==='fx'?!!FOL.fx:(FOL[k]||[]).includes(String(v));
 /* players (p, ESPN athlete ids; FOL.pi[id] = {n name, t team, pos, j jersey}) pull in their team's games */
 const pTeams=()=>FOL.p.map(i=>FOL.pi[i]?.t).filter(Boolean);
 const inCC=g=>FOL.all||FOL.g.includes(String(g.id))||[g.awayTeam,g.homeTeam].some(t=>{const a=teamA(t);return FOL.t.includes(a)||pTeams().includes(a)||grpsOf(a).some(x=>FOL.d.includes(x))});
@@ -426,7 +426,7 @@ const gLabel=g=>`${teamA(g.awayTeam)} at ${teamA(g.homeTeam)}`;
 const BELL_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
 function bell(k,v,label,wide){const on=isF(k,v);
   return `<button type="button" class="bell${wide?' wide':''}${on?' on':''}" data-fk="${k}" data-fv="${esc(v)}" data-fl="${esc(label)}" aria-pressed="${on}" aria-label="${on?'Unfollow':'Follow'} ${esc(label)}">${BELL_SVG}${wide?`<span>${on?'Following':'Follow'}</span>`:''}</button>`}
-function toggleFollow(k,v){if(k==='all')FOL.all=!FOL.all;else{v=String(v);FOL[k]=FOL[k].includes(v)?FOL[k].filter(x=>x!==v):FOL[k].concat(v)}
+function toggleFollow(k,v){if(k==='fx'){dropFantasy();return false}if(k==='all')FOL.all=!FOL.all;else{v=String(v);FOL[k]=FOL[k].includes(v)?FOL[k].filter(x=>x!==v):FOL[k].concat(v)}
   if(k==='p'){if(FOL.p.includes(String(v)))FOL.pi[v]=PCTX[v]||FOL.pi[v]||{};else delete FOL.pi[v]}
   store.set('follow',FOL);syncAlerts();return isF(k,v)}
 /* finished games drop off the list two days after kickoff */
@@ -462,7 +462,8 @@ function statLine(pos,x){if(!x)return'';const n=v=>parseFloat(v)||0,td=c=>n(c.TD
 /* each followed player: live stat line while his game is on, the final line for 30 hours, otherwise his next game */
 function playerRows(){
   const by=(x,y)=>Date.parse(x.date)-Date.parse(y.date),day=d=>new Date(d).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});
-  return FOL.p.map(id=>{const P=FOL.pi[id]||{},tg=(S.games||[]).filter(g=>[teamA(g.awayTeam),teamA(g.homeTeam)].includes(P.t)).sort(by);
+  const rank=id=>{const t=FOL.pi[id]?.t,tg=(S.games||[]).filter(g=>[teamA(g.awayTeam),teamA(g.homeTeam)].includes(t));return tg.some(live)?0:tg.some(g=>done(g)&&Date.now()-Date.parse(g.date)<108e6)?1:2};
+  return FOL.p.slice().sort((a,b)=>rank(a)-rank(b)).map(id=>{const P=FOL.pi[id]||{},tg=(S.games||[]).filter(g=>[teamA(g.awayTeam),teamA(g.homeTeam)].includes(P.t)).sort(by);
     const lg=tg.find(live),fg=tg.filter(g=>done(g)&&Date.now()-Date.parse(g.date)<108e6).pop(),ng=tg.find(g=>g.state?.description==='Scheduled'&&!live(g)),g=lg||fg;
     const who=`<b>${esc(P.n||'Player')}</b> <small style="display:inline">${esc([P.pos,P.t].filter(Boolean).join(' · '))}</small>`;
     let sub,line='';
@@ -470,19 +471,54 @@ function playerRows(){
       const m=boxFor(g);line=m?statLine(P.pos,m[id])||'No stats yet':'Loading stats…'}
     else sub=`<small>${ng?`Next game: ${esc(day(ng.date))}${tbdTime(ng.date)?'':' · '+esc(new Date(ng.date).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))} ${teamA(ng.homeTeam)===P.t?'vs':'at'} ${esc(teamA(teamA(ng.homeTeam)===P.t?ng.awayTeam:ng.homeTeam))}`:'No games left this season'}</small>`;
     return `<a class="prow" href="${g?'#game-'+esc(g.id):'#player-'+esc(id)}">${pChip(P.j,P.t)}<span>${who}${sub}${line?`<span class="pst">${esc(line)}</span>`:''}</span></a>`}).join('')}
+/* ---------- fantasy team import (Ryan, Dec 2026; his league is on Yahoo). The button signs in with Yahoo (worker
+   /api/yahoo, fantasy.js); Yahoo sends the user back here and the app picks the rosters up once (api/yahoo/result, one-time
+   `state` in localStorage 'ystate'). Players are matched to ours by name and NFL team and followed like any player; FOL.fx
+   remembers the import ({src,team,league,ids,miss,at}) so Sync replaces it and its bell drops it. Team defenses are skipped. ---------- */
+async function yahooReady(){if(S.yready!=null||!SERVER)return;S.yready=false;try{S.yready=!!(await (await fetch('api/yahoo/ready')).json()).ready}catch(e){}if(S.yready&&location.hash==='#command')command()}
+function yahooStart(){const s=crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+  store.set('ystate',{s,at:Date.now()});location.href='api/yahoo/login?s='+encodeURIComponent(s)}
+let yBusy=0;
+async function yahooCheck(){const st=store.get('ystate');if(!st||yBusy||!SERVER)return;if(Date.now()-st.at>6e5){store.set('ystate',null);return}
+  yBusy=1;let again=0;
+  try{const d=await (await fetch('api/yahoo/result?s='+encodeURIComponent(st.s))).json();
+    if(d.pending){again=1;return}store.set('ystate',null);
+    if(d.error){toast(d.error);return}
+    const T=(d.teams||[]).filter(t=>t.players?.length);if(!T.length){toast('Your Yahoo team has no players yet.');return}
+    if(T.length===1)await importFantasy(T[0]);else{S.yimp=T;location.hash==='#command'?command():location.hash='#command'}}
+  catch(e){again=1}finally{yBusy=0;if(again&&document.visibilityState==='visible')setTimeout(yahooCheck,3000)}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')yahooCheck()});
+async function importFantasy(tm){
+  toast('Matching your players…');const idx=await playerIndex();
+  const key=n=>norm(n).replace(/\b(jr|sr|ii|iii|iv|v)\b/g,' ').replace(/\s+/g,' ').trim(),byName=new Map();
+  for(const p of idx){const k=key(p.nm);if(!byName.has(k))byName.set(k,[]);byName.get(k).push(p)}
+  const ids=[],miss=[];
+  for(const y of tm.players){if(y.pos==='DEF')continue;const t=ALIAS[y.t]||y.t,c=byName.get(key(y.n))||[],m=c.find(p=>p.t===t)||(c.length===1?c[0]:null);
+    if(m){const i=String(m.id);if(!ids.includes(i))ids.push(i);FOL.pi[i]={n:m.nm,t:m.t,pos:m.pos,j:m.j}}else miss.push(y.n)}
+  /* a new import replaces the last one's players */
+  const old=FOL.fx?.ids||[];FOL.p=FOL.p.filter(i=>!old.includes(i)||ids.includes(i));for(const i of old)if(!FOL.p.includes(i))delete FOL.pi[i];
+  for(const i of ids)if(!FOL.p.includes(i))FOL.p.push(i);
+  FOL.fx={src:'yahoo',team:tm.name,league:tm.league,ids,miss,at:Date.now()};S.yimp=null;store.set('follow',FOL);syncAlerts();liveBadge();
+  toast(`${tm.name}: ${ids.length} player${ids.length===1?'':'s'} added${miss.length?`, ${miss.length} not found`:''}`);
+  location.hash==='#command'?command():location.hash='#command'}
+function dropFantasy(){const old=FOL.fx?.ids||[];FOL.p=FOL.p.filter(i=>!old.includes(i));for(const i of old)delete FOL.pi[i];FOL.fx=null;store.set('follow',FOL);syncAlerts()}
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-yimp],[data-yteam]');if(!b)return;e.preventDefault();
+  if(b.dataset.yteam!=null){const t=S.yimp?.[+b.dataset.yteam];if(t)importFantasy(t)}else yahooStart()});
 function command(){
-  tabs('command');
+  tabs('command');yahooReady();yahooCheck();
   const by=(x,y)=>Date.parse(x.date)-Date.parse(y.date),mine=(S.games||[]).filter(inCC);
   /* with games live, Up Next lists the next four; with none live, only the next kickoff (games sharing it included) */
   const L=mine.filter(live).sort(by),sched=mine.filter(g=>g.state?.description==='Scheduled'&&!live(g)).sort(by),soon=L.length?sched.slice(0,4):sched.filter(g=>g.date===sched[0].date),
     fin=mine.filter(g=>done(g)&&Date.now()-Date.parse(g.date)<108e6).sort((x,y)=>by(y,x));
   const logo=document.querySelector('svg.brand-logo')?.outerHTML||'Two Minute';
   let h=`<h1 class="cch tms">${logo} Command Center</h1>`;
+  if(S.yimp?.length)h+=`<section class="sec nolink"><h2>Pick Your Fantasy Team</h2><div class="ccbtns" style="justify-content:flex-start">${S.yimp.map((t,i)=>`<button type="button" class="btn ghost" data-yteam="${i}">${esc(t.name)}${t.league?` · ${esc(t.league)}`:''}</button>`).join('')}</div></section>`;
+  const yBtn=S.yready&&!FOL.fx?`<button type="button" class="btn ghost" data-yimp>Import Yahoo Fantasy Team</button>`:'';
   const allRow=`<div class="frow"><span>All NFL Games</span>${bell('all','1','All NFL games')}</div>`;
   if(!folCount()){
     $('view').innerHTML=h+`<section class="sec ccempty"><span class="ccb">${BELL_SVG}</span><h2>All Your Games in One Place</h2>
      <p class="muted">Tap the bell on a game, a team, a division or a player. Their live games show up here, together, with the ball on the field, the last play and your players’ stats.</p>
-     <div class="ccbtns"><a class="btn" href="#teams">Pick Teams and Divisions</a><a class="btn ghost" href="#scores">Find a Game</a><a class="btn ghost" href="#players">Find a Player</a></div></section>
+     <div class="ccbtns"><a class="btn" href="#teams">Pick Teams and Divisions</a><a class="btn ghost" href="#scores">Find a Game</a><a class="btn ghost" href="#players">Find a Player</a>${yBtn}</div></section>
      <section class="sec"><h2>Or Follow Everything</h2><div class="fol">${allRow}</div></section>`;return}
   h+=L.length?`<section class="livetop"><h2 class="lhead"><i class="dot"></i>Live Now</h2><div class="lgrid">${L.map(liveCard).join('')}</div></section>`
     :`<section class="sec"><p class="muted ccnone">None of your games are live right now.</p></section>`;
@@ -491,13 +527,14 @@ function command(){
   if(soon.length)h+=`<div class="day">${L.length?'Up Next':(soon.length>1?'Next Games · ':'Next Game · ')+esc(new Date(soon[0].date).toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'}))}</div><div class="grid">${soon.map(card).join('')}</div>`;
   if(fin.length)h+=`<div class="day">Final</div><div class="grid">${fin.map(card).join('')}</div>`;
   /* everything you follow, each with its bell to unfollow */
-  const rows=[allRow,
+  const fx=FOL.fx,rows=[allRow,
+    ...(fx?[`<div class="frow"><span style="flex-wrap:wrap">${esc(fx.team)}<small>Yahoo fantasy · ${fx.ids.length} players${fx.miss?.length?` · not found: ${esc(fx.miss.join(', '))}`:''}</small></span><button type="button" class="btn ghost" style="min-height:36px;padding:0 12px" data-yimp>Sync</button>${bell('fx','1',fx.team)}</div>`]:[]),
     ...FOL.d.slice().sort().map(d=>`<div class="frow"><span>${esc(d.length===3?d==='AFC'?'American Football Conference':'National Football Conference':d)}</span>${bell('d',d,d)}</div>`),
     ...FOL.t.slice().sort().map(a=>`<div class="frow"><a href="#team-${esc(a)}">${chip({abbreviation:a})}${esc(tName(a))}</a>${bell('t',a,tName(a))}</div>`),
     ...FOL.p.map(i=>[i,FOL.pi[i]||{}]).sort((x,y)=>String(x[1].n).localeCompare(String(y[1].n))).map(([i,P])=>`<div class="frow"><a href="#player-${esc(i)}">${pChip(P.j,P.t)}${esc(P.n||'Player')}<small>${esc([P.pos,P.t].filter(Boolean).join(' · '))}</small></a>${bell('p',i,P.n||'Player')}</div>`),
     ...FOL.g.map(id=>S.games.find(x=>String(x.id)===id)).filter(Boolean).sort(by).map(g=>`<div class="frow"><a href="#game-${esc(g.id)}">${esc(gLabel(g))}<small>${esc(wkName(wk(g)))}</small></a>${bell('g',g.id,gLabel(g))}</div>`)];
   const alertNote=SERVER&&pushOK()?(AL.on?'You get alerts for everything here.':'Want alerts for these games? Turn them on in <a href="#settings">Settings</a>.'):'';
-  $('view').innerHTML=h+`<section class="sec nolink"><h2>Following</h2><div class="fol">${rows.join('')}</div>${alertNote?`<p class="muted" style="margin:10px 0 0">${alertNote}</p>`:''}</section>`;
+  $('view').innerHTML=h+`<section class="sec nolink"><h2>Following</h2><div class="fol">${rows.join('')}</div>${yBtn?`<div style="margin-top:10px">${yBtn}</div>`:''}${alertNote?`<p class="muted" style="margin:10px 0 0">${alertNote}</p>`:''}</section>`;
 }
 
 /* ---------- scores ---------- */
@@ -1778,7 +1815,7 @@ function alertsHTML(){
   if(!pushOK())return `<section class="sec"><h2>Alerts</h2><p class="muted">${iosBrowser()?'To get alerts on iPhone, add Two Minute to your Home Screen (tap Share, then Add to Home Screen), then open it from there and come back to Settings.':'This browser can’t show alerts.'}</p></section>`;
   const ck=(k,l)=>`<label class="alck"><input type="checkbox" data-ev="${k}"${AL.ev[k]?' checked':''}> ${l}</label>`;
   /* what you follow, in a few words: "AFC East, NYG and 2 games" */
-  const ng=FOL.g.length,pl=FOL.p.map(i=>FOL.pi[i]?.n).filter(Boolean),what=[...(FOL.all?['every NFL game']:[...FOL.d,...FOL.t,...(ng?[ng+(ng===1?' game':' games')]:[])]),...pl];
+  const ng=FOL.g.length,fxI=FOL.fx?.ids||[],pl=[...(FOL.fx?[`${FOL.fx.team} (${fxI.length} players)`]:[]),...FOL.p.filter(i=>!fxI.includes(i)).map(i=>FOL.pi[i]?.n).filter(Boolean)],what=[...(FOL.all?['every NFL game']:[...FOL.d,...FOL.t,...(ng?[ng+(ng===1?' game':' games')]:[])]),...pl];
   const list=what.length>1?what.slice(0,-1).join(', ')+' and '+what[what.length-1]:what[0];
   return `<section class="sec"><h2>Alerts</h2><p class="muted" style="margin-top:-4px">Alerts cover everything in your <a href="#command">Command Center</a>. Tap the bell on a game, team, division or player to add it. For players, you get an alert when they score.</p>
    <p style="margin:0 0 10px"><b>Following:</b> ${list?esc(list):'<span class="muted">Nothing yet.</span>'}</p>

@@ -5,9 +5,11 @@
 // - /api/push/... and the once-a-minute cron run push alerts through the Hub Durable Object, which keeps the
 //   subscriptions, the VAPID keys (made on first use, never leave the server) and the last scoreboard it saw.
 // - /api/news merges NFL outlets' headline feeds (news.js), cached 10 minutes.
+// - /api/yahoo/... imports a Yahoo fantasy team (fantasy.js): sign in with Yahoo, read the rosters, keep no login.
 import { makeVapid, sendPush } from './push.js';
 import { parseScoreboard, diffGames, wants, scoringBody } from './alerts.js';
 import { news } from './news.js';
+import { yahooLogin, yahooImport, backPage, STATE } from './fantasy.js';
 
 const HL = 'https://american-football.highlightly.net';
 const HL_OK = /^\/(matches|highlights|odds|standings)(\/[\w-]+)?$/;
@@ -26,6 +28,7 @@ export default {
     if (url.pathname.startsWith('/api/hl/')) return highlightly(req, url, env, ctx);
     if (url.pathname.startsWith('/api/bdl/')) return balldontlie(req, url, env, ctx);
     if (url.pathname === '/api/news') return news(req, ctx);
+    if (url.pathname.startsWith('/api/yahoo/')) return yahoo(req, url, env);
     if (url.pathname.startsWith('/api/push/')) {
       const path = url.pathname.slice('/api/push'.length);
       if (!['/key', '/sub', '/unsub', '/test'].includes(path)) return json({ error: 'Not found' }, 404);
@@ -40,6 +43,32 @@ export default {
 
 const hub = (env) => env.HUB.get(env.HUB.idFromName('main'));
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
+
+/* Yahoo fantasy import: /ready (is it set up), /login?s=STATE (to Yahoo's sign-in), /callback (Yahoo sends the user
+   back here: read the rosters, park them in the Hub under STATE for 10 minutes), /result?s=STATE (the app picks them up once) */
+async function yahoo(req, url, env) {
+  const p = url.pathname.slice('/api/yahoo'.length), ready = !!(env.YAHOO_ID && env.YAHOO_SECRET);
+  if (req.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
+  if (p === '/ready') return json({ ready });
+  if (!ready) return json({ error: 'Not set up' }, 503);
+  if (p === '/login') return yahooLogin(url, env);
+  if (p === '/callback') {
+    const s = url.searchParams.get('state') || '', code = url.searchParams.get('code');
+    let d;
+    try {
+      if (!code) throw new Error(url.searchParams.get('error') === 'access_denied' ? 'Yahoo sign-in was canceled.' : 'Yahoo sign-in didn’t finish. Try again.');
+      d = await yahooImport(code, env);
+    } catch (e) { d = { error: e.message || 'Couldn’t import your Yahoo team.' }; }
+    if (STATE.test(s)) await hub(env).fetch('https://hub/fput', { method: 'POST', body: JSON.stringify({ s, d }) });
+    return backPage();
+  }
+  if (p === '/result') {
+    const s = url.searchParams.get('s') || '';
+    if (!STATE.test(s)) return json({ error: 'Bad request' }, 400);
+    return hub(env).fetch('https://hub/fget?s=' + s);
+  }
+  return json({ error: 'Not found' }, 404);
+}
 
 async function highlightly(req, url, env, ctx) {
   if (req.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
@@ -95,6 +124,13 @@ export class Hub {
     const path = new URL(req.url).pathname;
     if (path === '/key') return json({ key: (await this.vapid()).pub });
     if (path === '/tick') return json(await this.tick());
+    /* Yahoo rosters waiting for the app (fantasy.js), at most 10 minutes, handed out once */
+    if (path === '/fput') { const { s, d } = await req.json(); await this.s.put('y:' + s, { at: Date.now(), d }); return json({ ok: true }); }
+    if (path === '/fget') {
+      const k = 'y:' + new URL(req.url).searchParams.get('s'), v = await this.s.get(k);
+      if (v) await this.s.delete(k);
+      return json(v && Date.now() - v.at < 6e5 ? v.d : { pending: true });
+    }
     if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
     const b = await req.json().catch(() => null);
     const ep = b?.sub?.endpoint || b?.endpoint;
@@ -143,6 +179,8 @@ export class Hub {
 
   /* Once a minute: compare the scoreboard with the last one and send alerts for what changed. */
   async tick() {
+    /* drop Yahoo rosters nobody picked up */
+    for (const [k, v] of await this.s.list({ prefix: 'y:' })) if (Date.now() - (v?.at || 0) > 6e5) await this.s.delete(k);
     const r = await fetch(SCOREBOARD, { cf: { cacheTtl: 0 } });
     if (!r.ok) return { error: r.status };
     const cur = parseScoreboard(await r.json());
