@@ -885,7 +885,7 @@ function seasonInsights(g,all,lead){
 const INS_ALT={BAL:'9e7c0c',IND:'a2aaad',NYG:'a71930',MIN:'ffc62f',PHI:'a5acaf'};
 /* light-mode alternates for an away team whose bar looks like the home team's, for clubs with no CHIP_INK color: each club's own second color, never white */
 /* player banners only: Ryan picked white as the fade color for these teams */
-const BANNER_ALT={BUF:'#fff',KC:'#fff',NYG:'#fff',TB:'#29211a'};
+const BANNER_ALT={BUF:'#fff',KC:'#fff',NYG:'#fff',NYJ:'#fff',TB:'#29211a'};
 /* player and team banners: the team color, fading into the team's alternate color at the end (BANNER_ALT, else the same non-white alternates as the Two Minute Summary: CHIP_INK, else INS_ALT_L) */
 const bannerBg=t=>{const col='#'+(COL[t]||'3b4a41'),alt=BANNER_ALT[t]||(CHIP_INK[t]&&!/^#fff$/i.test(CHIP_INK[t])?CHIP_INK[t]:INS_ALT_L[t]?'#'+INS_ALT_L[t]:'#0b2216');return `linear-gradient(120deg,${col} 45%,${alt})`};
 const INS_ALT_L={ARI:'ffb612',BAL:'9e7c0c',DET:'b0b7bc',IND:'a2aaad',JAX:'d7a22a',KC:'ffb81c',MIA:'fc4c02',MIN:'ffc62f',NO:'101820',NYG:'a71930',NYJ:'000000',PHI:'000000',PIT:'101820',SF:'b3995d',TB:'34302b',TEN:'0c2340'};
