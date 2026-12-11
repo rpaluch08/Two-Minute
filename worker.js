@@ -29,6 +29,7 @@ export default {
     if (url.pathname.startsWith('/api/bdl/')) return balldontlie(req, url, env, ctx);
     if (url.pathname === '/api/news') return news(req, ctx);
     if (url.pathname.startsWith('/api/yahoo/')) return yahoo(req, url, env);
+    if (url.pathname.startsWith('/api/rank/')) return ranks(req, url, ctx);
     if (url.pathname.startsWith('/api/push/')) {
       const path = url.pathname.slice('/api/push'.length);
       if (!['/key', '/sub', '/unsub', '/test'].includes(path)) return json({ error: 'Not found' }, 404);
@@ -73,6 +74,29 @@ async function yahoo(req, url, env) {
     return hub(env).fetch('https://hub/fget?s=' + s);
   }
   return json({ error: 'Not found' }, 404);
+}
+
+/* a player's NFL ranks this season (player page stat cards): ESPN's per-athlete season stats carry each stat's league rank.
+   /api/rank/ID?s=SEASON → {cat:{stat:[value, rank]}}, only ranked stats, edge-cached an hour */
+const CORE = 'https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons';
+async function ranks(req, url, ctx) {
+  if (req.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
+  const id = url.pathname.slice('/api/rank/'.length), season = url.searchParams.get('s') || '';
+  if (!/^\d{1,12}$/.test(id) || !/^20\d\d$/.test(season)) return json({ error: 'Bad request' }, 400);
+  const key = new Request(`https://cache.twominute/rank/${id}/${season}`), cache = caches.default;
+  const hit = await cache.match(key).catch(() => null);
+  if (hit) return hit;
+  const r = await fetch(`${CORE}/${season}/types/2/athletes/${id}/statistics?lang=en&region=us`, { cf: { cacheTtl: 3600 } }).catch(() => null);
+  if (!r || !r.ok) return json({ error: 'Not available' }, r?.status === 404 ? 404 : 502);
+  const j = await r.json().catch(() => null), out = {};
+  for (const c of j?.splits?.categories || []) {
+    const o = {};
+    for (const st of c.stats || []) if (st.rank > 0 && st.name) o[st.name] = [st.value, st.rank];
+    if (Object.keys(o).length) out[c.name] = o;
+  }
+  const res = new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600' } });
+  ctx.waitUntil(cache.put(key, res.clone()).catch(() => {}));
+  return res;
 }
 
 async function highlightly(req, url, env, ctx) {
