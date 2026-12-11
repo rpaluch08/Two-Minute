@@ -193,6 +193,7 @@ td.t5,span.t5{background:#ffe08a;color:#3d2a00;font-weight:700;border-radius:4px
 .sd{font:800 14px var(--num);color:var(--mut);text-align:right}.br{font:800 16px var(--num)}.bs{font-size:12px;color:var(--mut);border-top:1px solid var(--line);padding-top:4px;margin-top:2px}.bs.live{color:var(--hot)}.bv{display:block;color:var(--mut);font-size:12px}
 .cl{font:600 10px Inter;color:#fff;background:var(--turf);border-radius:4px;padding:1px 4px;margin-left:5px;vertical-align:2px}
 .ph{font:800 30px/1.05 var(--num);margin:4px 0 10px}
+.sycode{font:800 40px/1.1 var(--num);letter-spacing:.14em;text-align:center;margin:8px 0 10px}.sybtns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}#syst:empty{display:none}
 .pills{display:flex;gap:8px;padding-bottom:6px}.pill{flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:14px}
 .pill.on{background:var(--turf);color:#fff;border-color:var(--turf)}
 .ptabs .pill{min-width:52px}.cats{margin-top:4px}.cats .pill{min-height:36px;font-size:13px}.cats .pill.on{background:var(--hot);border-color:var(--hot)}
@@ -259,11 +260,13 @@ const $=id=>document.getElementById(id);
 /* Phone storage holds about 5 MB per site, and the caches (play-by-play, players, stat lists) fill it in a few days of browsing.
    When a save doesn't fit, the caches are cleared and the save is tried again, so what you follow and pick is never lost.
    KEEP lists those keys (anything else is a cache the app can fetch again): add new user settings to it. */
-const KEEP=/^snap\.(follow|alerts|beta|cfg|leadPos|leadSt\..+|ystate|hl\.noOdds)$/;
+const KEEP=/^snap\.(follow|alerts|beta|cfg|leadPos|leadSt\..+|ystate|hl\.noOdds|sync)$/;
 const trimStore=(but,all)=>{try{for(const k of Object.keys(localStorage))if(k.startsWith('snap.')&&!KEEP.test(k)&&k!==but&&(all||k!=='snap.season4'))localStorage.removeItem(k)}catch(e){}};
 const store={get(k){try{return JSON.parse(localStorage.getItem('snap.'+k))}catch(e){return null}},
   set(k,v){const K='snap.'+k,s=JSON.stringify(v),put=()=>{try{localStorage.setItem(K,s);return true}catch(e){return false}};
-    if(put())return;trimStore(K);if(put()||!KEEP.test(K))return;trimStore(K,true);put()}};
+    if(!put()){trimStore(K);if(!put()&&KEEP.test(K)){trimStore(K,true);put()}}
+    if(k==='follow')syncSoon()}};
+let SY=store.get('sync'),SY_APPLY=false,syT=0,syBusy=false,syAgain=false;
 try{let n=0;for(const k of Object.keys(localStorage))n+=k.length+(localStorage.getItem(k)||'').length;if(n>15e5)trimStore()}catch(e){}
 const cfg=Object.assign({key:'',via:'direct'},store.get('cfg')||{});
 /* On Cloudflare the server holds the Highlightly key and the app calls api/hl/...; on GitHub Pages the key comes from Settings. */
@@ -359,7 +362,7 @@ async function boot(force){
   if(S.mode==='live'){let tick=0;S.timer=setInterval(async()=>{tick++;if(!S.games.some(g=>live(g)||(g.state.description==='Scheduled'&&Math.abs(Date.parse(g.date)-Date.now())<36e5))){liveBadge();return}
     /* every 15 seconds on Scores and the Command Center (where live games sit) and game pages, every 30 elsewhere */
     if(!['','#scores','#live','#command'].includes(location.hash)&&!location.hash.startsWith('#game-')&&tick%2)return;try{await refreshLive();liveBadge();if(!/^#(team|player|model|stadium)-/.test(location.hash))route()}catch(e){}},15e3)}
-  note();route();
+  note();route();sync();
 }
 function note(){
   const t=S.err?S.err+' Showing sample data.':S.mode==='demo'?'Sample data.':'';
@@ -445,6 +448,57 @@ function pruneFollows(){const n=FOL.g.length;FOL.g=FOL.g.filter(id=>{const g=S.g
   if(FOL.g.length!==n){store.set('follow',FOL);syncAlerts()}}
 let syncT=0;function syncAlerts(){if(!AL.on||!SERVER||!pushOK())return;clearTimeout(syncT);
   syncT=setTimeout(async()=>{try{const reg=await navigator.serviceWorker.getRegistration(),s=await reg?.pushManager.getSubscription();if(s)await postJSON('api/push/sub',subBody(s))}catch(e){}},1200)}
+/* ---------- Sync (Ryan, Dec 11 2026): what you follow, fantasy team included, is shared by your devices through the server
+   (worker.js /api/sync), since an iPhone keeps the browser and the home-screen app apart. One device gets a 6-character code
+   (Settings → Sync Across Devices), the other enters it within 10 minutes; linking merges both lists. Store 'sync' =
+   {k secret key, v server version, base: the list as last synced, at}. sync() reads the server's list, merges in this device's
+   changes since base (merge3: adds and removes per list, the newer fantasy team and All NFL Games), writes it back if it
+   changed, then redraws. It runs at start, when the app comes back on screen, and a second after any change (store.set). ---------- */
+const folDoc=f=>{const a=x=>(Array.isArray(x)?x:[]).map(String),fx=f?.fx&&Array.isArray(f.fx.ids)?f.fx:null;
+  return{g:a(f?.g),t:a(f?.t),d:a(f?.d),p:a(f?.p),pi:f?.pi&&typeof f.pi==='object'?{...f.pi}:{},all:!!f?.all,fx}};
+function merge3(b,m,t){b=folDoc(b);m=folDoc(m);t=folDoc(t);const J=JSON.stringify;
+  const set=k=>{const add=m[k].filter(x=>!b[k].includes(x)),del=b[k].filter(x=>!m[k].includes(x));return [...new Set(t[k].concat(add))].filter(x=>!del.includes(x))};
+  const r={g:set('g'),t:set('t'),d:set('d'),p:set('p'),pi:{},all:m.all!==b.all?m.all:t.all,fx:J(m.fx)!==J(b.fx)?m.fx:t.fx};
+  for(const i of r.p)r.pi[i]=m.pi[i]||t.pi[i]||{};return r}
+function applyFol(n){if(JSON.stringify(folDoc(FOL))===JSON.stringify(n))return;
+  for(const k of Object.keys(FOL))delete FOL[k];Object.assign(FOL,n);SY_APPLY=true;store.set('follow',FOL);SY_APPLY=false;syncAlerts();
+  if(S.games?.length){liveBadge();if(location.hash==='#command')command();else if(location.hash==='#settings')settings()}}
+function syncSoon(){if(!SY||SY_APPLY||!SERVER)return;clearTimeout(syT);syT=setTimeout(sync,1000)}
+async function syncPost(u,b){const r=await fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});return{s:r.status,j:await r.json().catch(()=>({}))}}
+async function sync(){if(!SY||!SERVER)return false;if(syBusy){syAgain=true;return false}syBusy=true;let ok=false;
+  try{for(let i=0;i<3&&SY;i++){const k=SY.k,g=await syncPost('api/sync/get',{k});if(g.s!==200)break;
+    const mine=folDoc(FOL),theirs=g.j.doc?folDoc(g.j.doc):null,next=theirs?merge3(SY.base,mine,theirs):mine;let v=g.j.v;
+    if(!theirs||JSON.stringify(next)!==JSON.stringify(theirs)){const w=await syncPost('api/sync/put',{k,v,doc:next});if(w.s===409)continue;if(w.s!==200)break;v=w.j.v}
+    if(SY?.k!==k)break;
+    /* a bell tapped while this ran: keep it and send it on the next sync */
+    const now=folDoc(FOL),moved=JSON.stringify(now)!==JSON.stringify(mine);if(moved)syAgain=true;
+    applyFol(moved?merge3(mine,now,next):next);SY={k,v,base:next,at:Date.now()};store.set('sync',SY);ok=true;break}}
+  catch(e){}finally{syBusy=false;if(syAgain){syAgain=false;syncSoon()}}return ok}
+const newSyncKey=()=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18)))).replace(/\+/g,'-').replace(/\//g,'_');
+async function syncCode(){const fresh=!SY;if(fresh){SY={k:newSyncKey(),v:0,base:null,at:0};store.set('sync',SY)}
+  if(!await sync()){if(fresh){SY=null;store.set('sync',null)}throw new Error('Couldn’t reach the server. Try again.')}
+  const r=await syncPost('api/sync/pair',{k:SY.k});if(r.s!==200)throw new Error('Couldn’t get a code. Try again.');return r.j.code}
+async function syncJoin(code){const r=await syncPost('api/sync/join',{code});
+  if(r.s!==200)throw new Error(r.s===404?'That code didn’t work. A code lasts 10 minutes and works once, so get a new one.':'Couldn’t link. Try again.');
+  /* no base: the first sync keeps everything from both devices */
+  SY={k:r.j.k,v:0,base:null,at:0};store.set('sync',SY);if(!await sync())throw new Error('Linked, but the first sync didn’t finish. It will try again.')}
+function syncHTML(){if(!SERVER)return'';const st=S.sync||{},when=t=>{const d=new Date(t);return d.toDateString()===new Date().toDateString()?d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):d.toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'})};
+  let body;
+  if(st.code)body=`<p class="sycode">${esc(st.code.slice(0,3)+' '+st.code.slice(3))}</p><p class="muted" style="margin:0">On your other device, open Settings, tap <b>Enter a Code</b> and type this in within 10 minutes.</p><div class="sybtns"><button type="button" class="btn ghost" data-sy="copy">Copy Code</button><button type="button" class="btn ghost" data-sy="done">Done</button></div>`;
+  else if(st.enter)body=`<div class="pname"><input id="sycode" maxlength="7" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="6-character code" aria-label="Code"></div><div class="sybtns"><button type="button" class="btn" data-sy="join">Link</button><button type="button" class="btn ghost" data-sy="cancel">Cancel</button></div>`;
+  else if(SY)body=`<p style="margin:0"><b>Sync is on.</b> <span class="muted">Changes here show up on your linked devices.</span></p>${SY.at?`<p class="muted" style="margin:4px 0 0">Last synced ${esc(when(SY.at))}</p>`:''}<div class="sybtns"><button type="button" class="btn ghost" data-sy="code">Add a Device</button><button type="button" class="btn ghost" data-sy="off">Turn Off</button></div>`;
+  else body=`<div class="sybtns"><button type="button" class="btn" data-sy="code">Get a Code</button><button type="button" class="btn ghost" data-sy="enter">Enter a Code</button></div>`;
+  return `<section class="sec"><h2>Sync Across Devices</h2><p class="muted" style="margin-top:-4px">Share what you follow, your fantasy team included, between this browser, the home-screen app and your other phones.</p>${body}<p class="muted" id="syst" style="margin-bottom:0">${esc(st.msg||'')}</p></section>`}
+document.addEventListener('click',async e=>{const b=e.target.closest?.('[data-sy]');if(!b)return;e.preventDefault();const a=b.dataset.sy,say=t=>{const el=$('syst');if(el)el.textContent=t};
+  if(a==='enter'){S.sync={enter:1};settings();$('sycode')?.focus();return}
+  if(a==='cancel'||a==='done'){S.sync=null;settings();return}
+  if(a==='copy'){try{await navigator.clipboard.writeText(S.sync.code);toast('Code copied')}catch(x){say('Couldn’t copy it. Type the code on your other device.')}return}
+  if(a==='off'){const k=SY?.k;SY=null;store.set('sync',null);S.sync=null;settings();toast('Sync is off on this device');if(k)syncPost('api/sync/off',{k}).catch(()=>{});return}
+  if(b.disabled)return;b.disabled=true;
+  if(a==='code'){say('Getting a code…');try{S.sync={code:await syncCode()};settings()}catch(x){say(x.message)}finally{b.disabled=false}return}
+  if(a==='join'){const c=($('sycode')?.value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==6){b.disabled=false;return say('A code has 6 letters and numbers.')}
+    say('Linking…');try{await syncJoin(c);S.sync=null;settings();toast('Linked. Your follows are shared now.')}catch(x){say(x.message)}finally{b.disabled=false}}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='sycode'){e.preventDefault();document.querySelector('[data-sy="join"]')?.click()}});
 function toast(t){let el=$('toast');if(!el){el=document.createElement('div');el.id='toast';el.className='toast';el.setAttribute('role','status');document.body.append(el)}
   el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2400)}
 document.addEventListener('click',e=>{const b=e.target.closest?.('.bell[data-fk]');if(!b)return;e.preventDefault();e.stopPropagation();
@@ -498,7 +552,7 @@ async function yahooCheck(){const st=store.get('ystate');if(!st||yBusy||!SERVER)
     const T=(d.teams||[]).filter(t=>t.players?.length);if(!T.length){toast('Your Yahoo team has no players yet.');return}
     if(T.length===1)await importFantasy(T[0]);else{S.yimp=T;location.hash==='#command'?command():location.hash='#command'}}
   catch(e){again=1}finally{yBusy=0;if(again&&document.visibilityState==='visible')setTimeout(yahooCheck,3000)}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')yahooCheck()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){yahooCheck();sync()}});
 async function importFantasy(tm){
   toast('Matching your players…');const idx=await playerIndex();
   const key=n=>norm(n).replace(/\b(jr|sr|ii|iii|iv|v)\b/g,' ').replace(/\s+/g,' ').trim(),byName=new Map();
@@ -2055,7 +2109,7 @@ function settings(){
   const tzLong=(()=>{try{return new Intl.DateTimeFormat([],{timeZoneName:'long'}).formatToParts(new Date()).find(p=>p.type==='timeZoneName')?.value||''}catch(e){return''}})(),
     tzCity=(Intl.DateTimeFormat().resolvedOptions().timeZone||'').split('/').pop().replace(/_/g,' ');
   const tzCard=`<section class="sec"><h2>Time Zone</h2><p style="margin:0"><b>${esc(tzLong||tzLabel(Date.now()))}</b>${tzCity?` <span class="muted">· ${esc(tzCity)}</span>`:''}</p><p class="muted" style="margin-bottom:0">Game times follow your phone’s time zone automatically.</p></section>`;
-  if(SERVER){$('view').innerHTML=`<h1 class="ph">Settings</h1>`+followingHTML()+alertsHTML()+tzCard+about;wireAlerts();return}
+  if(SERVER){$('view').innerHTML=`<h1 class="ph">Settings</h1>`+followingHTML()+syncHTML()+alertsHTML()+tzCard+about;wireAlerts();return}
   $('view').innerHTML=`<h1 class="ph">Settings</h1>`+followingHTML()+`<section class="sec"><h2>Highlightly API key (optional)</h2><p class="muted" style="margin-top:-4px">Adds win probability, video highlights and odds.</p><form class="form" id="f">
    <label>API key<input id="k" type="password" autocomplete="off" value="${esc(cfg.key)}" placeholder="Paste your key"></label>
    <label>Bought through<select id="v"><option value="direct">Highlightly directly</option><option value="rapid">RapidAPI</option></select></label>

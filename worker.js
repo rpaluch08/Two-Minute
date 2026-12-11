@@ -6,6 +6,7 @@
 //   subscriptions, the VAPID keys (made on first use, never leave the server) and the last scoreboard it saw.
 // - /api/news merges NFL outlets' headline feeds (news.js), cached 10 minutes.
 // - /api/yahoo/... imports a Yahoo fantasy team (fantasy.js): sign in with Yahoo, read the rosters, keep no login.
+// - /api/sync/... shares one follow list across a person's devices (the browser, the home-screen app, other phones), in the Hub.
 import { makeVapid, sendPush } from './push.js';
 import { parseScoreboard, diffGames, wants, scoringBody } from './alerts.js';
 import { news } from './news.js';
@@ -20,6 +21,9 @@ const SUMMARY = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/summ
 const SUBJECT = 'https://twominuteapp.download';
 const PUSH_HOSTS = /^https:\/\/([a-z0-9-]+\.)*(googleapis\.com|mozilla\.com|mozaws\.net|windows\.com|apple\.com)\//;
 const MAX_SUBS = 200;
+const MAX_SYNC = 1000; // shared follow lists; raise before launch, like MAX_SUBS
+const SYNC_KEY = /^[A-Za-z0-9_-]{22,64}$/;
+const CODE_CHARS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // 32 letters and digits, no 0/O or 1/I to mix up
 
 export default {
   async fetch(req, env, ctx) {
@@ -29,6 +33,7 @@ export default {
     if (url.pathname.startsWith('/api/bdl/')) return balldontlie(req, url, env, ctx);
     if (url.pathname === '/api/news') return news(req, ctx);
     if (url.pathname.startsWith('/api/yahoo/')) return yahoo(req, url, env);
+    if (/^\/api\/sync\/(get|put|pair|join|off)$/.test(url.pathname)) return hub(env).fetch(new Request('https://hub' + url.pathname.slice(4), req));
     if (url.pathname.startsWith('/api/push/')) {
       const path = url.pathname.slice('/api/push'.length);
       if (!['/key', '/sub', '/unsub', '/test'].includes(path)) return json({ error: 'Not found' }, 404);
@@ -137,6 +142,7 @@ export class Hub {
       const v = await this.s.get('ydiag');
       return json(v && Date.now() - v.at < 36e5 ? v : { none: true });
     }
+    if (path.startsWith('/sync/')) return this.sync(path, req);
     if (path === '/fget') {
       const k = 'y:' + new URL(req.url).searchParams.get('s'), v = await this.s.get(k);
       if (v) await this.s.delete(k);
@@ -189,9 +195,68 @@ export class Hub {
   }
 
   /* Once a minute: compare the scoreboard with the last one and send alerts for what changed. */
+  /* Sync (Ryan, Dec 2026): one follow list (the app's FOL, fantasy team included) shared by a person's devices, since an
+     iPhone keeps the browser and the home-screen app apart. A device holds a random secret key (never shown); the list is
+     stored under its hash with a version number, and a write must name the version it read (else 409 with the current list,
+     and the app merges and tries again). /pair makes a 6-character code, good for 10 minutes and used once, that hands the
+     key to another device (/join). /off deletes the list; a device still linked puts it back on its next sync.
+     No names or emails; lists unused for a year are deleted (tick). */
+  async sync(path, req) {
+    if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+    const b = (await req.json().catch(() => null)) || {};
+    if (path === '/sync/join') {
+      const code = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (code.length !== 6) return json({ error: 'Bad code' }, 400);
+      const p = await this.s.get('pair:' + code);
+      if (p) await this.s.delete('pair:' + code);
+      if (!p || Date.now() > p.exp) return json({ error: 'Code not found' }, 404);
+      return json({ k: p.k });
+    }
+    if (typeof b.k !== 'string' || !SYNC_KEY.test(b.k)) return json({ error: 'Bad key' }, 400);
+    const id = 'sync:' + (await hashId(b.k)), cur = await this.s.get(id);
+    if (path === '/sync/get') {
+      if (cur && Date.now() - cur.at > 864e5) { cur.at = Date.now(); await this.s.put(id, cur); }
+      return json(cur ? { v: cur.v, doc: cur.doc } : { v: 0, doc: null });
+    }
+    if (path === '/sync/put') {
+      const doc = b.doc;
+      if (!doc || typeof doc !== 'object' || Array.isArray(doc) || JSON.stringify(doc).length > 50000) return json({ error: 'Bad list' }, 400);
+      if ((cur?.v || 0) !== b.v) return json({ error: 'Changed', v: cur?.v || 0, doc: cur?.doc || null }, 409);
+      if (!cur) {
+        const n = (await this.s.get('syncN')) || 0;
+        if (n >= MAX_SYNC) return json({ error: 'Too many' }, 429);
+        await this.s.put('syncN', n + 1);
+      }
+      const v = (cur?.v || 0) + 1;
+      await this.s.put(id, { v, doc, at: Date.now() });
+      return json({ v });
+    }
+    if (path === '/sync/pair') {
+      if (!cur) return json({ error: 'Not found' }, 404);
+      let code;
+      do code = Array.from(crypto.getRandomValues(new Uint8Array(6)), (x) => CODE_CHARS[x & 31]).join('');
+      while (await this.s.get('pair:' + code));
+      await this.s.put('pair:' + code, { k: b.k, exp: Date.now() + 6e5 });
+      return json({ code });
+    }
+    if (path === '/sync/off') {
+      if (cur) { await this.s.delete(id); await this.s.put('syncN', Math.max(0, ((await this.s.get('syncN')) || 1) - 1)); }
+      return json({ ok: true });
+    }
+    return json({ error: 'Not found' }, 404);
+  }
+
   async tick() {
     /* drop Yahoo rosters nobody picked up */
     for (const [k, v] of await this.s.list({ prefix: 'y:' })) if (Date.now() - (v?.at || 0) > 6e5) await this.s.delete(k);
+    /* once a day: drop expired link codes and follow lists unused for a year */
+    if (Date.now() - ((await this.s.get('syncSweep')) || 0) > 864e5) {
+      await this.s.put('syncSweep', Date.now());
+      for (const [k, v] of await this.s.list({ prefix: 'pair:' })) if (Date.now() > (v?.exp || 0)) await this.s.delete(k);
+      let gone = 0;
+      for (const [k, v] of await this.s.list({ prefix: 'sync:' })) if (Date.now() - (v?.at || 0) > 365 * 864e5) { await this.s.delete(k); gone++; }
+      if (gone) await this.s.put('syncN', Math.max(0, ((await this.s.get('syncN')) || 0) - gone));
+    }
     const r = await fetch(SCOREBOARD, { cf: { cacheTtl: 0 } });
     if (!r.ok) return { error: r.status };
     const cur = parseScoreboard(await r.json());
