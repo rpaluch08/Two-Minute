@@ -25,7 +25,20 @@
 .heat .hp{font:800 14px var(--num);fill:var(--ink)}.heat .hs,.heat .hy{font:600 9px system-ui;fill:var(--mut)}.heat .hy{text-anchor:middle}
 .hseg{margin:0 0 8px}.hot{display:grid;gap:4px;max-width:560px}.hrow{display:grid;grid-template-columns:34px 1fr auto;gap:8px;font-size:13px}.hcap{font-size:12px}
 .lg{white-space:nowrap}.lg i{display:inline-block;width:8px;height:8px;margin:0 3px 0 2px;vertical-align:middle}.ldt{background:#fff;border:1.5px solid #b3140a;border-radius:50%}.lfg{background:#ffd84a;transform:rotate(45deg)}
-.lt{display:inline-flex;align-items:center;gap:4px}#lcount{font-size:12px;font-weight:800;color:var(--hot);display:inline-flex;align-items:center}#lcount .dot{margin:0 3px 0 2px}
+.lt{display:inline-flex;align-items:center;gap:4px}#lcount,#ccount{font-size:12px;font-weight:800;color:var(--hot);display:inline-flex;align-items:center}#lcount .dot,#ccount .dot{margin:0 3px 0 2px}
+/* Command Center: the bell follows a game, team, division or conference */
+.bell{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:40px;height:40px;flex:none;border:0;border-radius:20px;background:transparent;color:var(--mut);padding:0;cursor:pointer;font:600 14px Inter,system-ui,sans-serif}
+.bell svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bell.on{color:var(--hot)}.bell.on svg{fill:currentColor}
+.bell.wide{width:auto;height:38px;padding:0 14px 0 10px;border:1px solid var(--line);color:var(--ink)}.bell.wide.on{border-color:var(--hot);color:var(--hot)}
+.tban .bell{color:#fff;background:rgba(0,0,0,.22);margin-left:auto;align-self:flex-start}.tban .bell.on{color:#fff}
+.hb{display:flex;align-items:center;justify-content:space-between;gap:8px}.h3.hb{margin:8px 0 0}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,16px);opacity:0;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:22px;font-weight:600;font-size:14px;line-height:1.3;transition:opacity .2s,transform .2s;pointer-events:none;z-index:60;width:max-content;max-width:88vw;text-align:center}.toast.show{opacity:1;transform:translate(-50%,0)}
+.cch{font:800 clamp(24px,7.4vw,30px)/1.05 var(--num);margin:4px 0 12px}
+.ccempty{text-align:center;padding:26px 16px}.ccempty .ccb{display:inline-grid;place-items:center;width:64px;height:64px;border-radius:50%;background:rgba(255,79,26,.12);color:var(--hot)}.ccempty .ccb svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ccempty h2{margin:12px 0 6px!important}.ccempty p{margin:0 auto 14px;max-width:340px}.ccbtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.ccbtns .btn{display:inline-flex;align-items:center;text-decoration:none}
+.fol{display:grid;gap:2px}.frow{display:flex;align-items:center;gap:10px;min-height:44px;border-bottom:1px solid var(--line)}.frow:last-child{border-bottom:0}.frow>span,.frow>a{flex:1;min-width:0;display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none;font-weight:600}.frow small{font-weight:400;color:var(--mut)}
+.ccnone{margin:0}
 .lgrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}.lcard{display:block;background:var(--card);border:1px solid var(--line);border-left:3px solid var(--hot);border-radius:14px;padding:10px 12px;text-decoration:none;color:inherit}
 .lhd{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.lhd .st{font-weight:800;color:var(--hot);border:0;padding:0;margin:0;min-height:0}.lrow2{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;padding:3px 0}.lrow2 b{font-weight:600}.lrow2.pos b{font-weight:800}
 .lsc{font:800 24px var(--num);min-width:34px;text-align:right}.tos{display:inline-flex;gap:3px}.tos i{width:6px;height:6px;border-radius:2px;background:var(--line)}.tos i.on{background:#ffd84a}
@@ -68,7 +81,7 @@ main{max-width:1100px;margin:auto;padding:14px max(4vw,14px) 60px}
 </style>
 <header class="top">
   <div class="bar"><a class="icon gear hback" id="hback" href="#scores" data-back aria-label="Back" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><a class="brand" id="home" href="#scores" aria-label="Two Minute home"><svg class="brand-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 218.2 35.4" role="img" aria-label="Two Minute"><path d="M6.65 34.4V7.04H0.4V0.0H20.85V7.04H14.65V34.4ZM40.1 34.4 37.95 21.79H37.5L35.35 34.4H26.05L21.65 8.89H29.0L30.9 25.75H31.35L34.25 8.89H41.40L44.35 25.75H44.8L46.65 8.89H53.7L49.3 34.4Z" fill="currentColor"/><circle cx="66.9" cy="21.6" r="9.1" fill="none" stroke="#ff4f1a" stroke-width="5.9"/><rect x="65.2" y="6.1" width="3.4" height="4.2" fill="#ff4f1a"/><rect x="63.3" y="3.2" width="7.2" height="3.5" rx="1.1" fill="#ff4f1a"/><path d="M66.9 21.6 L70.4 18.1" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/><circle cx="66.9" cy="21.6" r="2.2" fill="currentColor"/><path d="M114.35 34.4V10.04H113.95L109.9 34.4H102.80L98.80 10.04H98.4V34.4H90.85V0.0H102.85L106.35 22.29H106.75L110.25 0.0H122.0V34.4ZM126.30 3.79V-2.75H133.8V3.79ZM126.30 34.4V8.89H133.8V34.4ZM149.10 20.69Q149.10 17.74 149.0 16.67Q148.9 15.59 148.55 15.29Q148.20 14.99 147.20 14.99Q146.20 14.99 145.82 15.39Q145.45 15.79 145.35 17.04Q145.25 18.29 145.25 21.5V34.4H137.8V8.89H144.95L145.15 11.84H145.55Q146.85 8.49 151.0 8.49Q153.35 8.49 154.55 9.44Q155.75 10.39 156.15 12.29Q156.55 14.19 156.55 17.54V34.4H149.10ZM171.8 31.45H171.35Q170.05 34.8 165.95 34.8Q163.60 34.8 162.37 33.84Q161.15 32.9 160.75 31.02Q160.35 29.15 160.35 25.75V8.89H167.8V22.59Q167.8 25.5 167.92 26.6Q168.05 27.7 168.40 28.0Q168.75 28.29 169.70 28.29Q170.70 28.29 171.07 27.9Q171.45 27.5 171.55 26.29Q171.65 25.09 171.65 21.79V8.89H179.10V34.4H172.00ZM184.75 34.4V14.94H181.75V8.89H184.75V1.5H192.25V8.89H196.20V14.94H192.25V34.4ZM216.70 23.69H205.70Q205.70 26.29 205.92 27.25Q206.15 28.2 206.97 28.47Q207.8 28.75 210.00 28.75Q212.75 28.75 216.10 28.5V34.05Q214.8 34.4 212.60 34.59Q210.40 34.8 208.25 34.8Q203.60 34.8 201.50 33.45Q199.40 32.1 198.85 29.5Q198.3 26.9 198.3 21.69Q198.3 16.54 198.87 13.89Q199.45 11.24 201.45 9.87Q203.45 8.49 207.75 8.49Q212.10 8.49 213.97 9.77Q215.85 11.04 216.27 13.54Q216.70 16.04 216.70 21.69ZM205.70 19.19H209.75Q209.75 16.84 209.62 15.89Q209.50 14.94 209.12 14.67Q208.75 14.39 207.75 14.39Q206.8 14.39 206.40 14.67Q206.00 14.94 205.85 15.92Q205.70 16.9 205.70 19.19Z" fill="currentColor"/></svg><small>NFL</small></a><a class="icon gear" id="t-search" href="#search" aria-label="Search"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></a><button class="icon gear" id="refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button><a class="icon gear" id="t-settings" href="#settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a></div>
-  <nav class="tabs"><a href="#scores" id="t-scores" class="lt">Scores<span id="lcount"></span></a><a href="#news" id="t-news">News</a><a href="#standings" id="t-standings">Standings</a><a href="#teams" id="t-teams">Teams</a><a href="#players" id="t-players">Players</a></nav>
+  <nav class="tabs"><a href="#command" id="t-command" class="lt">Command Center<span id="ccount"></span></a><a href="#scores" id="t-scores" class="lt">Scores<span id="lcount"></span></a><a href="#news" id="t-news">News</a><a href="#standings" id="t-standings">Standings</a><a href="#teams" id="t-teams">Teams</a><a href="#players" id="t-players">Players</a></nav>
 </header>
 <div class="note" id="note"></div>
 
@@ -142,7 +155,7 @@ details ol{margin:6px 0 4px;padding-left:22px;font-size:14px;color:var(--mut)}
 .btn{min-height:46px;border:0;border-radius:10px;padding:0 18px;font-weight:600;background:var(--turf);color:#fff}
 .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
 .muted{color:var(--mut);font-size:14px}
-.alteams{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 4px}.altm{min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;font-size:14px}.altm.on{border-color:transparent}.altall{grid-column:1/-1}.altall.on{background:var(--turf);color:#fff}.alevs{display:grid;gap:8px;margin-top:12px}.alck{display:flex;gap:10px;align-items:center;font-size:15px}.alck input{width:20px;height:20px;accent-color:var(--turf)}
+.alevs{display:grid;gap:8px;margin-top:12px}.alck{display:flex;gap:10px;align-items:center;font-size:15px}.alck input{width:20px;height:20px;accent-color:var(--turf)}
 .scroll{overflow-x:auto}
 .tvs{display:block;font-size:11px;color:var(--mut);font-weight:600;margin-top:3px;white-space:normal}
 .wg{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px;align-items:start;padding:6px 0;border-top:1px solid var(--line)}.wg:first-of-type{border-top:0}
@@ -333,10 +346,10 @@ async function boot(force){
   clearInterval(S.timer);S.err='';
   try{S.games=await loadSeason(force);S.mode='live'}
   catch(e){S.mode='demo';S.games=DEMO.games;S.err='Couldn’t load live scores right now, so sample games are shown. Pull to refresh to try again.'}
-  S.start=S.mode==='live'?calcStart():null;S.week=null;
+  S.start=S.mode==='live'?calcStart():null;S.week=null;if(S.mode==='live')pruneFollows();
   if(S.mode==='live'){let tick=0;S.timer=setInterval(async()=>{tick++;if(!S.games.some(g=>live(g)||(g.state.description==='Scheduled'&&Math.abs(Date.parse(g.date)-Date.now())<36e5))){liveBadge();return}
-    /* every 15 seconds on Scores (where live games sit) and game pages, every 30 elsewhere */
-    if(!['','#scores','#live'].includes(location.hash)&&!location.hash.startsWith('#game-')&&tick%2)return;try{await refreshLive();liveBadge();if(!/^#(team|player|model|stadium)-/.test(location.hash))route()}catch(e){}},15e3)}
+    /* every 15 seconds on Scores and the Command Center (where live games sit) and game pages, every 30 elsewhere */
+    if(!['','#scores','#live','#command'].includes(location.hash)&&!location.hash.startsWith('#game-')&&tick%2)return;try{await refreshLive();liveBadge();if(!/^#(team|player|model|stadium)-/.test(location.hash))route()}catch(e){}},15e3)}
   note();route();
 }
 function note(){
@@ -384,7 +397,70 @@ function chip(t,big){
   /* team-color coins with the abbreviation (Ryan's pick, Dec 2026): no NFL logos */
   return `<span class="chip${big?' big':''}"${DIVS[a]?` data-team="${esc(a)}" role="link" tabindex="0" aria-label="${esc(a)} team page"`:''} style="background:#${c};color:${ink}">${esc(a)}</span>`;
 }
-function tabs(on){if(on==='playoffs')on='standings';liveBadge();for(const k of ['scores','news','standings','teams','players','settings','search'])$('t-'+k).classList.toggle('on',k===on)}
+function tabs(on){if(on==='playoffs')on='standings';liveBadge();for(const k of ['command','scores','news','standings','teams','players','settings','search'])$('t-'+k).classList.toggle('on',k===on);
+  /* the tab row scrolls sideways on a phone: keep the open tab in view (without moving the page) */
+  const el=$('t-'+on),nv=el?.parentElement;if(nv?.classList.contains('tabs')){const a=el.getBoundingClientRect(),b=nv.getBoundingClientRect();
+    if(a.left<b.left)nv.scrollLeft+=a.left-b.left-14;else if(a.right>b.right)nv.scrollLeft+=a.right-b.right+14}}
+
+/* ---------- Two Minute Command Center (Ryan, Dec 2026): a bell, like FotMob's, follows a game (g), a team (t), a division or
+   conference (d; college conferences later) or every NFL game (all). A game is in the Command Center if you follow it, either team,
+   or a group either team is in. The same list picks your push alerts (Settings). Saved in localStorage 'follow'. ---------- */
+const FOL=(()=>{const f=store.get('follow');if(f)return Object.assign({g:[],t:[],d:[],all:false},f);
+  /* first run: start from the teams picked in the old alerts settings */
+  const a=store.get('alerts')||{},n={g:[],t:a.all?[]:(a.teams||[]).slice(),d:[],all:!!a.all};store.set('follow',n);return n})();
+const teamA=t=>ALIAS[t?.abbreviation]||t?.abbreviation;
+const grpsOf=a=>DIVS[a]?[DIVS[a],DIVS[a].slice(0,3)]:[];
+const isF=(k,v)=>k==='all'?FOL.all:(FOL[k]||[]).includes(String(v));
+const inCC=g=>FOL.all||FOL.g.includes(String(g.id))||[g.awayTeam,g.homeTeam].some(t=>{const a=teamA(t);return FOL.t.includes(a)||grpsOf(a).some(x=>FOL.d.includes(x))});
+const folCount=()=>FOL.g.length+FOL.t.length+FOL.d.length+(FOL.all?1:0);
+/* what the alerts server matches: followed teams plus every team in a followed division or conference, and followed games */
+const folTeams=()=>Object.keys(DIVS).filter(a=>FOL.t.includes(a)||grpsOf(a).some(x=>FOL.d.includes(x)));
+const subBody=s=>({sub:s.toJSON(),teams:folTeams(),games:FOL.g.slice(-50),all:FOL.all,ev:AL.ev});
+const tName=a=>{for(const g of S.games||[])for(const t of [g.homeTeam,g.awayTeam])if(teamA(t)===a&&t.displayName)return t.displayName;return a};
+const gLabel=g=>`${teamA(g.awayTeam)} at ${teamA(g.homeTeam)}`;
+const BELL_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+function bell(k,v,label,wide){const on=isF(k,v);
+  return `<button type="button" class="bell${wide?' wide':''}${on?' on':''}" data-fk="${k}" data-fv="${esc(v)}" data-fl="${esc(label)}" aria-pressed="${on}" aria-label="${on?'Unfollow':'Follow'} ${esc(label)}">${BELL_SVG}${wide?`<span>${on?'Following':'Follow'}</span>`:''}</button>`}
+function toggleFollow(k,v){if(k==='all')FOL.all=!FOL.all;else{v=String(v);FOL[k]=FOL[k].includes(v)?FOL[k].filter(x=>x!==v):FOL[k].concat(v)}
+  store.set('follow',FOL);syncAlerts();return isF(k,v)}
+/* finished games drop off the list two days after kickoff */
+function pruneFollows(){const n=FOL.g.length;FOL.g=FOL.g.filter(id=>{const g=S.games.find(x=>String(x.id)===id);return !g||!done(g)||Date.now()-Date.parse(g.date)<1728e5});
+  if(FOL.g.length!==n){store.set('follow',FOL);syncAlerts()}}
+let syncT=0;function syncAlerts(){if(!AL.on||!SERVER||!pushOK())return;clearTimeout(syncT);
+  syncT=setTimeout(async()=>{try{const reg=await navigator.serviceWorker.getRegistration(),s=await reg?.pushManager.getSubscription();if(s)await postJSON('api/push/sub',subBody(s))}catch(e){}},1200)}
+function toast(t){let el=$('toast');if(!el){el=document.createElement('div');el.id='toast';el.className='toast';el.setAttribute('role','status');document.body.append(el)}
+  el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2400)}
+document.addEventListener('click',e=>{const b=e.target.closest?.('.bell[data-fk]');if(!b)return;e.preventDefault();e.stopPropagation();
+  const {fk,fv,fl}=b.dataset,on=toggleFollow(fk,fv);
+  for(const x of document.querySelectorAll('.bell[data-fk]'))if(x.dataset.fk===fk&&x.dataset.fv===fv){x.classList.toggle('on',on);x.setAttribute('aria-pressed',on);x.setAttribute('aria-label',(on?'Unfollow ':'Follow ')+x.dataset.fl);const s=x.querySelector('span');if(s)s.textContent=on?'Following':'Follow'}
+  const alerts=AL.on&&SERVER?' and alerts':'';
+  toast(on?`${fl} added to your Command Center${alerts}`:`${fl} removed from your Command Center${alerts}`);liveBadge();
+  if(location.hash==='#command')command()},true);
+function command(){
+  tabs('command');
+  const by=(x,y)=>Date.parse(x.date)-Date.parse(y.date),mine=(S.games||[]).filter(inCC);
+  const L=mine.filter(live).sort(by),soon=mine.filter(g=>g.state?.description==='Scheduled'&&!live(g)).sort(by).slice(0,4),
+    fin=mine.filter(g=>done(g)&&Date.now()-Date.parse(g.date)<108e6).sort((x,y)=>by(y,x));
+  const logo=document.querySelector('svg.brand-logo')?.outerHTML||'Two Minute';
+  let h=`<h1 class="cch tms">${logo} Command Center</h1>`;
+  const allRow=`<div class="frow"><span>All NFL Games</span>${bell('all','1','All NFL games')}</div>`;
+  if(!folCount()){
+    $('view').innerHTML=h+`<section class="sec ccempty"><span class="ccb">${BELL_SVG}</span><h2>All Your Games in One Place</h2>
+     <p class="muted">Tap the bell on a game, a team or a division. Their live games show up here, together, with the ball on the field and the last play.</p>
+     <div class="ccbtns"><a class="btn" href="#teams">Pick Teams and Divisions</a><a class="btn ghost" href="#scores">Find a Game</a></div></section>
+     <section class="sec"><h2>Or Follow Everything</h2><div class="fol">${allRow}</div></section>`;return}
+  h+=L.length?`<section class="livetop"><h2 class="lhead"><i class="dot"></i>Live Now</h2><div class="lgrid">${L.map(liveCard).join('')}</div></section>`
+    :`<section class="sec"><p class="muted ccnone">None of your games are live right now.${soon[0]?' Next up below.':''}</p></section>`;
+  if(soon.length)h+=`<div class="day">Up Next</div><div class="grid">${soon.map(card).join('')}</div>`;
+  if(fin.length)h+=`<div class="day">Final</div><div class="grid">${fin.map(card).join('')}</div>`;
+  /* everything you follow, each with its bell to unfollow */
+  const rows=[allRow,
+    ...FOL.d.slice().sort().map(d=>`<div class="frow"><span>${esc(d.length===3?d==='AFC'?'American Football Conference':'National Football Conference':d)}</span>${bell('d',d,d)}</div>`),
+    ...FOL.t.slice().sort().map(a=>`<div class="frow"><a href="#team-${esc(a)}">${chip({abbreviation:a})}${esc(tName(a))}</a>${bell('t',a,tName(a))}</div>`),
+    ...FOL.g.map(id=>S.games.find(x=>String(x.id)===id)).filter(Boolean).sort(by).map(g=>`<div class="frow"><a href="#game-${esc(g.id)}">${esc(gLabel(g))}<small>${esc(wkName(wk(g)))}</small></a>${bell('g',g.id,gLabel(g))}</div>`)];
+  const alertNote=SERVER&&pushOK()?(AL.on?'You get alerts for everything here.':'Want alerts for these games? Turn them on in <a href="#settings">Settings</a>.'):'';
+  $('view').innerHTML=h+`<section class="sec nolink"><h2>Following</h2><div class="fol">${rows.join('')}</div>${alertNote?`<p class="muted" style="margin:10px 0 0">${alertNote}</p>`:''}</section>`;
+}
 
 /* ---------- scores ---------- */
 function weeks(){const w=[...new Set(S.games.map(wk))].sort((a,b)=>a-b);return w}
@@ -421,7 +497,7 @@ function watchHTML(g){
 }
 
 /* ---------- live games (top of Scores): the ball on the field, down and distance, and the last play; the Scores tab shows the live count ---------- */
-function liveBadge(){const n=(S.games||[]).filter(live).length,el=$('lcount');if(el)el.innerHTML=n?`<i class="dot"></i>${n}`:'';}
+function liveBadge(){const L=(S.games||[]).filter(live),n=L.length,m=L.filter(inCC).length,el=$('lcount'),cc=$('ccount');if(el)el.innerHTML=n?`<i class="dot"></i>${n}`:'';if(cc)cc.innerHTML=m?`<i class="dot"></i>${m}`:'';}
 /* ball spot from ESPN's "KC 34": 0 is the away team's goal line, 100 the home team's */
 function ballSpot(g){const t=g.sit?.pt||'',m=t.match(/^([A-Z]{2,3})?\s*(\d{1,2})$/);if(!m)return null;const n=+m[2];if(n===50||!m[1])return 50;
   const side=ALIAS[m[1]]||m[1];return side===g.awayTeam.abbreviation?n:side===g.homeTeam.abbreviation?100-n:null}
@@ -545,7 +621,7 @@ function head(g,d){
   /* back to wherever you came from, plus the rest of this game's week in a strip you can swipe */
   const wkGames=S.games.filter(x=>wk(x)===wk(g)&&x.id!==g.id).sort((x,y)=>new Date(x.date)-new Date(y.date));
   const mini=x=>{const s2=sc(x),st2=status(x);return `<a class="mini" href="#game-${esc(x.id)}"><span>${esc(x.awayTeam?.abbreviation)}<b>${s2&&x.state.description!=='Scheduled'?esc(s2.a):''}</b></span><span>${esc(x.homeTeam?.abbreviation)}<b>${s2&&x.state.description!=='Scheduled'?esc(s2.h):''}</b></span><small class="${st2.live?'live':''}">${esc(st2.t)}</small></a>`};
-  let h=`<div class="gnav"><span></span><a class="wkl" href="#scores" data-week="${esc(wk(g))}">All ${esc(wkName(wk(g)))} Games ›</a></div>
+  let h=`<div class="gnav">${bell('g',g.id,gLabel(g),1)}<a class="wkl" href="#scores" data-week="${esc(wk(g))}">All ${esc(wkName(wk(g)))} Games ›</a></div>
   ${wkGames.length?`<div class="minis scroll nolink" aria-label="Other ${esc(wkName(wk(g)))} games">${wkGames.map(mini).join('')}</div>`:''}
   <section class="hero"><a class="tm" href="#team-${esc(tA?.abbreviation)}">${chip(tA,1)}${esc(tA?.displayName)}${tA?.record?`<small>${esc(tA.record)}</small>`:''}</a>
    <div><div class="big-sc">${s?esc(s.a+' – '+s.h):'vs'}</div><div class="stx">${st.live?'<span class="dot"></span>':''}${esc(st.t)}${g.state?.description==='Scheduled'&&st.t!=='TBD'?' '+esc(tzLabel(g.date)):''}${v?'<small>'+esc(v)+'</small>':''}</div></div>
@@ -1224,7 +1300,7 @@ async function teamPage(a,view){
   const res=g=>{const s=sc(g),home=(ALIAS[g.homeTeam?.abbreviation]||g.homeTeam?.abbreviation)===a,mine=home?s?.h:s?.a,their=home?s?.a:s?.h;return{home,opp:home?g.awayTeam:g.homeTeam,mine,their,r:s?mine>their?'W':mine<their?'L':'T':''}};
   const head=`
   <section class="thero tban" style="background:${bannerBg(a)}">
-   <div class="tb-top">${chip(team,1)}<h1>${esc(team.displayName||a)}</h1></div>
+   <div class="tb-top">${chip(team,1)}<h1>${esc(team.displayName||a)}</h1>${bell('t',a,team.displayName||a)}</div>
    <p class="tb-meta">${esc(rec)} · ${esc(place)}${seedRow?.seed?`<br>*No. ${seedRow.seed} seed in the ${conf} Playoffs`:''}</p><div class="tb-mid">${lombardis(a)}${FOUNDED[a]?`<p class="tb-found">Founded ${FOUNDED[a]}</p>`:''}</div>
    ${STAD[a]?`<div class="tb-foot"><p class="hst"><a href="#stadium-${esc(a)}">${esc(stadiumName(a))} ›</a><br><a href="${esc(mapsUrl(a))}" target="_blank" rel="noopener" class="hloc">${esc(STAD[a][2])} · Map</a></p>
    </div>`:''}</section>`;
@@ -1500,7 +1576,7 @@ function teamsTab(){
   for(const g of S.games)for(const t of [g.homeTeam,g.awayTeam])if(t?.abbreviation&&t.displayName)names[t.abbreviation]=t.displayName;
   const divs={};for(const [a,d] of Object.entries(DIVS))(divs[d]=divs[d]||[]).push(a);
   const order=a=>N?.dr?.[a]??99;
-  const sec=cf=>`<section class="sec"><h2>${cf==='AFC'?'American Football Conference':'National Football Conference'}</h2>${Object.keys(divs).filter(d=>d.startsWith(cf)).map(d=>`<h3 class="h3">${esc(d)}</h3>${divs[d].sort((x,y)=>order(x)-order(y)||x.localeCompare(y)).map((a,i)=>{const c=N?.T?.[a];
+  const sec=cf=>`<section class="sec"><h2 class="hb">${cf==='AFC'?'American Football Conference':'National Football Conference'}${bell('d',cf,cf)}</h2>${Object.keys(divs).filter(d=>d.startsWith(cf)).map(d=>`<h3 class="h3 hb">${esc(d)}${bell('d',d,d)}</h3>${divs[d].sort((x,y)=>order(x)-order(y)||x.localeCompare(y)).map((a,i)=>{const c=N?.T?.[a];
     return `<a class="lrow trow" href="#team-${esc(a)}"><span class="rk2">${N?.dr?.[a]!=null?N.dr[a]+1:''}</span>${chip({abbreviation:a})}<span><strong>${esc(names[a]||a)}</strong><br><span class="muted">${c?esc(N.fmt(c.rec)):esc(d)}</span></span><span class="muted">›</span></a>`}).join('')}`).join('')}</section>`;
   $('view').innerHTML=`<h1 class="ph">Teams</h1>${sec('AFC')}${sec('NFC')}`;
 }
@@ -1651,7 +1727,8 @@ async function standings(){
 }
 
 /* ---------- push alerts (Cloudflare only): sw.js shows them, worker.js sends them ---------- */
-const AL=Object.assign({on:false,all:false,teams:[]},store.get('alerts')||{});AL.ev={score:true,start:true,two:true,final:true,...AL.ev};if(AL.all)AL.teams=[];
+/* which teams and games alerts cover comes from the Command Center's follow list (FOL); AL keeps on/off and the kinds of alerts */
+const AL=Object.assign({on:false},store.get('alerts')||{});AL.ev={score:true,start:true,two:true,final:true,...AL.ev};delete AL.teams;delete AL.all;
 const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 const iosBrowser=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches;
 const b64bytes=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');s+='='.repeat((4-s.length%4)%4);return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
@@ -1659,30 +1736,28 @@ async function postJSON(u,b){const r=await fetch(u,{method:'POST',headers:{'cont
 async function pushReg(){const reg=await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;return reg}
 function alertsHTML(){
   if(!pushOK())return `<section class="sec"><h2>Alerts</h2><p class="muted">${iosBrowser()?'To get alerts on iPhone, add Two Minute to your Home Screen (tap Share, then Add to Home Screen), then open it from there and come back to Settings.':'This browser can’t show alerts.'}</p></section>`;
-  const teams=Object.keys(DIVS).sort();
-  const tb=a=>{const on=AL.teams.includes(a);return `<button type="button" class="altm${on?' on':''}" data-t="${a}"${on?` style="background:#${COL[a]||'3b4a41'};color:${CHIP_INK[a]||(['NO','PIT'].includes(a)?'#111':'#fff')}"`:''}>${a}</button>`};
   const ck=(k,l)=>`<label class="alck"><input type="checkbox" data-ev="${k}"${AL.ev[k]?' checked':''}> ${l}</label>`;
-  return `<section class="sec"><h2>Alerts</h2><p class="muted" style="margin-top:-4px">Pick your teams and what you want to hear about.</p>
-   <div class="alteams"><button type="button" class="altm altall${AL.all?' on':''}" data-t="ALL">All Teams</button>${teams.map(tb).join('')}</div>
+  /* what you follow, in a few words: "AFC East, NYG and 2 games" */
+  const ng=FOL.g.length,what=FOL.all?['every NFL game']:[...FOL.d,...FOL.t,...(ng?[ng+(ng===1?' game':' games')]:[])];
+  const list=what.length>1?what.slice(0,-1).join(', ')+' and '+what[what.length-1]:what[0];
+  return `<section class="sec"><h2>Alerts</h2><p class="muted" style="margin-top:-4px">Alerts cover everything in your <a href="#command">Command Center</a>. Tap the bell on a game, team or division to add it.</p>
+   <p style="margin:0 0 10px"><b>Following:</b> ${list?esc(list):'<span class="muted">Nothing yet.</span>'}</p>
    <div class="alevs">${ck('score','Scores (touchdowns, field goals, safeties)')}${ck('start','Kickoffs')}${ck('two','Two-minute warnings')}${ck('final','Final scores')}</div>
    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button type="button" class="btn" id="alsave">${AL.on?'Save Changes':'Turn On Alerts'}</button>${AL.on?'<button type="button" class="btn ghost" id="altest">Send Test Alert</button><button type="button" class="btn ghost" id="aloff">Turn Off Alerts</button>':''}</div>
    <p class="muted" id="alst">${AL.on?'Alerts are on for this phone.':''}</p></section>`;
 }
 function wireAlerts(){
   const st=$('alst');if(!st)return;const say=t=>st.textContent=t;
-  document.querySelectorAll('.altm').forEach(b=>b.onclick=()=>{const t=b.dataset.t;
-    if(t==='ALL'){AL.all=!AL.all;if(AL.all)AL.teams=[]}else{AL.teams=AL.teams.includes(t)?AL.teams.filter(x=>x!==t):AL.teams.concat(t);if(AL.teams.length)AL.all=false}
-    store.set('alerts',AL);settings()});
-  document.querySelectorAll('[data-ev]').forEach(c=>c.onchange=()=>{AL.ev[c.dataset.ev]=c.checked;store.set('alerts',AL)});
+  document.querySelectorAll('[data-ev]').forEach(c=>c.onchange=()=>{AL.ev[c.dataset.ev]=c.checked;store.set('alerts',AL);syncAlerts()});
   $('alsave').onclick=async()=>{
-    if(!AL.all&&!AL.teams.length)return say('Pick at least one team, or All Teams.');
+    if(!folCount())return say('Follow a game, team or division first: tap its bell.');
     if(!Object.values(AL.ev).some(Boolean))return say('Pick at least one kind of alert.');
     try{say('Turning on…');
       const perm=Notification.permission==='granted'?'granted':await Notification.requestPermission();
       if(perm!=='granted')return say('Notifications are blocked. Allow them for Two Minute in your phone’s Settings, then try again.');
       const reg=await pushReg();let s=await reg.pushManager.getSubscription();
       if(!s){const {key}=await (await fetch('api/push/key')).json();s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64bytes(key)})}
-      await postJSON('api/push/sub',{sub:s.toJSON(),teams:AL.teams,all:AL.all,ev:AL.ev});
+      await postJSON('api/push/sub',subBody(s));
       AL.on=true;store.set('alerts',AL);settings();$('alst').textContent='Alerts are on for this phone. Saved.';
     }catch(e){say(e.message||'Alerts couldn’t be turned on.')}};
   if($('altest'))$('altest').onclick=async()=>{try{say('Sending…');const s=await (await pushReg()).pushManager.getSubscription();if(!s)throw new Error('Alerts aren’t on for this phone yet.');await postJSON('api/push/test',{endpoint:s.endpoint});say('Test alert sent. It should arrive in a few seconds.')}catch(e){say(e.message)}};
@@ -1743,11 +1818,11 @@ function teamNewsHTML(a,name){
   return L.length?`<section class="sec nolink">${brandH('News')}${newsCards(L)}</section>`:`<p class="empty">No recent stories about the ${esc(name)}.</p>`}
 function route(){
   const h=location.hash.slice(1);
-  const main=['','live','scores','news','standings','playoffs','teams','players','settings','search'].includes(h);
+  const main=['','live','command','scores','news','standings','playoffs','teams','players','settings','search'].includes(h);
   $('hback').hidden=main;
   /* Standings and Playoffs share the Standings tab, with a switch at the top */
   $('sub').innerHTML=h==='standings'||h==='playoffs'?`<div class="seg2"><a href="#standings" class="${h==='standings'?'on':''}">Standings</a><a href="#playoffs" class="${h==='playoffs'?'on':''}">Playoffs</a></div>`:'';
-  if(h.startsWith('game-'))game(h.slice(5));else if(h.startsWith('stadium-'))stadiumPage(h.slice(8));else if(h.startsWith('model-'))stadiumPage(h.slice(6));else if(h.startsWith('team-')){const [ta,tv]=h.slice(5).split('-');teamPage(ta,tv)}else if(h.startsWith('player-'))playerPage(h.slice(7));else if(h==='live'){history.replaceState(null,'','#scores');scores()}else if(h==='players')players();else if(h==='teams')teamsTab();else if(h==='search')searchPage();else if(h==='playoffs')playoffs();else if(h==='standings')standings();else if(h==='settings')settings();else if(h==='news')newsPage();else scores();
+  if(h.startsWith('game-'))game(h.slice(5));else if(h.startsWith('stadium-'))stadiumPage(h.slice(8));else if(h.startsWith('model-'))stadiumPage(h.slice(6));else if(h.startsWith('team-')){const [ta,tv]=h.slice(5).split('-');teamPage(ta,tv)}else if(h.startsWith('player-'))playerPage(h.slice(7));else if(h==='live'){history.replaceState(null,'','#scores');scores()}else if(h==='command')command();else if(h==='players')players();else if(h==='teams')teamsTab();else if(h==='search')searchPage();else if(h==='playoffs')playoffs();else if(h==='standings')standings();else if(h==='settings')settings();else if(h==='news')newsPage();else scores();
 }
 /* headers use Title Case: every word capitalized except short joining words in the middle */
 const SMALL=new Set(['a','an','and','as','at','but','by','for','in','of','on','or','the','to','vs','via']);

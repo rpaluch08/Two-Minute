@@ -107,7 +107,9 @@ export class Hub {
       if (!subs[id] && Object.keys(subs).length >= MAX_SUBS) return json({ error: 'Too many subscriptions' }, 429);
       const teams = (Array.isArray(b.teams) ? b.teams : []).filter((t) => typeof t === 'string' && /^[A-Z]{2,3}$/.test(t)).slice(0, 32);
       const ev = { score: !!b.ev?.score, start: !!b.ev?.start, two: !!b.ev?.two, final: !!b.ev?.final };
-      subs[id] = { sub: { endpoint: ep, keys: { p256dh: k.p256dh, auth: k.auth } }, teams, all: !!b.all, ev };
+      // followed games (the Command Center's bell on a game page), by ESPN event id
+      const games = (Array.isArray(b.games) ? b.games : []).map(String).filter((g) => /^\d{1,12}$/.test(g)).slice(0, 50);
+      subs[id] = { sub: { endpoint: ep, keys: { p256dh: k.p256dh, auth: k.auth } }, teams, games, all: !!b.all, ev };
       await this.s.put('subs', subs);
       return json({ ok: true });
     }
@@ -118,7 +120,7 @@ export class Hub {
     }
     if (path === '/test') {
       if (!subs[id]) return json({ error: 'Not subscribed' }, 404);
-      const status = await sendPush(subs[id].sub, { title: 'Alerts Are On', body: 'You’ll get alerts for the teams you picked.', url: '#scores' }, await this.vapid(), SUBJECT);
+      const status = await sendPush(subs[id].sub, { title: 'Alerts Are On', body: 'You’ll get alerts for everything in your Command Center.', url: '#scores' }, await this.vapid(), SUBJECT);
       return json({ status }, status < 300 ? 200 : 502);
     }
     return json({ error: 'Not found' }, 404);

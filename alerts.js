@@ -97,4 +97,4 @@ export function scoringBody(summary, e) {
 
 /* Does this subscriber want this alert? */
 export const wants = (sub, e) => !!(sub.ev?.[e.kind] ?? (e.kind === 'two')) &&   // older subscriptions predate 'two': on by default
-  (sub.all || e.teams.some((t) => sub.teams?.includes(t)));
+  (sub.all || e.teams.some((t) => sub.teams?.includes(t)) || !!sub.games?.includes(String(e.gid)));
