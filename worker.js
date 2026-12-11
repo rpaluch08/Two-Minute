@@ -88,7 +88,7 @@ async function ranks(req, url, ctx) {
   if (hit) return hit;
   let r = null;
   for (const path of ['statistics/0', 'statistics']) {
-    r = await fetch(`${CORE}/${season}/types/2/athletes/${id}/${path}?lang=en&region=us`, { cf: { cacheTtl: 3600 } }).catch(() => null);
+    r = await fetch(`${CORE}/${season}/types/2/athletes/${id}/${path}?lang=en&region=us`, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; TwoMinute/1.0)', accept: 'application/json' }, cf: { cacheTtl: 3600 } }).catch(() => null);
     if (r?.ok) break;
   }
   if (!r || !r.ok) return json({ error: 'Not available', status: r?.status || 0 }, r?.status === 404 ? 404 : 502);
