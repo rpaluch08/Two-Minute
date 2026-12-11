@@ -8,7 +8,7 @@ Ryan uses the app on his **phone** and has no external browser, so https://twomi
 
 - **Everything is in `index.html`** (~1,800 lines): CSS, markup and vanilla JS. There is no build step, no framework and no dependencies. Keep it that way unless Ryan agrees to a change.
 - **Routing:** hash routes, handled in `route()`.
-  - Main tabs (no back button): `#live`, `#scores`, `#news`, `#standings`, `#playoffs` (a sub-tab of Standings), `#teams`, `#players`, `#settings`, `#search`.
+  - Main tabs (no back button): `#scores`, `#news`, `#standings`, `#playoffs` (a sub-tab of Standings), `#teams`, `#players`, `#settings`, `#search`. Old `#live` links open Scores (the Live tab was folded into Scores, Dec 2026).
   - Detail pages: `#game-ID`, `#team-ABBR`, `#team-ABBR-news`, `#team-ABBR-roster`, `#team-ABBR-history`, `#player-ID`, `#stadium-ABBR` (old `#model-ABBR` links open the stadium page).
   - Every non-main page has a back button.
   - Scrolling: a page opens at the top, and "back" restores the previous scroll position (`goingBack`).
@@ -21,7 +21,7 @@ Ryan uses the app on his **phone** and has no external browser, so https://twomi
   - `pbp3.<id>`: compact play-by-play, including player events.
   - `pb2.<id>`: player bio (includes `ln`, ESPN lastName, used for play-text name matching).
   - `pl3.<id>`: player game log.
-- **Live refresh:** a 15-second timer in `boot()`. It refreshes on every tick while you're on `#live`, and every other tick elsewhere. It only fetches the weeks that have live or imminent games (`refreshLive`).
+- **Live refresh:** a 15-second timer in `boot()`. It refreshes on every tick while you're on Scores (where live games sit), and every other tick elsewhere. It only fetches the weeks that have live or imminent games (`refreshLive`).
 
 ## Data sources (Ryan picked these; don't swap without asking)
 
@@ -49,10 +49,8 @@ Ryan uses the app on his **phone** and has no external browser, so https://twomi
   - The current week shows finished games first, then upcoming ones in kickoff order.
   - Kickoff times in the viewer's own timezone.
   - TV networks on each card.
-- **Live tab:** a badge shows the live count.
-  - Each live card shows the score, clock, possession ball, timeouts and down and distance.
-  - It has a mini field (ball spot, direction, first-down line, red zone) and the last play.
-  - Below the live games: Coming Up and Just Finished.
+  - **Live Now** at the top, above the week header (Ryan, Dec 2026: there's no Live tab anymore; the Scores tab shows the live count). Live games show only here, not again in the week list.
+  - Each live card (`liveCard()`) shows the score, clock, possession ball, timeouts and down and distance, a mini field (ball spot, direction, first-down line, red zone) and the last play.
 - **Game page:**
   - ESPN stats, leaders, scoring plays and drives.
   - Highlightly win-probability chart, highlights and odds.
@@ -122,4 +120,4 @@ Check that the script parses after editing:
   5. Cut over: test on the `*.pages.dev` URL first, then tell Ryan the new link. Leave GitHub Pages up with a one-line redirect page for a while, so his home-screen shortcut keeps working until he re-adds it.
 - **Cloudflare status (Dec 2026):** live at https://two-minute.paluchryan.workers.dev, a Worker with static assets (`wrangler.jsonc`, `worker.js`, `.assetsignore`; Cloudflare's Git integration runs `npx wrangler deploy` on every push to `main`). `worker.js` forwards `/api/hl/(matches|highlights|odds|standings)` to Highlightly with secret `HL_KEY`. In `index.html`, `SERVER` is true off github.io: it calls `api/hl/...` and hides the key form. Cut-over done: GitHub Pages forwards to Cloudflare (Settings-key code stays as a fallback). Still to do: ESPN proxy (optional).
 - **Push alerts (built Dec 2026):** Settings → Alerts (Cloudflare only) picks teams (or All Teams) and kinds (scores, kickoffs, two-minute warnings, finals); `AL` in localStorage `alerts`. `sw.js` shows the notification and opens `#game-ID` on tap. Server side: `worker.js` routes `/api/push/(key|sub|unsub|test)` to the `Hub` Durable Object (SQLite-backed, free plan), which stores `subs`, the VAPID key pair (made on first use, never leaves the server) and the last scoreboard (`games`). A cron runs `tick()` every minute: ESPN scoreboard → `parseScoreboard` → `diffGames` (alerts.js) → `sendPush` (push.js, RFC 8291/8292 with WebCrypto, no libraries). Touchdown alerts wait for the extra point or two-point try (pending TDs kept in Hub storage `pend`), then show the full score; they also go out if the next play appears, the game ends, or 4 minutes pass. Extra points and two-point tries never alert on their own. The two-minute warning alert (kind `two`, Q2, Q4 and OT) fires when the clock crosses 2:00 between two scoreboard snapshots; subscriptions saved before it existed get it by default. Scoring alert text comes from the game summary's `scoringPlays` (`scoringBody`: play text, plus "Kick is good" / "Kick missed" / "Kick blocked" / "Two-point try good/failed" from the bracketed part), matched by team and exact score; if no match yet, the scoreboard's last play is used only when it mentions the touchdown. On iPhone it works only from the home-screen app (iOS 16.4+). `caches.default` (60s edge cache for Highlightly) only works on the custom domain, not workers.dev.
-- **First real test of the newest features:** the Live tab, team heat map and player heat maps were tested with mock data only. Watch for real-data surprises, especially player-name matching in play text.
+- **First real test of the newest features:** live cards on Scores, team heat map and player heat maps were tested with mock data only. Watch for real-data surprises, especially player-name matching in play text.
