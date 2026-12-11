@@ -335,8 +335,8 @@ async function boot(force){
   catch(e){S.mode='demo';S.games=DEMO.games;S.err='Couldn’t load live scores right now, so sample games are shown. Pull to refresh to try again.'}
   S.start=S.mode==='live'?calcStart():null;S.week=null;
   if(S.mode==='live'){let tick=0;S.timer=setInterval(async()=>{tick++;if(!S.games.some(g=>live(g)||(g.state.description==='Scheduled'&&Math.abs(Date.parse(g.date)-Date.now())<36e5))){liveBadge();return}
-    /* every 15 seconds on Scores (where live games sit), every 30 elsewhere */
-    if(!['','#scores','#live'].includes(location.hash)&&tick%2)return;try{await refreshLive();liveBadge();if(!/^#(team|player|model|stadium)-/.test(location.hash))route()}catch(e){}},15e3)}
+    /* every 15 seconds on Scores (where live games sit) and game pages, every 30 elsewhere */
+    if(!['','#scores','#live'].includes(location.hash)&&!location.hash.startsWith('#game-')&&tick%2)return;try{await refreshLive();liveBadge();if(!/^#(team|player|model|stadium)-/.test(location.hash))route()}catch(e){}},15e3)}
   note();route();
 }
 function note(){
@@ -471,7 +471,7 @@ async function espnGame(id){
     leaders:(j.leaders||[]).map(t=>({team:ab(t.team),rows:(t.leaders||[]).slice(0,3).map(l=>[l.displayName,l.leaders?.[0]?.athlete?.displayName,l.leaders?.[0]?.displayValue]).filter(r=>r[1])})).filter(t=>t.rows.length),
     scoring:(j.scoringPlays||[]).map(p=>({team:ab(p.team),type:p.type?.text||p.scoringType?.displayName,text:p.text,q:p.period?.number,clock:p.clock?.displayValue,as:p.awayScore,hs:p.homeScore})),
     /* during a game ESPN lists the drive in progress in both previous and current: keep it once, the current copy (it has the newest plays) */
-    drives:(()=>{const pv=j.drives?.previous||[],cu=j.drives?.current,k=d=>d?.id||[d?.team?.id,d?.start?.period?.number,d?.start?.clock?.displayValue,d?.start?.yardLine].join('|');return cu?[...pv.filter(d=>k(d)!==k(cu)),{...cu,now:1}]:pv})().map(d=>({team:ab(d.team),result:d.displayResult||d.result||(d.now?'In Progress':''),desc:d.description,score:!!d.isScore,plays:(d.plays||[]).map(p=>p.text).filter(Boolean)})),
+    drives:(()=>{const pv=j.drives?.previous||[],cu=j.drives?.current,k=d=>d?.id||[d?.team?.id,d?.start?.period?.number,d?.start?.clock?.displayValue,d?.start?.yardLine].join('|');return cu?[...pv.filter(d=>k(d)!==k(cu)),{...cu,now:1}]:pv})().map(d=>({id:d.id,team:ab(d.team),result:d.displayResult||d.result||(d.now?'In Progress':''),desc:d.description,score:!!d.isScore,plays:(d.plays||[]).map(p=>p.text).filter(Boolean)})),
     weather:j.gameInfo?.weather?.displayValue||'',attendance:j.gameInfo?.attendance||0
   };
 }
@@ -534,6 +534,8 @@ function demoDetail(D){
     drives:m.events.map(e=>({team:e.team.abbreviation,result:e.result,desc:e.description,score:e.isScoringPlay,plays:e.plays}))},
     hl:{wp:m.predictions.live.map(p=>parseFloat(p.probabilities.home)),hl:[],odds:[]}};
 }
+/* drives you opened stay open when the live refresh repaints the page */
+const OPEN_D=new Set();document.addEventListener('toggle',e=>{const k=e.target?.dataset?.d;if(k!=null)e.target.open?OPEN_D.add(k):OPEN_D.delete(k)},true);
 function head(g,d){
   const s=sc(g),st=status(g),sco=g.state?.score||{};
   const q=[['firstPeriod','Q1'],['secondPeriod','Q2'],['thirdPeriod','Q3'],['fourthPeriod','Q4'],['firstOvertimePeriod','OT']].filter(([k])=>sco[k]);
@@ -568,8 +570,8 @@ function head(g,d){
      E.stats.rows.map(r=>{const a=flip?r.v2:r.v1,hv=flip?r.v1:r.v2,na=parseFloat(a),nh=parseFloat(hv),tot=na+nh;
       return `<div class="cmp"><b>${esc(a??'–')}</b><span class="lbl">${esc(r.label)}</span><b style="text-align:right">${esc(hv??'–')}</b>${tot>0?`<div class="bars"><i style="width:${na/tot*100}%"></i><i class="h" style="width:${nh/tot*100}%"></i></div>`:''}</div>`}).join('')+'</section>'}
   if(E.scoring?.length)h+=`<section class="sec"><h2>Scoring plays</h2>${E.scoring.map(p=>`<div class="sp">${chip(tt(p.team))}<span><strong>${esc(p.type||'Score')}</strong> · ${esc(qn(p.q))} ${esc(p.clock||'')}<br><span class="muted">${esc(p.text)}</span></span><b>${esc(p.as)}–${esc(p.hs)}</b></div>`).join('')}</section>`;
-  /* newest drive on top (Ryan, Dec 2026) */
-  if(E.drives?.length)h+=`<section class="sec"><h2>Drives</h2>${E.drives.slice().reverse().map(e=>`<details><summary>${chip(tt(e.team))}<span><strong>${esc(e.result||'Drive')}</strong><br><span class="muted">${esc(e.desc)}</span></span>${e.score?'<span class="tag">Score</span>':''}</summary><ol>${(e.plays||[]).map(p=>`<li>${esc(p)}</li>`).join('')}</ol></details>`).join('')}</section>`;
+  /* newest drive on top, and newest play on top inside each drive (Ryan, Dec 2026) */
+  if(E.drives?.length)h+=`<section class="sec"><h2>Drives</h2>${E.drives.slice().reverse().map(e=>`<details${e.id!=null?` data-d="${esc(e.id)}"${OPEN_D.has(String(e.id))?' open':''}`:''}><summary>${chip(tt(e.team))}<span><strong>${esc(e.result||'Drive')}</strong><br><span class="muted">${esc(e.desc)}</span></span>${e.score?'<span class="tag">Score</span>':''}</summary><ol reversed>${(e.plays||[]).slice().reverse().map(p=>`<li>${esc(p)}</li>`).join('')}</ol></details>`).join('')}</section>`;
   if(E.weather)h+=`<p class="muted">Weather: ${esc(E.weather)}</p>`;
   if(S.mode==='live'&&!hasKey())h+=`<p class="muted">Add your API key in Settings for win probability, highlights and odds.</p>`;
   else if(d.hlErr)h+=`<p class="muted">${esc(d.hlErr)}</p>`;
