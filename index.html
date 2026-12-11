@@ -38,7 +38,7 @@
 .cch{font:800 clamp(24px,7.4vw,30px)/1.05 var(--num);margin:4px 0 12px}
 .ccempty{text-align:center;padding:26px 16px}.ccempty .ccb{display:inline-grid;place-items:center;width:64px;height:64px;border-radius:50%;background:rgba(255,79,26,.12);color:var(--hot)}.ccempty .ccb svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ccempty h2{margin:12px 0 6px!important}.ccempty p{margin:0 auto 14px;max-width:340px}.ccbtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.ccbtns .btn{display:inline-flex;align-items:center;text-decoration:none}
-.fol{display:grid;gap:2px}.ccnudge p{margin:0 0 6px}.cclbl{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:12px 0 2px}.ccnudge .frow a>span{display:flex;flex-direction:column;min-width:0}.ccnudge .frow small{font-size:13px}.ptip{font-size:14px;margin:8px 0 4px;padding:8px 10px;border-radius:10px;background:rgba(255,79,26,.08)}.ptip b{color:var(--hot)}.ptxt{display:block;width:100%;box-sizing:border-box;min-height:150px;margin:4px 0 12px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit;font-size:16px;resize:vertical}.frow input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--hot)}.pname{display:flex;align-items:center;gap:10px;margin:12px 0;font-weight:600}.pname input{flex:1;min-width:0;min-height:42px;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit}.frow{display:flex;align-items:center;gap:10px;min-height:44px;border-bottom:1px solid var(--line)}.frow:last-child{border-bottom:0}.frow>span,.frow>a{flex:1;min-width:0;display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none;font-weight:600}.frow small{font-weight:400;color:var(--mut)}
+.fol{display:grid;gap:2px}.ccnudge p{margin:0 0 6px}.cclbl{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:12px 0 2px}.ccnudge .frow a>span{display:flex;flex-direction:column;min-width:0}.ccnudge .frow small{font-size:13px}.ptip{font-size:14px;margin:8px 0 4px;padding:8px 10px;border-radius:10px;background:rgba(255,79,26,.08)}.ptip b{color:var(--hot)}.ptxt{display:block;width:100%;box-sizing:border-box;min-height:150px;margin:4px 0 12px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit;font-size:16px;resize:vertical}.frow input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--hot)}.pname{display:flex;align-items:center;gap:10px;margin:12px 0;font-weight:600}.pname input{flex:1;min-width:0;min-height:42px;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit}.ccman{text-align:center;margin:18px 0 6px}.frow{display:flex;align-items:center;gap:10px;min-height:44px;border-bottom:1px solid var(--line)}.frow:last-child{border-bottom:0}.frow>span,.frow>a{flex:1;min-width:0;display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none;font-weight:600}.frow small{font-weight:400;color:var(--mut)}
 .ccnone{margin:0}
 .lgrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}.lcard{display:block;background:var(--card);border:1px solid var(--line);border-left:3px solid var(--hot);border-radius:14px;padding:10px 12px;text-decoration:none;color:inherit}
 .lhd{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.lhd .st{font-weight:800;color:var(--hot);border:0;padding:0;margin:0;min-height:0}.lrow2{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;padding:3px 0}.lrow2 b{font-weight:600}.lrow2.pos b{font-weight:800}
@@ -444,7 +444,7 @@ document.addEventListener('click',e=>{const b=e.target.closest?.('.bell[data-fk]
   for(const x of document.querySelectorAll('.bell[data-fk]'))if(x.dataset.fk===fk&&x.dataset.fv===fv){x.classList.toggle('on',on);x.setAttribute('aria-pressed',on);x.setAttribute('aria-label',(on?'Unfollow ':'Follow ')+x.dataset.fl);const s=x.querySelector('span');if(s)s.textContent=on?'Following':'Follow'}
   const alerts=AL.on&&SERVER?' and alerts':'';
   toast(on?`${fl} added to your Command Center${alerts}`:`${fl} removed from your Command Center${alerts}`);liveBadge();
-  if(location.hash==='#command')command()},true);
+  if(location.hash==='#command')command();else if(location.hash==='#settings')settings()},true);
 /* a live or just-finished game's box score, by player id: {id:{passing:{'C/ATT':'24/38',YDS:'266',…},…}}. Live games
    refresh every 15 seconds, finished ones load once; the Command Center repaints when one arrives */
 function boxFor(g){S.box=S.box||{};const id=String(g.id),b=S.box[id];
@@ -554,7 +554,7 @@ function pasteHTML(){const P=S.paste;if(!P)return'';
     <div class="ccbtns" style="justify-content:flex-start"><button type="button" class="btn" data-pfollow>Follow These Players</button><button type="button" class="btn ghost" data-pback>Paste Again</button></div></section>`;
 }
 document.addEventListener('click',async e=>{const b=e.target.closest?.('[data-paste],[data-pfind],[data-pcancel],[data-pback],[data-pfollow]');if(!b)return;e.preventDefault();
-  if(b.dataset.paste!=null||b.dataset.pback!=null){S.paste={step:'text'};command();scrollTo(0,0);$('ptxt')?.focus()}
+  if(b.dataset.paste!=null||b.dataset.pback!=null){S.paste={step:'text'};if(location.hash!=='#command'){location.hash='#command';return}command();scrollTo(0,0);$('ptxt')?.focus()}
   else if(b.dataset.pcancel!=null){S.paste=null;command()}
   else if(b.dataset.pfind!=null){const t=$('ptxt')?.value||'';if(!t.trim()){toast('Paste your roster first.');return}
     b.disabled=true;b.textContent='Finding…';let idx=[];try{idx=await playerIndex()}catch(x){}
@@ -598,15 +598,9 @@ function command(){
       ${sug.length?`<div class="cclbl">${pt.length?'Your Players’ Teams':'Playing Next'}</div><div class="fol">${sug.map(([a,g])=>`<div class="frow"><a href="#team-${esc(a)}">${chip({abbreviation:a})}<span>${esc(tName(a))}<small>${esc(vs(g,a))} · ${esc(when(g))}</small></span></a>${bell('t',a,tName(a))}</div>`).join('')}</div>`:''}
       <div class="ccbtns" style="justify-content:flex-start;margin-top:12px"><a class="btn" href="#teams">Pick Teams and Divisions</a></div></section>`}
   if(fin.length)h+=`<div class="day">Final</div><div class="grid">${fin.map(card).join('')}</div>`;
-  /* everything you follow, each with its bell to unfollow */
-  const fx=FOL.fx,rows=[allRow,
-    ...(fx?[`<div class="frow"><span style="flex-wrap:wrap">${esc(fx.team)}<small>${fx.src==='paste'?'Pasted roster':'Yahoo fantasy'} · ${fx.ids.length} players${fx.miss?.length?` · not found: ${esc(fx.miss.join(', '))}`:''}</small></span><button type="button" class="btn ghost" style="min-height:36px;padding:0 12px" ${fx.src==='paste'?'data-paste>Update':'data-yimp>Sync'}</button>${bell('fx','1',fx.team)}</div>`]:[]),
-    ...FOL.d.slice().sort().map(d=>`<div class="frow"><span>${esc(d.length===3?d==='AFC'?'American Football Conference':'National Football Conference':d)}</span>${bell('d',d,d)}</div>`),
-    ...FOL.t.slice().sort().map(a=>`<div class="frow"><a href="#team-${esc(a)}">${chip({abbreviation:a})}${esc(tName(a))}</a>${bell('t',a,tName(a))}</div>`),
-    ...FOL.p.map(i=>[i,FOL.pi[i]||{}]).sort((x,y)=>String(x[1].n).localeCompare(String(y[1].n))).map(([i,P])=>`<div class="frow"><a href="#player-${esc(i)}">${pChip(P.j,P.t)}${esc(P.n||'Player')}<small>${esc([P.pos,P.t].filter(Boolean).join(' · '))}</small></a>${bell('p',i,P.n||'Player')}</div>`),
-    ...FOL.g.map(id=>S.games.find(x=>String(x.id)===id)).filter(Boolean).sort(by).map(g=>`<div class="frow"><a href="#game-${esc(g.id)}">${esc(gLabel(g))}<small>${esc(wkName(wk(g)))}</small></a>${bell('g',g.id,gLabel(g))}</div>`)];
-  const alertNote=SERVER&&pushOK()?(AL.on?'You get alerts for everything here.':'Want alerts for these games? Turn them on in <a href="#settings">Settings</a>.'):'';
-  $('view').innerHTML=h+`<section class="sec nolink"><h2>Following</h2><div class="fol">${rows.join('')}</div>${yBtn?`<div class="ccbtns" style="justify-content:flex-start;margin-top:10px">${yBtn}</div>`:''}${alertNote?`<p class="muted" style="margin:10px 0 0">${alertNote}</p>`:''}</section>`;
+  /* the Following list moved to Settings (Ryan, Dec 11 2026); the fantasy buttons stay here, where the paste box opens */
+  if(yBtn)h+=`<section class="sec nolink"><h2>Your Fantasy Team</h2><p class="muted">Paste your fantasy roster to follow all your players at once.</p><div class="ccbtns" style="justify-content:flex-start">${yBtn}</div></section>`;
+  $('view').innerHTML=h+`<p class="muted ccman">See and change everything you follow in <a href="#settings">Settings</a>.</p>`;
 }
 
 /* ---------- scores ---------- */
@@ -1999,6 +1993,16 @@ async function standings(){
   for(const c of document.querySelectorAll('td .chip'))Object.assign(c.style,{width:'26px',height:'26px',fontSize:'10px',display:'inline-grid',verticalAlign:'middle',marginRight:'6px'});
 }
 
+/* everything you follow, each with its bell to unfollow (Settings; it was on the Command Center until Dec 11 2026) */
+function followingHTML(){const by=(x,y)=>Date.parse(x.date)-Date.parse(y.date),fx=FOL.fx;
+  const rows=[`<div class="frow"><span>All NFL Games</span>${bell('all','1','All NFL games')}</div>`,
+    ...(fx?[`<div class="frow"><span style="flex-wrap:wrap">${esc(fx.team)}<small>${fx.src==='paste'?'Pasted roster':'Yahoo fantasy'} · ${fx.ids.length} player${fx.ids.length===1?'':'s'}${fx.miss?.length?` · not found: ${esc(fx.miss.join(', '))}`:''}</small></span><button type="button" class="btn ghost" style="min-height:36px;padding:0 12px" ${fx.src==='paste'?'data-paste>Update':'data-yimp>Sync'}</button>${bell('fx','1',fx.team)}</div>`]:[]),
+    ...FOL.d.slice().sort().map(d=>`<div class="frow"><span>${esc(d.length===3?d==='AFC'?'American Football Conference':'National Football Conference':d)}</span>${bell('d',d,d)}</div>`),
+    ...FOL.t.slice().sort().map(a=>`<div class="frow"><a href="#team-${esc(a)}">${chip({abbreviation:a})}${esc(tName(a))}</a>${bell('t',a,tName(a))}</div>`),
+    ...FOL.p.map(i=>[i,FOL.pi[i]||{}]).sort((x,y)=>String(x[1].n).localeCompare(String(y[1].n))).map(([i,P])=>`<div class="frow"><a href="#player-${esc(i)}">${pChip(P.j,P.t)}${esc(P.n||'Player')}<small>${esc([P.pos,P.t].filter(Boolean).join(' · '))}</small></a>${bell('p',i,P.n||'Player')}</div>`),
+    ...FOL.g.map(id=>S.games.find(x=>String(x.id)===id)).filter(Boolean).sort(by).map(g=>`<div class="frow"><a href="#game-${esc(g.id)}">${esc(gLabel(g))}<small>${esc(wkName(wk(g)))}</small></a>${bell('g',g.id,gLabel(g))}</div>`)];
+  return `<section class="sec nolink"><h2>Following</h2><p class="muted" style="margin-top:-4px">Everything here shows up in your <a href="#command">Command Center</a>. Tap the bell on a game, team, division or player to add it, or tap a bell here to unfollow.</p><div class="fol">${rows.join('')}</div></section>`}
+
 /* ---------- push alerts (Cloudflare only): sw.js shows them, worker.js sends them ---------- */
 /* which teams and games alerts cover comes from the Command Center's follow list (FOL); AL keeps on/off and the kinds of alerts */
 const AL=Object.assign({on:false},store.get('alerts')||{});AL.ev={score:true,start:true,two:true,final:true,...AL.ev};delete AL.teams;delete AL.all;
@@ -2010,11 +2014,7 @@ async function pushReg(){const reg=await navigator.serviceWorker.register('sw.js
 function alertsHTML(){
   if(!pushOK())return `<section class="sec"><h2>Alerts</h2><p class="muted">${iosBrowser()?'To get alerts on iPhone, add Two Minute to your Home Screen (tap Share, then Add to Home Screen), then open it from there and come back to Settings.':'This browser can’t show alerts.'}</p></section>`;
   const ck=(k,l)=>`<label class="alck"><input type="checkbox" data-ev="${k}"${AL.ev[k]?' checked':''}> ${l}</label>`;
-  /* what you follow, in a few words: "AFC East, NYG and 2 games" */
-  const ng=FOL.g.length,fxI=FOL.fx?.ids||[],pl=[...(FOL.fx?[`${FOL.fx.team} (${fxI.length} players)`]:[]),...FOL.p.filter(i=>!fxI.includes(i)).map(i=>FOL.pi[i]?.n).filter(Boolean)],what=[...(FOL.all?['every NFL game']:[...FOL.d,...FOL.t,...(ng?[ng+(ng===1?' game':' games')]:[])]),...pl];
-  const list=what.length>1?what.slice(0,-1).join(', ')+' and '+what[what.length-1]:what[0];
-  return `<section class="sec"><h2>Alerts</h2><p class="muted" style="margin-top:-4px">Alerts cover everything in your <a href="#command">Command Center</a>. Tap the bell on a game, team, division or player to add it. For players, you get an alert when they score.</p>
-   <p style="margin:0 0 10px"><b>Following:</b> ${list?esc(list):'<span class="muted">Nothing yet.</span>'}</p>
+  return `<section class="sec"><h2>Alerts</h2><p class="muted" style="margin-top:-4px">Alerts cover everything you follow, listed above. For players, you get an alert when they score.</p>
    <div class="alevs">${ck('score','Scores (touchdowns, field goals, safeties)')}${ck('start','Kickoffs')}${ck('two','Two-minute warnings')}${ck('final','Final scores')}</div>
    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button type="button" class="btn" id="alsave">${AL.on?'Save Changes':'Turn On Alerts'}</button>${AL.on?'<button type="button" class="btn ghost" id="altest">Send Test Alert</button><button type="button" class="btn ghost" id="aloff">Turn Off Alerts</button>':''}</div>
    <p class="muted" id="alst">${AL.on?'Alerts are on for this phone.':''}</p></section>`;
@@ -2044,8 +2044,8 @@ function settings(){
   const tzP=`<p class="muted">Game times show in your time zone: ${esc(Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g,' '))} (${esc(tzLabel(Date.now()))}). They follow your phone’s setting automatically.</p>`;
   /* legal notice for the public release: this is not a source credit */
   const about=`<section class="sec"><h2>About</h2><p class="muted">Two Minute is an independent app. It isn’t affiliated with, endorsed by or sponsored by the National Football League or any of its teams. Team names and colors are used only to identify the teams.</p><p class="muted"><a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Use</a></p></section>`;
-  if(SERVER){$('view').innerHTML=alertsHTML()+`<section class="sec"><h2>Settings</h2><p class="muted">Win probability, highlights and odds are built in. There’s no key to add.</p>${tzP}</section>`+about;wireAlerts();return}
-  $('view').innerHTML=`<section class="sec"><h2>Highlightly API key (optional)</h2><p class="muted" style="margin-top:-4px">Adds win probability, video highlights and odds.</p><form class="form" id="f">
+  if(SERVER){$('view').innerHTML=followingHTML()+alertsHTML()+`<section class="sec"><h2>Settings</h2><p class="muted">Win probability, highlights and odds are built in. There’s no key to add.</p>${tzP}</section>`+about;wireAlerts();return}
+  $('view').innerHTML=followingHTML()+`<section class="sec"><h2>Highlightly API key (optional)</h2><p class="muted" style="margin-top:-4px">Adds win probability, video highlights and odds.</p><form class="form" id="f">
    <label>API key<input id="k" type="password" autocomplete="off" value="${esc(cfg.key)}" placeholder="Paste your key"></label>
    <label>Bought through<select id="v"><option value="direct">Highlightly directly</option><option value="rapid">RapidAPI</option></select></label>
    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn">Save and load</button><button type="button" class="btn ghost" id="clr">Clear key</button></div>
