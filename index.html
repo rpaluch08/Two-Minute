@@ -214,7 +214,7 @@ details .lrow{grid-template-columns:auto minmax(0,1fr) auto}
 .thero{display:flex;align-items:center;gap:16px;color:#fff;border-radius:18px;padding:20px 16px}
 .thero h1{font:800 clamp(28px,7vw,40px)/1.05 var(--num);margin:0}.thero p{margin:4px 0 0;opacity:.9;font-size:14px}
 .form{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-.fgk{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}.ins{display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;margin-bottom:6px}.ins>.chip{width:30px;height:30px;font-size:10px;margin-top:6px}.ins p{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--bg);border-left:4px solid light-dark(var(--tc),var(--tc2));font-size:14px;line-height:1.35}.nx3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.nxc{display:grid;justify-items:center;align-content:start;gap:3px;text-align:center;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--fd,var(--line));border-radius:12px;padding:8px 4px 10px;font-size:12px;line-height:1.25}.nxc .chip{width:34px;height:34px;font-size:11px;margin:2px 0}.nxc b{font-size:14px}.nxw{font-size:11px}.nxd{min-height:30px}.fdm{display:flex;gap:3px;margin-top:4px}.fdm i{width:12px;height:6px;border-radius:2px;background:var(--line)}.fdm i.on{background:var(--fd)}.fdl{font-weight:700;color:var(--fd);font-size:12px}.wcx{margin-top:4px;font-size:11px;color:var(--mut)}.wcx b{display:block;font-size:16px;color:var(--ink)}.wcl{display:flex;align-items:flex-end;justify-content:center;min-height:2.5em;line-height:1.25}.livet{color:#d64545;font-weight:700}.livet .dot{margin-right:4px}.sosl{margin:-4px 0 10px;font-size:13px}
+.fgk{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}.ins{display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;margin-bottom:6px}.ins>.chip{width:30px;height:30px;font-size:10px;margin-top:6px}.ins p{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--bg);border-left:4px solid light-dark(var(--tc),var(--tc2));font-size:14px;line-height:1.35}.nxk{font-size:12px;margin:8px 0 0}.nx3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.nxc{display:grid;justify-items:center;align-content:start;gap:3px;text-align:center;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--fd,var(--line));border-radius:12px;padding:8px 4px 10px;font-size:12px;line-height:1.25}.nxc .chip{width:34px;height:34px;font-size:11px;margin:2px 0}.nxc b{font-size:14px}.nxw{font-size:11px}.nxd{min-height:30px}.fdm{display:flex;gap:3px;margin-top:4px}.fdm i{width:12px;height:6px;border-radius:2px;background:var(--line)}.fdm i.on{background:var(--fd)}.fdl{font-weight:700;color:var(--fd);font-size:12px}.wcx{margin-top:4px;font-size:11px;color:var(--mut)}.wcx b{display:block;font-size:16px;color:var(--ink)}.wcl{display:flex;align-items:flex-end;justify-content:center;min-height:2.5em;line-height:1.25}.livet{color:#d64545;font-weight:700}.livet .dot{margin-right:4px}.sosl{margin:-4px 0 10px;font-size:13px}
 .fg{display:grid;justify-items:center;gap:2px;text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:8px 2px;font-size:12px}
 .fg b{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--mut);font:800 15px var(--num)}
 .fg.W b{background:#1f9d55}.fg.nx .chip{width:28px;height:28px;font-size:10px}.fg span{white-space:nowrap}.fg.L b{background:#d64545}
@@ -1583,6 +1583,46 @@ function rosterHTML(a,R){
     ${g.items.sort((x,y)=>String(x.pos).localeCompare(String(y.pos))||(+x.j||99)-(+y.j||99)).map(p=>`<a class="lrow" href="#player-${esc(p.id)}">${pChip(p.j,a)}<span><strong>${esc(p.nm)}</strong><br><span class="muted">${esc(p.pos||'')}${p.age?' · Age '+esc(p.age):''}</span></span>${p.inj?`<span class="tag inj">${esc(p.inj)}</span>`:''}</a>`).join('')}</details>`).join('')}</section>`;
 }
 /* player page: bio, this season's stats by category, career totals and the game log */
+/* ---------- player matchups (Ryan, Dec 2026): the team page's Next 3 Games, rated against the unit a player faces. Offense
+   faces the opponent's defense, defense faces the opponent's offense, specialists face the opponent's special teams. ---------- */
+/* offense and defense strength from points scored and allowed, adjusted for the opponents faced and home field (teamRatings split
+   in two: points = league average + offense - opposing defense ± half of home field), pulled toward 0 while few games are in */
+function unitRatings(N){if(!N)return null;const T=N.T,ks=Object.keys(T),all=ks.flatMap(k=>T[k].g);if(!all.length)return null;
+  const avg=all.reduce((s,y)=>s+y.pf,0)/all.length,h=y=>y.home?HFA/2:-HFA/2;let off={},def={};ks.forEach(k=>{off[k]=0;def[k]=0});
+  for(let it=0;it<80;it++){const no={},nd={};
+    for(const k of ks){const g=T[k].g;no[k]=g.length?g.reduce((s,y)=>s+y.pf-avg-h(y)+(def[y.o]||0),0)/g.length:0;nd[k]=g.length?g.reduce((s,y)=>s+avg-y.pa+h(y)+(off[y.o]||0),0)/g.length:0}
+    const mo=ks.reduce((s,k)=>s+no[k],0)/ks.length,md=ks.reduce((s,k)=>s+nd[k],0)/ks.length;
+    for(const k of ks){no[k]=(no[k]-mo+off[k])/2;nd[k]=(nd[k]-md+def[k])/2}off=no;def=nd}
+  for(const k of ks){const gp=T[k].g.length,f=gp/(gp+2);off[k]*=f;def[k]*=f}return{off,def}}
+/* special teams strength: the average league z-score of field goal percentage, net punting, kick and punt return averages, and
+   the kick and punt return averages allowed (coverage, counted against) */
+const ST_KEYS=[['s','kicking','fieldGoalPct',1],['s','punting','netAvgPuntYards',1],['s','returning','yardsPerKickReturn',1],['s','returning','yardsPerPuntReturn',1],['o','returning','yardsPerKickReturn',-1],['o','returning','yardsPerPuntReturn',-1]];
+function stRatings(all){if(!all)return null;const ks=Object.keys(DIVS).filter(k=>all[k]);if(ks.length<28)return null;const r={};ks.forEach(k=>r[k]=0);let n=0;
+  for(const [side,cat,key,sg] of ST_KEYS){const v=ks.map(k=>+all[k]?.[side]?.[cat]?.[key]);if(v.some(x=>!isFinite(x)))continue;
+    const m=v.reduce((a,b)=>a+b,0)/v.length,sd=Math.sqrt(v.reduce((a,b)=>a+(b-m)**2,0)/v.length)||1;ks.forEach((k,i)=>r[k]+=sg*(v[i]-m)/sd);n++}
+  if(!n)return null;ks.forEach(k=>r[k]/=n);return r}
+const ST_POS=new Set(['K','PK','P','LS','KR','PR']),unitOf=pa=>ST_POS.has(pa)?'st':DEF_POS.has(pa)?'def':'off';
+/* the opposing units left on the regular-season schedule: their average rating, ranked 1 = hardest */
+function restUnit(R){const o={};for(const g of S.games||[]){if(done(g))continue;const w=wk(g);if(w<1||w>18)continue;const h=teamA(g.homeTeam),aw=teamA(g.awayTeam);if(R[h]==null||R[aw]==null||h===aw)continue;
+    (o[h]||(o[h]=[])).push(R[aw]);(o[aw]||(o[aw]=[])).push(R[h])}
+  const L=Object.entries(o).map(([k,v])=>[k,v.reduce((a,b)=>a+b,0)/v.length]);if(L.length<16)return null;
+  const out={};for(const [k,p] of L)out[k]={r:1+L.filter(([,q])=>q>p+1e-9).length,n:L.length};return out}
+function playerNextHTML(B,id){const a=B.t;if(!a||!DIVS[a]||!S.games?.length)return'';
+  const games=S.games.filter(g=>[teamA(g.homeTeam),teamA(g.awayTeam)].includes(a)&&(live(g)||g.state?.description==='Scheduled')).sort((x,y)=>Date.parse(x.date)-Date.parse(y.date)).slice(0,3);
+  if(!games.length)return'';
+  const u=unitOf(B.pa),N=nflStandings(S.games,S.ext);let R;
+  if(u==='st'){if(!S.tsAll){espnAll().then(x=>{S.tsAll=x;const el=$('pnext');if(el&&location.hash==='#player-'+id)el.outerHTML=playerNextHTML(B,id)}).catch(()=>{});return'<div id="pnext"></div>'}R=stRatings(S.tsAll)}
+  else{const U=unitRatings(N);R=U&&(u==='off'?U.def:U.off)}
+  if(!R||!N_GP(R))return'';
+  const lab=u==='off'?'Defense':u==='def'?'Offense':'Special Teams',hfa=u==='st'?0:HFA/2,vals=Object.values(R).sort((x,y)=>x-y),cut=[1,2,3,4].map(i=>vals[Math.round(i*vals.length/5)-1]);
+  const rank=o=>1+vals.filter(v=>v>R[o]+1e-9).length,rest=restUnit(R)?.[a];
+  const sosL=rest?`<p class="sosl">Remaining Schedule: <b>${rest.r<=rest.n/2?`${ord(rest.r)} hardest`:`${ord(rest.n+1-rest.r)} easiest`}</b> <span class="muted">(opposing ${lab.toLowerCase()})</span></p>`:'';
+  return `<section class="sec" id="pnext"><h2>Next ${games.length} Game${games.length>1?'s':''}</h2>${sosL}<div class="nx3">${games.map(g=>{
+    const home=teamA(g.homeTeam)===a,opp=home?g.awayTeam:g.homeTeam,o=teamA(opp),lv=live(g),s=sc(g);
+    const d=R[o]==null?null:cut.filter(c=>R[o]+(home?-hfa:hfa)>c).length,dt=new Date(g.date),tbd=g.flex||(g.tbd??tbdTime(g.date));
+    const w=g.flex?['Flex','TBD']:tbd?[dt.toLocaleDateString([],{weekday:'short',month:'numeric',day:'numeric'}),'TBD']:[dt.toLocaleDateString([],{weekday:'short',month:'numeric',day:'numeric'}),dt.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})];
+    return `<a href="#game-${esc(g.id)}" class="nxc"${d!=null?` style="--fd:${FDC[d]}"`:''}><span class="muted nxw">${esc(wkName(wk(g)))}</span>${chip(opp)}<b>${home?'vs':'@'} ${esc(o)}</b>${R[o]!=null?`<span class="muted">${esc(lab)}: ${ord(rank(o))}</span>`:''}${lv&&s?`<span class="nxd"><b>${esc(home?s.h:s.a)}–${esc(home?s.a:s.h)}</b><br><span class="livet"><span class="dot"></span>${esc(status(g).t)}</span></span>`:`<span class="nxd">${esc(w[0])}<br>${esc(w[1])}</span>`}${d!=null?`<span class="fdm" aria-hidden="true">${[0,1,2,3,4].map(k=>`<i${k<=d?' class="on"':''}></i>`).join('')}</span><span class="fdl">${FDR[d]}</span>`:''}</a>`}).join('')}</div>
+    <p class="muted nxk">Difficulty is how strong each opponent’s ${lab.toLowerCase()} ${u==='st'?'are':'is'} this season${u==='st'?'':', adjusted for home field'}. ${lab}: 1st is the NFL’s best.</p></section>`}
 async function playerPage(id){
   tabs('players');
   if(S.mode!=='live'){$('view').innerHTML='<p class="empty">Player stats aren’t available right now.</p>';return}
@@ -1607,6 +1647,7 @@ async function playerPage(id){
   let h=`
   <section class="thero phero" style="background:${bannerBg(B.t)}"><div>${pChip(B.j,B.t).replace('class="chip pj"','class="chip pj big"')}</div><div><h1>${esc(B.nm)}</h1><p>${esc(B.pa||'')}${B.t?` · <a href="#team-${esc(B.t)}" style="color:#fff">${esc(B.tn||B.t)}</a>`:''}</p>${mvpRow(B)}</div><div class="pbell">${bell('p',id,B.nm)}</div></section>
   <section class="sec"><div class="facts">${facts.map(f=>`<div><span class="muted">${esc(f[0])}</span><b>${esc(f[1])}</b></div>`).join('')}</div></section>`;
+  h+=playerNextHTML(B,id);
   /* a group counts only if a counting stat (not games played or a rating) is non-zero: a receiver gets no all-zero Passing card */
   const any=(c,v)=>v.some((x,i)=>!/^(GP|GS|RTG|QBR|AVG|CMP%|YDS\/G|Y\/A|LNG)$/i.test(c.labels[i]||'')&&parseFloat(String(x).replace(/,/g,''))>0);
   const now=ST.filter(c=>c.yr===SEASON&&c.cur.length&&any(c,c.cur));
