@@ -217,7 +217,7 @@ details .lrow{grid-template-columns:auto minmax(0,1fr) auto}
 .lombs{display:flex;flex-wrap:wrap;gap:3px;margin:6px 0 2px!important;opacity:1!important}.lomb{flex:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
 .hrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
 .hy2{font:700 15px var(--num);color:var(--mut)}.hres{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;min-width:0}.hres b{font-weight:600;font-size:14px}.hres small{flex-basis:100%;color:var(--mut);font-size:12px}
-.mvps{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:8px}.phero h1,.phero p,.phero .mvp b{text-shadow:0 1px 3px rgba(0,0,0,.45)}.mvp{display:flex;flex-direction:column;align-items:center;gap:1px}.mvp img{filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}.mvp b{font:700 11px/1 Inter,system-ui,sans-serif;color:#fff;opacity:.9}
+.mvps{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:8px}.phero h1,.phero p,.phero .mvp b,.tban h1,.tban p{text-shadow:0 1px 3px rgba(0,0,0,.45)}.mvp{display:flex;flex-direction:column;align-items:center;gap:1px}.mvp img{filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}.mvp b{font:700 11px/1 Inter,system-ui,sans-serif;color:#fff;opacity:.9}
 .awr{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}h2+.awr,.h3+.awr{border-top:0;padding-top:2px}.awr i{width:36px;height:36px;border-radius:10px;background:var(--bg);display:grid;place-items:center;color:var(--mut)}.awr i img{filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}.awr b{display:block;font-size:15px;line-height:1.25}.awr span{display:block;font-size:12px;color:var(--mut);margin-top:2px}.awr em{font:800 20px var(--num);font-style:normal}
 .hres .lomb{margin:-2px 0}.hrow.champ .hy2{color:#b8860b}.hrow.champ b{color:var(--ink)}
 .hst2{font-size:11px;font-weight:700;padding:3px 7px;border-radius:99px;background:var(--line);color:var(--mut);white-space:nowrap}
@@ -664,6 +664,8 @@ const INS_ALT={BAL:'9e7c0c',IND:'a2aaad',NYG:'a71930',MIN:'ffc62f',PHI:'a5acaf'}
 /* light-mode alternates for an away team whose bar looks like the home team's, for clubs with no CHIP_INK color: each club's own second color, never white */
 /* player banners only: Ryan picked white as the fade color for these teams */
 const BANNER_ALT={BUF:'#fff',KC:'#fff'};
+/* player and team banners: the team color, fading into the team's alternate color at the end (BANNER_ALT, else the same non-white alternates as the Two Minute Summary: CHIP_INK, else INS_ALT_L) */
+const bannerBg=t=>{const col='#'+(COL[t]||'3b4a41'),alt=BANNER_ALT[t]||(CHIP_INK[t]&&!/^#fff$/i.test(CHIP_INK[t])?CHIP_INK[t]:INS_ALT_L[t]?'#'+INS_ALT_L[t]:'#0b2216');return `linear-gradient(120deg,${col} 45%,${alt})`};
 const INS_ALT_L={ARI:'ffb612',BAL:'9e7c0c',DET:'b0b7bc',IND:'a2aaad',JAX:'d7a22a',KC:'ffb81c',MIA:'fc4c02',MIN:'ffc62f',NO:'101820',NYG:'a71930',NYJ:'000000',PHI:'000000',PIT:'101820',SF:'b3995d',TB:'34302b',TEN:'0c2340'};
 /* two bar colors look alike to the eye: CIELAB difference under 31 (Chiefs and Buccaneers red, Seahawks navy and Eagles green), or both near-black (lightness under 20: Browns brown and Giants navy) */
 const insLab=h=>{const c=[0,2,4].map(i=>{const v=parseInt(h.slice(i,i+2),16)/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}),f=t=>t>.008856?Math.cbrt(t):7.787*t+16/116;
@@ -1209,14 +1211,14 @@ async function teamPage(a,view){
   const N=nflStandings(S.games,S.ext),c=N?.T?.[a],conf=DIVS[a].slice(0,3);
   const ctx=t=>({c:N?.T?.[t],cgp:N?.T?.[t]?.g.length||0});
   const me=Object.assign(ctx(a),{s:null,o:null});
-  const team=c?.team||{abbreviation:a},col='#'+(COL[a]||'3b4a41');
+  const team=c?.team||{abbreviation:a};
   const seedRow=N?.[conf]?.rows.find(e=>e.c.a===a),place=N?.dr?.[a]!=null?`${ord(N.dr[a]+1)} in ${DIVS[a]}`:DIVS[a];
   const rec=c?N.fmt(c.rec):'0-0';
   const games=S.games.filter(g=>[g.homeTeam?.abbreviation,g.awayTeam?.abbreviation].map(x=>ALIAS[x]||x).includes(a)).sort((x,y)=>new Date(x.date)-new Date(y.date));
   const form=games.filter(done).slice(-5).reverse();
   const res=g=>{const s=sc(g),home=(ALIAS[g.homeTeam?.abbreviation]||g.homeTeam?.abbreviation)===a,mine=home?s?.h:s?.a,their=home?s?.a:s?.h;return{home,opp:home?g.awayTeam:g.homeTeam,mine,their,r:s?mine>their?'W':mine<their?'L':'T':''}};
   const head=`
-  <section class="thero tban" style="background:linear-gradient(135deg,${col},#0b2216)">
+  <section class="thero tban" style="background:${bannerBg(a)}">
    <div class="tb-top">${chip(team,1)}<h1>${esc(team.displayName||a)}</h1></div>
    <p class="tb-meta">${esc(rec)} · ${esc(place)}${seedRow?.seed?`<br>*No. ${seedRow.seed} seed in the ${conf} Playoffs`:''}</p><div class="tb-mid">${lombardis(a)}${FOUNDED[a]?`<p class="tb-found">Founded ${FOUNDED[a]}</p>`:''}</div>
    ${STAD[a]?`<div class="tb-foot"><p class="hst"><a href="#stadium-${esc(a)}">${esc(stadiumName(a))} ›</a><br><a href="${esc(mapsUrl(a))}" target="_blank" rel="noopener" class="hloc">${esc(STAD[a][2])} · Map</a></p>
@@ -1371,11 +1373,9 @@ async function playerPage(id){
     if(GL){const keep=GL.labels.map((x,i)=>GL.cat?!DEF_CAT.test(GL.cat[i]):!DEF_COLS.has(GL.names?.[i]));
       if(keep.some(k=>!k)){const f=a=>(a||[]).filter((x,i)=>keep[i]);GL={...GL,labels:f(GL.labels),names:f(GL.names),dn:f(GL.dn),cat:GL.cat&&f(GL.cat),ev:GL.ev.map(e=>({...e,stats:f(e.stats)}))}}}}
   if(!B){$('view').innerHTML='<p class="empty">Couldn’t load this player right now.</p>';return}
-  /* banner: the team color, fading into the team's alternate color at the end (BANNER_ALT, else the same non-white alternates as the Two Minute Summary: CHIP_INK, else INS_ALT_L) */
-  const col='#'+(COL[B.t]||'3b4a41'),alt=BANNER_ALT[B.t]||(CHIP_INK[B.t]&&!/^#fff$/i.test(CHIP_INK[B.t])?CHIP_INK[B.t]:INS_ALT_L[B.t]?'#'+INS_ALT_L[B.t]:'#0b2216');
   const facts=[['Position',B.pos],['Age',B.age],['Height',B.ht],['Weight',B.wt],['Experience',B.exp],['College',B.col],['Status',B.inj||B.st]].filter(f=>f[1]!=null&&f[1]!=='');
   let h=`
-  <section class="thero phero" style="background:linear-gradient(120deg,${col} 45%,${alt})"><div>${pChip(B.j,B.t).replace('class="chip pj"','class="chip pj big"')}</div><div><h1>${esc(B.nm)}</h1><p>${esc(B.pa||'')}${B.t?` · <a href="#team-${esc(B.t)}" style="color:#fff">${esc(B.tn||B.t)}</a>`:''}</p>${mvpRow(B)}</div></section>
+  <section class="thero phero" style="background:${bannerBg(B.t)}"><div>${pChip(B.j,B.t).replace('class="chip pj"','class="chip pj big"')}</div><div><h1>${esc(B.nm)}</h1><p>${esc(B.pa||'')}${B.t?` · <a href="#team-${esc(B.t)}" style="color:#fff">${esc(B.tn||B.t)}</a>`:''}</p>${mvpRow(B)}</div></section>
   <section class="sec"><div class="facts">${facts.map(f=>`<div><span class="muted">${esc(f[0])}</span><b>${esc(f[1])}</b></div>`).join('')}</div></section>`;
   /* a group counts only if a counting stat (not games played or a rating) is non-zero: a receiver gets no all-zero Passing card */
   const any=(c,v)=>v.some((x,i)=>!/^(GP|GS|RTG|QBR|AVG|CMP%|YDS\/G|Y\/A|LNG)$/i.test(c.labels[i]||'')&&parseFloat(String(x).replace(/,/g,''))>0);
