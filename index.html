@@ -790,11 +790,15 @@ async function hlGame(g){
   const d={wp,hl:h.status==='fulfilled'?list(h.value):[],odds:o.status==='fulfilled'?list(o.value):[]};
   store.set(ck,{t:Date.now(),d});return d;
 }
+const gShown=id=>$('view').querySelector('[data-gfull]')?.dataset.gfull===String(id);
 async function game(id){
   tabs('scores');
   const g=S.games.find(x=>String(x.id)===String(id));
   if(!g){$('view').innerHTML='<a class="back" href="#scores">‹ Scores</a><p class="empty">Game not found.</p>';return}
-  head(g,null);
+  /* the live refresh redraws this page every 15 seconds: keep the page as it is while the new data loads (a "Loading game…"
+     stub in between made the page short, and iPhones then jumped to the top; Ryan, Dec 13 2026) */
+  const refresh=gShown(id);
+  if(!refresh)head(g,null);
   /* the Two Minute Summary (Season Insights) needs the league leaders and every team's stats: load them once, then repaint */
   if(S.mode==='live'&&g.state?.description==='Scheduled'&&(!S.lead||!S.tsAll)){const again=()=>{if(location.hash==='#game-'+id&&S.lastHead?.g===g)head(g,S.lastHead.d)};
     if(!S.lead)leadersData().then(x=>{S.lead=x;again()}).catch(()=>{});
@@ -802,6 +806,7 @@ async function game(id){
   if(S.mode==='demo'){const D=DEMO.detail[id];head(g,D?demoDetail(D):{thin:1});return}
   const keep=S.detail[id];let d=keep||{};
   const [e,h]=await Promise.allSettled([keep?Promise.resolve(keep.espn):espnGame(id),hlGame(g)]);
+  if(refresh&&e.status==='rejected')return;
   d={espn:e.status==='fulfilled'?e.value:null,hl:h.status==='fulfilled'?h.value:null,err:e.status==='rejected'?'Couldn’t load game details right now.':'',hlErr:h.status==='rejected'?h.reason?.message:''};
   if(done(g)&&d.espn)S.detail[id]=d;
   if(location.hash==='#game-'+id)head(g,d);
@@ -836,7 +841,8 @@ function head(g,d){
    <tr><td>${esc(tH?.abbreviation)}</td>${q.map(([k])=>`<td>${esc(ls(sco[k])[1])}</td>`).join('')}<td><b>${esc(s?.h)}</b></td></tr></table></section>`;
   h+=watchHTML(g);
   h+=insightsHTML(g);S.lastHead={g,d};
-  if(!d){$('view').innerHTML=h+'<p class="empty">Loading game…</p>';return}
+  const same=gShown(g.id);
+  if(!d){if(!same)$('view').innerHTML=h+'<p class="empty">Loading game…</p>';return}
   if(d.err)h+=`<p class="empty">${esc(d.err)}</p>`;
   const E=d.espn||{},HL=d.hl||{};
   const wp=HL.wp||[];
@@ -855,7 +861,8 @@ function head(g,d){
   if(S.mode==='live'&&!hasKey())h+=`<p class="muted">Add your API key in Settings for win probability, highlights and odds.</p>`;
   else if(d.hlErr)h+=`<p class="muted">${esc(d.hlErr)}</p>`;
   if(d.thin)h+=`<p class="empty">Game details aren’t available right now.</p>`;
-  $('view').innerHTML=h;
+  /* a redraw of the same game keeps your place on the page */
+  const y=scrollY;$('view').innerHTML=h+`<i hidden data-gfull="${esc(g.id)}"></i>`;if(same&&scrollY!==y)scrollTo(0,y);
   const fig=$('wp');if(fig){const draw=()=>wpChart(fig,wp,g);const ro=new ResizeObserver(draw);ro.observe(fig)}
 }
 /* ---------- Two Minute Summary, formerly Season Insights (game page, before kickoff): plain-English facts about both teams from this season's games, stats and league leaders. Every check scores how unusual its fact is; the four best per team are shown, one per kind ---------- */

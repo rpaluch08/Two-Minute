@@ -21,7 +21,7 @@ Ryan uses the app on his **phone** and has no external browser, so https://twomi
   - `pbp3.<id>`: compact play-by-play, including player events.
   - `pb2.<id>`: player bio (includes `ln`, ESPN lastName, used for play-text name matching).
   - `pl3.<id>`: player game log.
-- **Live refresh:** a 15-second timer in `boot()`. It refreshes on every tick while you're on Scores or the Command Center (where live games sit) or a game page, and every other tick elsewhere. It only fetches the weeks that have live or imminent games (`refreshLive`).
+- **Live refresh:** a 15-second timer in `boot()`. It refreshes on every tick while you're on Scores or the Command Center (where live games sit) or a game page, and every other tick elsewhere. It only fetches the weeks that have live or imminent games (`refreshLive`). **A refresh must never make the page shorter, even for a moment:** iPhone Safari then snaps the scroll toward the top and doesn't restore it (Chrome does, so Chrome tests miss it). The game page used to show a "Loading game…" stub while each refresh loaded, so reading the drives jumped to the top every 15 seconds (Ryan, Dec 13 2026); now a game already on screen (`gShown()`, the hidden `data-gfull` marker) stays as it is until the new data arrives, a failed refresh keeps the old page, and the redraw puts the scroll back.
 
 ## Data sources (Ryan picked these; don't swap without asking)
 
